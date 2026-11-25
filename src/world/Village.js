@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { Drift } from '../render/Drift.js';
-import { buildBridges, buildHall, buildHouse, buildStoneLantern, buildTorii, buildWell } from './buildings.js';
+import { buildBridges, buildHall, buildHouse, buildPagoda, buildStoneLanterns, buildTorii, buildWell } from './buildings.js';
 import { BRIDGES, HALL, HOUSES, PLAZA, STONE_LANTERNS, STREAM, TREES } from './layout.js';
 import { COLORS, createMaterials } from './materials.js';
 import { buildBamboo, buildBoundaryFence, buildGrassField, buildGround, buildStream } from './nature.js';
 import { SwayingTree } from './SwayingTree.js';
+import { TREE_DESIGNS } from './treeDesigns.js';
 
 const SHADOW_MAP_SIZE = 2048;
 // Wide enough for the whole village, so shadows never pop in at the edges.
-const SHADOW_HALF_EXTENT = 40;
+const SHADOW_HALF_EXTENT = 60;
 const WIND = Object.freeze({ strength: 0.55, gustEvery: 7 });
 const WATER_FLOW_PER_SECOND = 0.04;
 // How dark the night gets at the peak of the iai stance, and how quickly it follows.
@@ -42,17 +43,18 @@ export class Village {
     const groves = buildBamboo(scene, materials);
     buildBoundaryFence(scene, materials);
     const hall = buildHall(scene, materials);
+    const pagoda = buildPagoda(scene, materials);
     const houses = HOUSES.map((house) => buildHouse(scene, materials, house));
     buildWell(scene, materials);
     buildBridges(scene, materials);
     const torii = buildTorii(scene, materials);
-    for (const lantern of STONE_LANTERNS) buildStoneLantern(scene, materials, lantern);
+    buildStoneLanterns(scene, materials, STONE_LANTERNS);
 
     this.#trees = TREES.map((spot, i) => new SwayingTree(scene, spot, {
       trunk: materials.trunk, foliage: materials[spot.kind],
-    }, i * 2.4));
+    }, TREE_DESIGNS[spot.kind], i * 2.4));
     this.#drifts = this.#createDrifts();
-    this.#occluders = [hall, ...houses, torii, ...groves, ...this.#trees.map((tree) => tree.root)];
+    this.#occluders = [hall, pagoda, ...houses, torii, ...groves, ...this.#trees.map((tree) => tree.root)];
   }
 
   /** Everything tall enough to hide a figure, so it can turn see-through (render/SeeThrough.js). */
@@ -101,7 +103,11 @@ export class Village {
         ...HALL.pillarXs.map((x) => ({ x, y: 1.4, z: HALL.centerZ + HALL.depth / 2 + HALL.porchDepth }))],
       spread: 0.5, rise: 0.55, flutter: 0.35, wind: 0.25,
     });
-    return [leaves, petals, embers];
+    const mapleLeaves = new Drift(this.#scene, {
+      count: 40, color: COLORS.mapleLeaf, size: 0.15, lifetime: 6,
+      emitters: emittersOf('maple'), spread: 2.5, rise: -0.4, flutter: 1.0, wind: 0.85,
+    });
+    return [leaves, petals, embers, mapleLeaves];
   }
 
   // Lights shine on every layer, so figures drawn in their own passes are lit like the world.

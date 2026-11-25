@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAMBOO_GROVES, BOUNDS, BRIDGES, HALL, PLAZA, STREAM, TORII } from './layout.js';
+import { BAMBOO_GROVES, BOUNDS, BRIDGES, HALL, PAGODA, PLAZA, STREAM, TORII } from './layout.js';
 import { placeFlat } from './place.js';
 
 // Builders for the ground and growing things. Like buildings.js, they place what layout.js describes.
@@ -23,9 +23,14 @@ export function buildGround(scene, materials) {
   for (const [fromZ, toZ] of segments) {
     placeFlat(scene, new THREE.PlaneGeometry(PATH_WIDTH, toZ - fromZ), materials.path, [0, 0.01, (fromZ + toZ) / 2]);
   }
-  // A side lane to the east bridge.
-  const east = BRIDGES[1];
-  placeFlat(scene, new THREE.PlaneGeometry(PATH_WIDTH * 0.8, 12), materials.path, [east.x, 0.01, STREAM.z - 6]);
+  // Side lanes: to the east and west bridges, up to the pagoda, and along the east street.
+  const lane = (x, fromZ, toZ, width = PATH_WIDTH * 0.8) =>
+    placeFlat(scene, new THREE.PlaneGeometry(width, toZ - fromZ), materials.path, [x, 0.01, (fromZ + toZ) / 2]);
+  const bridgeLandingZ = STREAM.z - STREAM.halfWidth;
+  lane(BRIDGES[1].x, bridgeLandingZ - 12, bridgeLandingZ);
+  lane(BRIDGES[2].x, bridgeLandingZ - 10, bridgeLandingZ);
+  lane(PAGODA.x, PAGODA.z + PAGODA.platform / 2, PAGODA.z + PAGODA.platform / 2 + 9, PATH_WIDTH);
+  lane(34.5, BOUNDS.minZ + 3, 2);
 }
 
 /** The stream: dark water along its whole length (bridges sit on top) with a speckle that can scroll. */

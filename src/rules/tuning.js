@@ -41,4 +41,5 @@ export const ENEMY_KINDS = Object.freeze({
   }),
 });
 
-export const SPAWN = Object.freeze({ minDistance: 10, margin: 1 });
+// Enemies appear on the village edge, preferably no farther than maxDistance from the ninja.
+export const SPAWN = Object.freeze({ minDistance: 10, maxDistance: 34, margin: 1 });

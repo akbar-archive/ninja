@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from '../../vendor/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Adds a mesh to `parent` at (x, y, z). Scenery casts shadows unless told otherwise
@@ -21,15 +22,42 @@ export function placeFlat(parent, geometry, material, [x, height, z]) {
   return mesh;
 }
 
-/** A triangular roof prism running along x, `span` deep, sitting with its base at y = 0. */
-export function createRoofGeometry(length, span, height) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-span / 2, 0);
-  shape.lineTo(span / 2, 0);
-  shape.lineTo(0, height);
-  shape.closePath();
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
-  geometry.translate(0, 0, -length / 2);
-  geometry.rotateY(Math.PI / 2);
-  return geometry;
+/**
+ * Merges every plain mesh under `group` into one mesh per material (and shadow setting), in the group's own space:
+ * a building of fifty pieces becomes a handful of draw calls. Call once the group is fully built and placed.
+ */
+export function mergeByMaterial(group) {
+  group.updateMatrixWorld(true);
+  const toGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const meshes = [];
+  group.traverse((object) => { if (object.isMesh && !object.isInstancedMesh) meshes.push(object); });
+  for (const mesh of meshes) {
+    const key = `${mesh.material.uuid}/${mesh.castShadow}`;
+    if (!buckets.has(key)) buckets.set(key, { material: mesh.material, castShadow: mesh.castShadow, receiveShadow: false, parts: [] });
+    const bucket = buckets.get(key);
+    bucket.receiveShadow ||= mesh.receiveShadow;
+    bucket.parts.push(normalized(mesh.geometry).applyMatrix4(new THREE.Matrix4().multiplyMatrices(toGroup, mesh.matrixWorld)));
+    mesh.removeFromParent();
+  }
+  for (const { material, castShadow, receiveShadow, parts } of buckets.values()) {
+    const merged = new THREE.Mesh(mergeGeometries(parts), material);
+    merged.castShadow = castShadow;
+    merged.receiveShadow = receiveShadow;
+    group.add(merged);
+  }
+  return group;
+}
+
+/** A copy with only what every builder's geometry shares (indexed position, normal, uv), so all of them merge. */
+function normalized(geometry) {
+  const copy = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const attribute = geometry.getAttribute(name);
+    if (!attribute) throw new Error(`Scenery geometry without ${name} cannot be merged`);
+    copy.setAttribute(name, attribute.clone());
+  }
+  const count = copy.getAttribute('position').count;
+  copy.setIndex(geometry.index ? geometry.index.clone() : [...Array(count).keys()]);
+  return copy;
 }

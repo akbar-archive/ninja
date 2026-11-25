@@ -1,49 +1,51 @@
 import * as THREE from 'three';
+import { mergeGeometries } from '../../vendor/addons/utils/BufferGeometryUtils.js';
 import { Spring } from '../rules/Spring.js';
 
-const TRUNK_HEIGHT = 3;
-// [x, y, z, radius] of each leaf clump, relative to the top of the trunk.
-const CLUMPS = Object.freeze([
-  [0, 0.6, 0, 1.8], [1.2, 0.1, 0.4, 1.2], [-1.1, 0.2, -0.3, 1.3], [0.2, 1.5, -0.2, 1.1],
-  [-0.4, -0.2, 1.0, 0.9], [0.6, 0.9, -1.0, 1.0], [-1.3, 1.0, 0.5, 0.8],
-]);
-const TRUNK_BEND = 0.25;
-const CROWN_BEND = 0.6;
-const RUSTLE = 0.06;
+const TRUNK_BEND = 0.2;
+const CROWN_BEND = 0.35;
+const RUSTLE = 0.05;
 const BRANCH_SPRING = Object.freeze({ stiffness: 9, damping: 1.6 });
+const LIMB_SIDES = 7;
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
- * A tree bending in the wind: the trunk leans a little, the crown springs after it
- * and every clump rustles on its own, so the motion never looks like one rigid tick.
+ * A tree bending in the wind, built from a design (treeDesigns.js): the trunk leans a little, the crown springs
+ * after it and its leaf clumps rustle in two halves, so the motion never looks like one rigid tick.
+ * Only four draw calls: trunk, crown limbs and the two halves of the foliage.
  */
 export class SwayingTree {
   #trunk = new THREE.Group();
   #crown = new THREE.Group();
-  #clumps = [];
+  #rustling;
   #bendX = new Spring(BRANCH_SPRING);
   #bendZ = new Spring(BRANCH_SPRING);
   #phase;
 
-  /** @param {{trunk: THREE.Material, foliage: THREE.Material}} materials */
-  constructor(scene, { x, z }, materials, phase) {
+  /**
+   * @param {{trunk: THREE.Material, foliage: THREE.Material}} materials
+   * @param {object} design one of TREE_DESIGNS
+   * @param {number} phase offsets the rustle (and turns the tree), so no two trees match
+   */
+  constructor(scene, { x, z }, materials, design, phase) {
     this.#phase = phase;
     this.#trunk.position.set(x, 0, z);
     scene.add(this.#trunk);
+    // Every tree of a kind shares one design, turned its own way.
+    const turned = new THREE.Group();
+    turned.rotation.y = phase * 2.3;
+    this.#trunk.add(turned);
 
-    const trunkMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, TRUNK_HEIGHT, 8), materials.trunk);
-    trunkMesh.position.y = TRUNK_HEIGHT / 2;
-    trunkMesh.castShadow = true;
-    this.#trunk.add(trunkMesh);
-
-    this.#crown.position.y = TRUNK_HEIGHT;
-    this.#trunk.add(this.#crown);
-    for (const [dx, dy, dz, radius] of CLUMPS) {
-      const clump = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 1), materials.foliage);
-      clump.position.set(dx, dy, dz);
-      clump.castShadow = true;
-      this.#crown.add(clump);
-      this.#clumps.push(clump);
-    }
+    turned.add(shadowed(new THREE.Mesh(limbsGeometry(design.trunk, 0), materials.trunk)));
+    const { at, limbs, clumps } = design.crown;
+    this.#crown.position.y = at;
+    turned.add(this.#crown);
+    this.#crown.add(shadowed(new THREE.Mesh(limbsGeometry(limbs, at), materials.trunk)));
+    this.#rustling = [0, 1].map((half) => {
+      const mesh = shadowed(new THREE.Mesh(clumpsGeometry(clumps.filter((_, i) => i % 2 === half), at), materials.foliage));
+      this.#crown.add(mesh);
+      return mesh;
+    });
   }
 
   get root() { return this.#trunk; }
@@ -54,9 +56,36 @@ export class SwayingTree {
     const bendZ = this.#bendZ.update(dt, -wind.x);
     this.#trunk.rotation.set(bendX * TRUNK_BEND, 0, bendZ * TRUNK_BEND);
     this.#crown.rotation.set(bendX * CROWN_BEND, 0, bendZ * CROWN_BEND);
-    for (let i = 0; i < this.#clumps.length; i++) {
+    for (let i = 0; i < this.#rustling.length; i++) {
       const t = time * 2.1 + this.#phase + i * 1.7;
-      this.#clumps[i].rotation.set(Math.sin(t) * RUSTLE, Math.sin(t * 0.6) * RUSTLE, Math.cos(t * 1.3) * RUSTLE);
+      this.#rustling[i].rotation.set(Math.sin(t) * RUSTLE, Math.sin(t * 0.6) * RUSTLE, Math.cos(t * 1.3) * RUSTLE);
     }
   }
+}
+
+function shadowed(mesh) {
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** Tapered cylinders between the given points, lowered by `pivot` (the height of the group they hang in). */
+function limbsGeometry(limbs, pivot) {
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  return mergeGeometries(limbs.map(([x0, y0, z0, x1, y1, z1, startRadius, endRadius]) => {
+    from.set(x0, y0 - pivot, z0);
+    to.set(x1, y1 - pivot, z1);
+    const length = direction.subVectors(to, from).length();
+    turn.setFromUnitVectors(UP, direction.normalize());
+    return new THREE.CylinderGeometry(endRadius, startRadius, length, LIMB_SIDES)
+      .applyQuaternion(turn)
+      .translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
+  }));
+}
+
+function clumpsGeometry(clumps, pivot) {
+  return mergeGeometries(clumps.map(([x, y, z, radiusX, radiusY, radiusZ]) =>
+    new THREE.IcosahedronGeometry(1, 1).scale(radiusX, radiusY, radiusZ).translate(x, y - pivot, z)));
 }

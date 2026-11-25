@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSES, STREAM, BRIDGES, WELL } from '../src/world/layout.js';
+import { BOUNDS, BRIDGES, HOUSES, PAGODA, STREAM, WELL } from '../src/world/layout.js';
 import { miniMapCellOf, miniMapTerrain } from '../src/world/miniMapTerrain.js';
 
 const terrain = miniMapTerrain();
@@ -19,6 +19,7 @@ test('houses are solid, the stream is water and the bridges cross it', () => {
   assert.equal(at(-12, STREAM.z), '~');
   for (const bridge of BRIDGES) assert.equal(at(bridge.x, STREAM.z), '=');
   assert.equal(at(WELL.x, WELL.z), 'o');
+  assert.equal(at(PAGODA.x, PAGODA.z), '#');
 });
 
 test('the village is framed on the fenced sides and open to the south', () => {
@@ -30,5 +31,5 @@ test('the village is framed on the fenced sides and open to the south', () => {
 
 test('positions outside the village have no cell', () => {
   assert.equal(miniMapCellOf(500, 0), null);
-  assert.deepEqual(miniMapCellOf(-31.9, -29.9), { col: 0, row: 0 });
+  assert.deepEqual(miniMapCellOf(BOUNDS.minX + 0.1, BOUNDS.minZ + 0.1), { col: 0, row: 0 });
 });

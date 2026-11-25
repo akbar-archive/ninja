@@ -32,9 +32,17 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
     - For speed, the copies use `assets/characters/ninja-ghost.glb` (6k triangles, no texture: they borrow the ninja's). If it fails to load they use the full mesh.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
   - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
-- `world/`: the village, roughly 64×56 units. North (-z) has the temple hall and bamboo, the centre a plaza with a well and lanterns, with houses round it, and the south a stream crossed only by two bridges, then the torii and a grass field.
+- `world/`: an old-Japan village, 96×66 units (x ±48, z -38..28).
+  - North (-z) has the temple hall, bamboo, and pines behind it. The centre is a plaza with a well and lanterns, with houses round it.
+  - The west has a five-storey pagoda precinct with maples and thatched farmhouses. The east has a street of tiled townhouses.
+  - The south has a stream crossed only by three bridges, then the torii and a grass field.
+  - Because the map is big, enemies spawn on the edge but preferably within `SPAWN.maxDistance` (34) of the ninja (`rules/spawn.js`).
   - `layout.js` is pure data shared by visuals, collision and navigation. OBSTACLES are generated from it.
-  - Files: `materials.js` (COLORS), `place.js` (mesh helpers), `buildings.js`, `nature.js`, `Village.js` (orchestrates lights ≤3, wind, trees, leaf/petal/ember drifts, flowing water), `SwayingTree.js`.
+  - Files: `materials.js` (COLORS), `place.js` (mesh helpers), `buildings.js`, `roofs.js`, `nature.js`, `treeDesigns.js`, `SwayingTree.js`, and `Village.js` (orchestrates lights ≤3, wind, trees, leaf/petal/maple/ember drifts, flowing water).
+  - Style (user asked for an ancient Japan vibe): stone footings, pale plaster between dark timber, red-lacquered pillars, shoji screens glowing from inside (lattice over a warm pane), slatted sliding doors, verandas, and stone lanterns (tōrō) with wide caps.
+  - Roofs: a curved heightfield shell (`rules/roofShape.js`, tested). The slope is concave, the eaves sweep up at the corners, and steep hips give the hip-and-gable look. Tile roofs sit near the plaza and thatch (with crossed ridge logs) toward the edges, chosen per house by `roof` in layout.js. Pagoda tiers are square, so they make pyramids.
+  - Trees are data (`treeDesigns.js`): black pine (leaning trunk, flat cloud pads), cherry (arching limbs, broad low canopy) and red maple (many small tufts). SwayingTree merges each tree into 4 draw calls (trunk, crown limbs, two rustling halves of foliage), and each tree is turned its own way.
+  - Performance: every building, the lanterns, the bridges and the well are merged into one mesh per material (`place.js mergeByMaterial`). The whole village is about 205 draw calls and 33k triangles; the old, smaller one was 197. Glowing panes are FLAT (no shadow); timber lattices cast shadows so they merge with the other timber.
   - Village lights must call `layers.enableAll()`.
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows, MiniMap).
   - MiniMap is ASCII too: `world/miniMapTerrain.js` turns layout.js into rows of letters (`#` buildings, `~` stream, `=` bridges, `:` plaza, `i` bamboo, `*` trees). MiniMap draws it north-up in the top right at 10 Hz with the player arrow and red `g` goblins / orange `T` trolls. Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).

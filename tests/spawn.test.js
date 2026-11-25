@@ -21,3 +21,20 @@ test('createRandom is deterministic per seed', () => {
   const b = createRandom(7);
   assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
 });
+
+test('spawn points prefer the edge within maxDistance, so a big village does not leave enemies far away', () => {
+  const random = createRandom(3);
+  const wide = { minX: -48, maxX: 48, minZ: -38, maxZ: 28 };
+  const avoid = { x: 0, z: -4 };
+  for (let i = 0; i < 300; i++) {
+    const p = pickSpawnPoint({ random, bounds: wide, avoid, minDistance: 10, maxDistance: 38, margin: 1 });
+    const distance = Math.hypot(p.x - avoid.x, p.z - avoid.z);
+    assert.ok(distance >= 10 && distance <= 38, `spawned ${distance.toFixed(1)} away`);
+  }
+});
+
+test('without a perimeter point in reach, spawning still keeps minDistance', () => {
+  const random = createRandom(5);
+  const p = pickSpawnPoint({ random, bounds, avoid: { x: 0, z: 0 }, minDistance: 10, maxDistance: 11, margin: 1 });
+  assert.ok(Math.hypot(p.x, p.z) >= 10);
+});

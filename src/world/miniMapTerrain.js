@@ -4,7 +4,8 @@ import { BAMBOO_GROVES, BOUNDS, BRIDGES, OBSTACLES, PLAZA, STREAM, TORII, TREES,
 // Pure data built from layout.js, so the map always matches the world.
 
 // World units per map letter.
-const MINI_MAP_CELL = 2;
+// 2.5 keeps the wide village about as many letters across as the old one, so the map stays small.
+const MINI_MAP_CELL = 2.5;
 
 const COLUMNS = Math.ceil((BOUNDS.maxX - BOUNDS.minX) / MINI_MAP_CELL);
 const ROWS = Math.ceil((BOUNDS.maxZ - BOUNDS.minZ) / MINI_MAP_CELL);
