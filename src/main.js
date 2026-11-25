@@ -1,5 +1,6 @@
 // Composition root: the only module that touches window/document to build and wire dependencies.
 import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { EnemyPool } from './actors/EnemyPool.js';
 import { Player } from './actors/Player.js';
 import { Battle } from './game/Battle.js';
@@ -20,6 +21,7 @@ import { Screens } from './ui/Screens.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
+const SAMURAI_MODEL_URL = './assets/samurai.glb';
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);
 
@@ -35,7 +37,7 @@ const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / windo
 
 const village = new Village(scene, { shadows: !isTouch });
 const ascii = new AsciiRenderer(renderer);
-const factory = new ModelFactory((root) => ascii.addDetail(root));
+const factory = new ModelFactory((root) => ascii.addDetail(root), await loadSamuraiAsset());
 const samurai = factory.createSamurai();
 scene.add(samurai.root);
 
@@ -79,3 +81,13 @@ renderer.setAnimationLoop((now) => {
   game.frame(Math.min((now - lastTime) / 1000, MAX_FRAME_SECONDS));
   lastTime = now;
 });
+
+/** The rigged ronin is a large download; if it cannot load, the game still runs with the built-in body. */
+async function loadSamuraiAsset() {
+  try {
+    return await new GLTFLoader().loadAsync(SAMURAI_MODEL_URL);
+  } catch (error) {
+    console.error(`Could not load ${SAMURAI_MODEL_URL}; using the procedural samurai instead.`, error);
+    return null;
+  }
+}

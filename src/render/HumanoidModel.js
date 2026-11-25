@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { Coat } from './Coat.js';
 
@@ -16,9 +17,6 @@ const HAND_DROP = 0.62;
 const WAIST_Y = 1.18;
 const COAT = Object.freeze({ radius: 0.27, length: 1.02 });
 const ROBE_BANDS = 7;
-// Teleports (spawning, respawning) must not read as a burst of speed.
-const MAX_SENSED_SPEED = 10;
-const MAX_SENSED_TURN_RATE = 12;
 const MOTION = Object.freeze({
   leanPerSpeed: 0.035,
   rollPerTurnRate: 0.025,
@@ -45,7 +43,6 @@ const POSE = Object.freeze({
 });
 
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
-const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /**
  * A ronin in a long open coat and a wide straw hat, built from primitives.
@@ -68,10 +65,8 @@ export class HumanoidModel {
   #restingEmissive;
   #walkPhase = 0;
   #flashLeft = 0;
-  #lastPosition = new THREE.Vector3();
-  #lastFacing = 0;
-  #sensing = false;
-  #motion = { forward: 0, sideways: 0, turnRate: 0 };
+  #sensor = new MotionSensor();
+  #motion;
   #lean = new Spring(SPRINGS.lean);
   #hatPitch = new Spring(SPRINGS.hat);
   #hatRoll = new Spring(SPRINGS.hat);
@@ -151,7 +146,7 @@ export class HumanoidModel {
     if (this.#flashLeft > 0) this.#flashMaterial.emissive.setScalar(1 / ROBE_GLOW);
     else this.#flashMaterial.emissive.copy(this.#restingEmissive);
 
-    this.#sense(dt);
+    this.#motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
     const swing = this.#walk(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#trail.visible = false;
@@ -166,26 +161,6 @@ export class HumanoidModel {
     else this.#sway(dt);
     this.#coat.update(dt, this.#motion, swing / LEG_SWING);
     this.#hangSleeves(dt);
-  }
-
-  /** Measures the figure's real velocity and turn rate since the last frame, in its own frame. */
-  #sense(dt) {
-    const position = this.#root.position;
-    const facing = this.#root.rotation.y;
-    if (this.#sensing && dt > 0) {
-      const worldX = (position.x - this.#lastPosition.x) / dt;
-      const worldZ = (position.z - this.#lastPosition.z) / dt;
-      const sin = Math.sin(facing);
-      const cos = Math.cos(facing);
-      const clampSpeed = (v) => THREE.MathUtils.clamp(v, -MAX_SENSED_SPEED, MAX_SENSED_SPEED);
-      this.#motion.forward = clampSpeed(worldX * sin + worldZ * cos);
-      this.#motion.sideways = clampSpeed(worldX * cos - worldZ * sin);
-      this.#motion.turnRate = THREE.MathUtils.clamp(
-        wrapAngle(facing - this.#lastFacing) / dt, -MAX_SENSED_TURN_RATE, MAX_SENSED_TURN_RATE);
-    }
-    this.#sensing = true;
-    this.#lastPosition.copy(position);
-    this.#lastFacing = facing;
   }
 
   #walk(dt, moveSpeed) {

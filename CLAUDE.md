@@ -42,12 +42,14 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - To compare against the video, use ffmpeg (installed). For example, make contact sheets with `-vf "select='not(mod(n\,4))',scale=240:-1,tile=5x3" -fps_mode vfr` (not `-vsync`).
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
 
-## Next step (pending, 2026-11-25)
-Load `assets/samurai.glb` as the player model: it is rigged (54 bones: Hips, Spine, RightArm, RightHand…) with `walk` and `run` clips, about 295k triangles.
-- The loader is already in `vendor/addons/loaders/GLTFLoader.js` (three r170). Its import `'three'` resolves through the import map.
-- Plan: a `GltfSamuraiModel` with the same interface as HumanoidModel (`root`, `setFacing`, `setVisible`, `flash`, `animate`), driven by an AnimationMixer.
-  - Walk and run blend by speed.
-  - Idle is a procedural breathing sway.
-  - The slash rotates the RightArm bone and shows the trail.
-- Register it through `ascii.addDetail`. Scale its height to about 2.1 units. Soldiers keep HumanoidModel.
-- `Model+#2.glb` is the unrigged 72 MB original: unused and gitignored.
+## Player model (assets/samurai.glb)
+- Rigged mesh (54 bones), clips `walk` and `run`, about 295k triangles, 14.7 MB. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
+- `GltfSamuraiModel` has the same interface as HumanoidModel.
+  - `GaitMixer` blends idle, walk and run by speed (`rules/gait.js`). The model has no idle clip, so idle is a single frame of walk.
+  - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `#turnBone`, which rotates in the body's frame, not in the bone's arbitrary local axes.
+  - The sword is not a child of the hand bone. It follows the fist each frame, with the blade along the forearm.
+  - The texture is converted to greyscale at load (`greyscaleTexture.js`). Brightness is set by `GLOW` and `COLOR`.
+- Only one samurai can be made per load (ModelFactory clears the asset).
+- `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.
+- Not yet checked: frame rate on phones with this triangle count. If it lags, decimate the GLB offline.
+- `Model+#2.glb` is the unrigged 72 MB original. It is unused and gitignored.
