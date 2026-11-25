@@ -3,7 +3,7 @@ const HINT_SECONDS = 6;
 
 // Kept deliberately plain: a child or a grandparent should get it at a glance.
 const COPY = Object.freeze({
-  title: 'ASCII Samurai',
+  title: 'ASCII Ninja',
   play: { touch: 'Tap to play', desktop: 'Press any key to play' },
   controls: {
     touch: 'Left thumb to move. SLASH to strike. DASH to dodge.',

@@ -1,6 +1,8 @@
-# ASCII Samurai
+# ASCII Ninja
 
-Browser survival game: a 3D moonlit village rendered as coloured ASCII. A straw-hat ronin fights waves of red soldiers (1 hit) and dogs (2 hits) coming from 360°. Difficulty comes in levels of two identical waves (waves 1-2 are level 1, waves 3-4 are level 2…). Each level adds a soldier and a dog, and enemies move faster, attack quicker and arrive closer together, up to limits (`rules/difficulty.js`). Desktop (keyboard/mouse) + mobile (touch), 16:9 landscape first.
+Browser survival game: a 3D moonlit village rendered as coloured ASCII. A katana-wielding ninja fights waves of red soldiers (1 hit) and dogs (2 hits) coming from 360°. Difficulty comes in levels of two identical waves (waves 1-2 are level 1, waves 3-4 are level 2…). Each level adds a soldier and a dog, and enemies move faster, attack quicker and arrive closer together, up to limits (`rules/difficulty.js`). Desktop (keyboard/mouse) + mobile (touch), 16:9 landscape first.
+
+Naming: the game was first called ASCII Samurai. The code still calls the player 'samurai' (Player, `GltfSamuraiModel`, `ModelFactory.createSamurai`), and the localStorage keys start with `ascii-samurai.` (renaming them would wipe saved best scores). Player-facing text says Ninja.
 
 Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (it is gitignored).
 
@@ -54,7 +56,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - Performance: pool objects, no allocation per frame, Lambert materials, ≤3 point lights, shadows only on non-touch.
 
 ## Visual rules (from user feedback)
-- Dark, muted palette. Samurai strictly black/white/grey. Soldiers muted red.
+- Dark, muted palette. The ninja (player) strictly black/white/grey. Soldiers muted red.
 - Figures in small dense letters (`Z S N # =`), world in big sparse glyphs (`; ~ + < >`), as in the video.
 - UI must be SIMPLE: readable by a 5-year-old or a 70-year-old. Use a big title, one big "press to play" line and one short plain sentence of controls. No decoration (no seal, key-cap tables or taglines; those were tried and rejected). Colours: bone `#e9e5dc`, ash `#8d8a84`, serif type. Screens sit on the left over a fade so the samurai stays visible.
 - HUD hearts are ASCII art (`Hud.js` HEART), not emoji. The user asked for ASCII everywhere.

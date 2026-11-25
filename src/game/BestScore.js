@@ -1,3 +1,4 @@
+// Named before the game became ASCII Ninja; kept so players keep their best run.
 const STORAGE_KEY = 'ascii-samurai.best';
 
 /** The best run so far (furthest wave, then most foes), kept in the given Storage between visits. */

@@ -1,3 +1,4 @@
+// Same prefix as BestScore's key (from the game's first name), so all saved data sits together.
 const STORAGE_KEY = 'ascii-samurai.hints-seen';
 // The special moves are hidden behind a hold and a combo, so each is explained once, early in a run.
 const SCHEDULE = Object.freeze([
