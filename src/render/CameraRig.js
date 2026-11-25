@@ -6,8 +6,8 @@ export { distanceToFit };
 // High three-quarter view, looking toward -z with a slight sideways angle, as in the demo.
 const VIEW_DIRECTION = Object.freeze(new THREE.Vector3(0.45, 0.95, 1.4).normalize());
 // Always keep this much ground around the samurai on screen (well beyond any enemy's reach).
-const KEEP_VISIBLE_RADIUS = 4.5;
-const ABSOLUTE_MIN_DISTANCE = 7;
+const KEEP_VISIBLE_RADIUS = 3.6;
+const ABSOLUTE_MIN_DISTANCE = 6;
 const MAX_DISTANCE = 32;
 const INTRO_DISTANCE = 42;
 const ZOOM_STEP = 2.5;

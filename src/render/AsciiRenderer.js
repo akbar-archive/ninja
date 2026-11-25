@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { createGlyphAtlas } from './glyphAtlas.js';
 
-/** Glyphs ordered from sparse to dense ink, so brighter cells get heavier characters. */
-const GLYPH_RAMP = ' .,:;-~+<>=*ictsz#SZNH@';
-// The scene renders at twice the cell grid; a bilinear sample at each cell centre averages four texels.
+/** Objects on this layer (the characters) are drawn with small, dense glyphs; everything else with big ones. */
+export const DETAIL_LAYER = 1;
+
+// Glyph ramps ordered from sparse to dense ink: brighter cells get heavier characters.
+// The world reads as big punctuation, as in the demo; figures read as tight letters.
+const WORLD_RAMP = ' .,:;~-+<>=*#HN';
+const DETAIL_RAMP = ' .:-=+sizSZ#NW@';
+// One world cell spans this many detail cells in each direction.
+export const WORLD_CELL_FACTOR = 3;
+// Each grid renders at twice its cell count; a bilinear sample at a cell centre averages four texels.
 const SUPERSAMPLE = 2;
-// The glyph strip is drawn larger than a cell so characters stay crisp on high-DPI screens.
+// The glyph strips are drawn larger than a cell so characters stay crisp on high-DPI screens.
 const ATLAS_SCALE = 3;
 
 const vertexShader = /* glsl */ `
@@ -13,44 +20,77 @@ const vertexShader = /* glsl */ `
 `;
 
 const fragmentShader = /* glsl */ `
-  uniform sampler2D sceneTexture;
-  uniform sampler2D glyphAtlas;
-  uniform vec2 cellCount;
-  uniform float cellPixels;
-  uniform float glyphCount;
+  uniform sampler2D worldTexture;
+  uniform sampler2D detailTexture;
+  uniform sampler2D worldAtlas;
+  uniform sampler2D detailAtlas;
+  uniform vec2 detailCellCount;
+  uniform float detailCellPixels;
+  uniform float worldGlyphCount;
+  uniform float detailGlyphCount;
 
-  const float EXPOSURE = 1.8;
-  const float INK_GAIN = 2.2;
-  const float INK_FLOOR = 0.03;
+  // Glyph choice and ink colour are tuned apart: the ground fills with mid-weight glyphs (as in the demo) yet stays dark.
+  const float WORLD_EXPOSURE = 2.0;
+  const float WORLD_INK_GAIN = 1.1;
+  const float DETAIL_EXPOSURE = 2.2;
+  const float DETAIL_INK_GAIN = 1.8;
+  const float INK_FLOOR = 0.02;
 
-  void main() {
-    vec2 cellCoord = gl_FragCoord.xy / cellPixels;
-    vec2 cell = floor(cellCoord);
-    vec3 linearColor = texture2D(sceneTexture, (cell + 0.5) / cellCount).rgb;
-    vec3 color = pow(linearColor, vec3(1.0 / 2.2));
+  vec3 toDisplay(vec3 linearColor) { return pow(linearColor, vec3(1.0 / 2.2)); }
 
-    float luminance = clamp(dot(color, vec3(0.299, 0.587, 0.114)) * EXPOSURE, 0.0, 1.0);
+  float glyphInk(sampler2D atlas, float glyphCount, float luminance, vec2 cellCoord) {
     float glyphIndex = min(floor(luminance * glyphCount), glyphCount - 1.0);
     vec2 inCell = clamp(fract(cellCoord), 0.04, 0.96);
-    float ink = texture2D(glyphAtlas, vec2((glyphIndex + inCell.x) / glyphCount, inCell.y)).r;
+    return texture2D(atlas, vec2((glyphIndex + inCell.x) / glyphCount, inCell.y)).r;
+  }
 
-    // Brighten without clipping a channel, so orange stays orange instead of washing out to yellow.
+  // Brighten without clipping a channel, so orange stays orange instead of washing out to yellow.
+  vec3 inkColor(vec3 color, float gain) {
     float brightest = max(max(color.r, color.g), max(color.b, 1e-3));
-    vec3 inkColor = color * min(INK_GAIN, 1.0 / brightest) + INK_FLOOR;
-    gl_FragColor = vec4(ink * inkColor, 1.0);
+    return color * min(gain, 1.0 / brightest) + INK_FLOOR;
+  }
+
+  // The curve lifts dark tones so shadowed ground still gets visible glyphs instead of blanks.
+  const float GLYPH_CURVE = 0.65;
+
+  float luminanceOf(vec3 color, float exposure) {
+    return pow(clamp(dot(color, vec3(0.299, 0.587, 0.114)) * exposure, 0.0, 1.0), GLYPH_CURVE);
+  }
+
+  void main() {
+    vec2 detailCoord = gl_FragCoord.xy / detailCellPixels;
+    vec2 detailCell = floor(detailCoord);
+    vec4 figure = texture2D(detailTexture, (detailCell + 0.5) / detailCellCount);
+
+    if (figure.a > 0.5) {
+      vec3 color = toDisplay(figure.rgb / figure.a);
+      float ink = glyphInk(detailAtlas, detailGlyphCount, luminanceOf(color, DETAIL_EXPOSURE), detailCoord);
+      gl_FragColor = vec4(ink * inkColor(color, DETAIL_INK_GAIN), 1.0);
+      return;
+    }
+
+    vec2 worldCellCount = detailCellCount / float(${WORLD_CELL_FACTOR});
+    vec2 worldCoord = detailCoord / float(${WORLD_CELL_FACTOR});
+    vec3 color = toDisplay(texture2D(worldTexture, (floor(worldCoord) + 0.5) / worldCellCount).rgb);
+    float ink = glyphInk(worldAtlas, worldGlyphCount, luminanceOf(color, WORLD_EXPOSURE), worldCoord);
+    gl_FragColor = vec4(ink * inkColor(color, WORLD_INK_GAIN), 1.0);
   }
 `;
 
-/** Renders a scene as coloured ASCII: scene -> small render target -> glyph shader on screen. */
+/**
+ * Renders a scene as coloured ASCII on two grids:
+ *  1. the world (with the figures' colours hidden, but their shadows kept) into a coarse target;
+ *  2. only the figures, on a transparent background, into a fine target;
+ * then a glyph shader draws fine letters wherever a figure covers the cell, big glyphs elsewhere.
+ */
 export class AsciiRenderer {
   #renderer;
-  #target = new THREE.WebGLRenderTarget(1, 1, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-  });
+  #worldTarget = createTarget();
+  #detailTarget = createTarget();
   #material;
   #quadScene = new THREE.Scene();
   #quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  #detailMaterials = new Set();
   #atlasCellSize = 0;
 
   constructor(renderer) {
@@ -61,11 +101,14 @@ export class AsciiRenderer {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        sceneTexture: { value: this.#target.texture },
-        glyphAtlas: { value: null },
-        cellCount: { value: new THREE.Vector2() },
-        cellPixels: { value: 1 },
-        glyphCount: { value: [...GLYPH_RAMP].length },
+        worldTexture: { value: this.#worldTarget.texture },
+        detailTexture: { value: this.#detailTarget.texture },
+        worldAtlas: { value: null },
+        detailAtlas: { value: null },
+        detailCellCount: { value: new THREE.Vector2() },
+        detailCellPixels: { value: 1 },
+        worldGlyphCount: { value: [...WORLD_RAMP].length },
+        detailGlyphCount: { value: [...DETAIL_RAMP].length },
       },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.#material);
@@ -73,31 +116,77 @@ export class AsciiRenderer {
     this.#quadScene.add(quad);
   }
 
-  /** Re-fits the canvas, render target and glyph grid; call on start and on every resize. */
+  /** Moves a figure onto the fine grid. Call once per figure, after it is fully built. */
+  addDetail(root) {
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      object.layers.enable(DETAIL_LAYER);
+      this.#detailMaterials.add(object.material);
+    });
+  }
+
+  /** Re-fits the canvas, render targets and glyph grids; call on start and on every resize. */
   configure({ cellSize, pixelRatio, shadows }, width, height) {
     this.#renderer.setPixelRatio(pixelRatio);
     this.#renderer.setSize(width, height);
     this.#renderer.shadowMap.enabled = shadows;
 
-    const columns = Math.ceil(width / cellSize);
-    const rows = Math.ceil(height / cellSize);
-    this.#target.setSize(columns * SUPERSAMPLE, rows * SUPERSAMPLE);
-    this.#material.uniforms.cellCount.value.set(columns, rows);
-    this.#material.uniforms.cellPixels.value = cellSize * pixelRatio;
-    this.#useAtlasFor(Math.round(cellSize * pixelRatio));
+    const worldCellSize = cellSize * WORLD_CELL_FACTOR;
+    // The detail grid is rounded up to whole world cells so both grids line up exactly.
+    const columns = Math.ceil(width / worldCellSize) * WORLD_CELL_FACTOR;
+    const rows = Math.ceil(height / worldCellSize) * WORLD_CELL_FACTOR;
+    this.#detailTarget.setSize(columns * SUPERSAMPLE, rows * SUPERSAMPLE);
+    this.#worldTarget.setSize((columns / WORLD_CELL_FACTOR) * SUPERSAMPLE, (rows / WORLD_CELL_FACTOR) * SUPERSAMPLE);
+    this.#material.uniforms.detailCellCount.value.set(columns, rows);
+    this.#material.uniforms.detailCellPixels.value = cellSize * pixelRatio;
+    this.#useAtlasesFor(Math.round(cellSize * pixelRatio));
   }
 
   render(scene, camera) {
-    this.#renderer.setRenderTarget(this.#target);
-    this.#renderer.render(scene, camera);
-    this.#renderer.setRenderTarget(null);
-    this.#renderer.render(this.#quadScene, this.#quadCamera);
+    const renderer = this.#renderer;
+    const background = scene.background;
+
+    this.#setFiguresPainted(false);
+    renderer.setRenderTarget(this.#worldTarget);
+    renderer.render(scene, camera);
+    this.#setFiguresPainted(true);
+
+    // Figures alone, over transparent black; the shadow map from the first pass is reused.
+    const autoUpdate = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    scene.background = null;
+    camera.layers.set(DETAIL_LAYER);
+    renderer.setRenderTarget(this.#detailTarget);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, camera);
+    camera.layers.enableAll();
+    scene.background = background;
+    renderer.shadowMap.autoUpdate = autoUpdate;
+
+    renderer.setRenderTarget(null);
+    renderer.render(this.#quadScene, this.#quadCamera);
   }
 
-  #useAtlasFor(cellDevicePixels) {
+  /** Figures still cast shadows in the world pass (the shadow pass ignores colour writes) but leave no colour. */
+  #setFiguresPainted(painted) {
+    for (const material of this.#detailMaterials) {
+      material.colorWrite = painted;
+      material.depthWrite = painted && !material.transparent;
+    }
+  }
+
+  #useAtlasesFor(cellDevicePixels) {
     if (cellDevicePixels === this.#atlasCellSize) return;
     this.#atlasCellSize = cellDevicePixels;
-    this.#material.uniforms.glyphAtlas.value?.dispose();
-    this.#material.uniforms.glyphAtlas.value = createGlyphAtlas(GLYPH_RAMP, cellDevicePixels * ATLAS_SCALE).texture;
+    const uniforms = this.#material.uniforms;
+    uniforms.worldAtlas.value?.dispose();
+    uniforms.detailAtlas.value?.dispose();
+    uniforms.worldAtlas.value = createGlyphAtlas(WORLD_RAMP, cellDevicePixels * WORLD_CELL_FACTOR * ATLAS_SCALE).texture;
+    uniforms.detailAtlas.value = createGlyphAtlas(DETAIL_RAMP, cellDevicePixels * ATLAS_SCALE).texture;
   }
+}
+
+function createTarget() {
+  return new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 }

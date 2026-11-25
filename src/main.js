@@ -34,7 +34,8 @@ scene.fog = new THREE.Fog(0x05060c, 30, 70);
 const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, 0.5, 150);
 
 const village = new Village(scene, { shadows: !isTouch });
-const factory = new ModelFactory();
+const ascii = new AsciiRenderer(renderer);
+const factory = new ModelFactory((root) => ascii.addDetail(root));
 const samurai = factory.createSamurai();
 scene.add(samurai.root);
 
@@ -49,7 +50,7 @@ const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 const random = createRandom((Math.random() * 2 ** 32) >>> 0);
 
 const game = new Game({
-  ascii: new AsciiRenderer(renderer),
+  ascii,
   scene,
   camera,
   cameraRig,

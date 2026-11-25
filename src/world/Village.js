@@ -4,7 +4,7 @@ import { FENCE, HALL, POND, STONE_LANTERNS, TREES } from './layout.js';
 import { SwayingTree } from './SwayingTree.js';
 
 const COLORS = Object.freeze({
-  ground: 0x4c4a6a,
+  ground: 0x403c5c,
   wall: 0x30344a,
   roof: 0x1e2236,
   window: 0xffa04a,
@@ -92,10 +92,17 @@ export class Village {
     return mesh;
   }
 
-  #addLights(shadows) {
-    this.#scene.add(new THREE.HemisphereLight(0x8090d0, 0x2a2440, 2.4));
+  // Lights shine on every layer, so figures drawn in their own pass are lit like the world.
+  #addLight(light) {
+    light.layers.enableAll();
+    this.#scene.add(light);
+    return light;
+  }
 
-    const moon = new THREE.DirectionalLight(0xa8b4ff, 2.2);
+  #addLights(shadows) {
+    this.#addLight(new THREE.HemisphereLight(0x6a70a0, 0x1a1828, 1.5));
+
+    const moon = new THREE.DirectionalLight(0x9aa4d8, 1.7);
     moon.position.set(-12, 25, 14);
     if (shadows) {
       moon.castShadow = true;
@@ -105,7 +112,7 @@ export class Village {
       moon.shadow.normalBias = 0.04;
       Object.assign(moon.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 });
     }
-    this.#scene.add(moon);
+    this.#addLight(moon);
 
     // Three point lights at most: the warm spill from the windows and the lantern path.
     const frontZ = HALL.centerZ + HALL.depth / 2;
@@ -116,7 +123,7 @@ export class Village {
   #addPointLight(color, intensity, distance, x, y, z) {
     const light = new THREE.PointLight(color, intensity, distance, 1.6);
     light.position.set(x, y, z);
-    this.#scene.add(light);
+    this.#addLight(light);
   }
 
   #addGround() {

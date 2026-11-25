@@ -1,6 +1,7 @@
-const PIXELS_PER_CELL_DIVISOR = 150;
-const MIN_CELL_SIZE = 4;
-const MAX_CELL_SIZE = 8;
+// The cell size is the figures' fine glyph; world glyphs are WORLD_CELL_FACTOR times larger.
+const PIXELS_PER_CELL_DIVISOR = 180;
+const MIN_CELL_SIZE = 3;
+const MAX_CELL_SIZE = 7;
 const MAX_PIXEL_RATIO = 2;
 
 /**

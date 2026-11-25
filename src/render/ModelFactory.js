@@ -1,27 +1,39 @@
 import { DogModel } from './DogModel.js';
 import { HumanoidModel } from './HumanoidModel.js';
 
-const SAMURAI_PALETTE = Object.freeze({ robe: 0xc4c4d2, trim: 0x34343e, hat: 0xfafaf2, blade: 0xf4d6dc });
-const SOLDIER_PALETTE = Object.freeze({ robe: 0xc22a32, trim: 0x3a1418, hat: 0x7a1c22, blade: 0xd0d0d0 });
+// The ronin is pure black, white and grey, as in the demo; only the soldiers carry colour.
+const SAMURAI_PALETTE = Object.freeze({ robe: 0x8c8c8c, trim: 0x161616, hat: 0xd8d8d8, blade: 0xbcbcbc });
+const SOLDIER_PALETTE = Object.freeze({ robe: 0x8a1c22, trim: 0x1c0a0c, hat: 0x5a1418, blade: 0x9a9a9a });
 const DOG_PALETTE = Object.freeze({ fur: 0xa86c44, dark: 0x3b2418, eyes: 0xff3b2f });
 
 /** Builds characters from geometry and materials created once and shared by every instance. */
 export class ModelFactory {
+  #register;
   #humanoidGeometry = HumanoidModel.createGeometry();
   #dogGeometry = DogModel.createGeometry();
   #samuraiMaterials = HumanoidModel.createMaterials(SAMURAI_PALETTE);
   #soldierMaterials = HumanoidModel.createMaterials(SOLDIER_PALETTE);
   #dogMaterials = DogModel.createMaterials(DOG_PALETTE);
 
+  /** @param {(root: THREE.Object3D) => void} register called with every new figure (e.g. to draw it in fine glyphs) */
+  constructor(register) {
+    this.#register = register;
+  }
+
   createSamurai() {
-    return new HumanoidModel(this.#humanoidGeometry, this.#samuraiMaterials);
+    return this.#registered(new HumanoidModel(this.#humanoidGeometry, this.#samuraiMaterials));
   }
 
   createSoldier() {
-    return new HumanoidModel(this.#humanoidGeometry, this.#soldierMaterials);
+    return this.#registered(new HumanoidModel(this.#humanoidGeometry, this.#soldierMaterials));
   }
 
   createDog() {
-    return new DogModel(this.#dogGeometry, this.#dogMaterials);
+    return this.#registered(new DogModel(this.#dogGeometry, this.#dogMaterials));
+  }
+
+  #registered(model) {
+    this.#register(model.root);
+    return model;
   }
 }

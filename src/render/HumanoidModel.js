@@ -7,8 +7,8 @@ const LEG_SWING = 0.45;
 const STEP_BOB = 0.04;
 const FLASH_SECONDS = 0.12;
 // A soft self-glow keeps the figures readable against the night, like the bright ronin in the demo.
-const ROBE_GLOW = 0.4;
-const HAT_GLOW = 0.6;
+const ROBE_GLOW = 0.25;
+const HAT_GLOW = 0.45;
 const RIM_GLOW = 1.0;
 const TRAIL_OPACITY = 0.85;
 const SHOULDER = Object.freeze({ x: 0.3, y: 1.56 });
