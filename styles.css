@@ -50,7 +50,7 @@ html, body {
   right: calc(20px + var(--safe-right));
   margin: 0;
   padding: 8px 6px 4px 8px;
-  font: 8px/1 ui-monospace, Consolas, monospace;
+  font: 6.5px/1 ui-monospace, Consolas, monospace;
   letter-spacing: 0.4em;
   color: var(--ash);
   background: rgba(0, 0, 0, 0.82);
@@ -58,12 +58,21 @@ html, body {
   border-radius: 6px;
   pointer-events: none;
 }
+/* Muted versions of the world's own colours. */
+.mm-building { color: #8a8fb8; }
+.mm-water { color: #4a86d8; }
+.mm-bridge { color: #b08a5a; }
+.mm-plaza { color: #6e6a84; }
+.mm-bamboo { color: #4f9a70; }
+.mm-tree { color: #c27a94; }
+.mm-well { color: #a8a4b8; }
+.mm-torii { color: #c84a4e; font-weight: 700; }
 .mm-player { color: #fff; font-weight: 700; text-shadow: 0 0 4px #fff; }
 .mm-soldier { color: #d0383e; font-weight: 700; }
 .mm-dog { color: #e08a3c; font-weight: 700; }
 /* Phones: smaller, and below the pause button. */
 @media (pointer: coarse) {
-  #minimap { top: calc(70px + var(--safe-top)); right: calc(14px + var(--safe-right)); font-size: 5px; }
+  #minimap { top: calc(70px + var(--safe-top)); right: calc(14px + var(--safe-right)); font-size: 4.5px; }
 }
 /* Each heart is a tiny block of glyphs, drawn in the same dense letters as the figures. */
 .heart { margin: 0; font: bold 7px/0.95 var(--font); letter-spacing: 0; white-space: pre; }

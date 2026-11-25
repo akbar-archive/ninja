@@ -55,7 +55,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 ## Working with this user
 - They dictate by speech-to-text; expect misheard words ("summary" = samurai, "fonts" = phones).
 - Discuss and align before big changes; once they say go, execute without check-ins.
-- Spend few tokens on verification: run `npm test`, plus at most one or two browser screenshots. No elaborate test harnesses.
+- Spend few tokens on verification: run `npm test` only. Do not open the browser to check; the user plays and reports back. No elaborate test harnesses.
 - To compare against the video, use ffmpeg (installed). For example, make contact sheets with `-vf "select='not(mod(n\,4))',scale=240:-1,tile=5x3" -fps_mode vfr` (not `-vsync`).
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
 

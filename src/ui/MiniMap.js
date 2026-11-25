@@ -4,6 +4,11 @@ const MARKER = Object.freeze({
   soldier: { glyph: 'x', className: 'mm-soldier' },
   dog: { glyph: 'd', className: 'mm-dog' },
 });
+// Each kind of ground has its own colour, so the stream, bridges and buildings read at a glance.
+const TERRAIN_CLASS = Object.freeze({
+  '#': 'mm-building', '~': 'mm-water', '=': 'mm-bridge', ':': 'mm-plaza', i: 'mm-bamboo', '*': 'mm-tree',
+  o: 'mm-well', n: 'mm-torii',
+});
 // Arrows for the samurai, by which way he faces on the north-up map (escaped: the map is set as HTML).
 const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' });
 
@@ -13,7 +18,7 @@ const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' })
  */
 export class MiniMap {
   #root;
-  #terrain;
+  #base;
   #cellOf;
   #sinceRedraw = REDRAW_SECONDS;
   #rows;
@@ -24,9 +29,10 @@ export class MiniMap {
    */
   constructor(root, { terrain, cellOf }) {
     this.#root = root;
-    this.#terrain = terrain;
     this.#cellOf = cellOf;
-    this.#rows = terrain.map((row) => row.split(''));
+    // Coloured once; each redraw copies these cells and drops the moving markers on top.
+    this.#base = terrain.map((row) => [...row].map(colourOf));
+    this.#rows = this.#base.map((row) => [...row]);
     root.setAttribute('aria-hidden', 'true');
     root.hidden = true;
   }
@@ -41,7 +47,7 @@ export class MiniMap {
     if (this.#sinceRedraw < REDRAW_SECONDS) return;
     this.#sinceRedraw = 0;
 
-    this.#terrain.forEach((row, r) => {
+    this.#base.forEach((row, r) => {
       for (let c = 0; c < row.length; c++) this.#rows[r][c] = row[c];
     });
     for (const enemy of enemies) {
@@ -57,6 +63,11 @@ export class MiniMap {
     const cell = this.#cellOf(x, z);
     if (cell) this.#rows[cell.row][cell.col] = `<span class="${className}">${glyph}</span>`;
   }
+}
+
+function colourOf(glyph) {
+  const className = TERRAIN_CLASS[glyph];
+  return className ? `<span class="${className}">${glyph}</span>` : glyph;
 }
 
 /** Facing 0 is +z, which is down on a north-up map. */
