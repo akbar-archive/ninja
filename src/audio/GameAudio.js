@@ -1,18 +1,14 @@
-// A taiko pulse under the fight that quickens with every wave.
-const DRUM = Object.freeze({ baseBpm: 72, bpmPerWave: 6, maxBpm: 156, beatsPerBar: 4 });
 const WIND = Object.freeze({ filter: 'lowpass', frequency: 380, gain: 0.08 });
 const COMBO_PITCH = Object.freeze({ base: 520, stepRatio: 1.06, maxSteps: 12 });
 
 /**
  * Every sound in the game, synthesized (no audio files): blade, hits, dash, combo chime,
- * the drum that drives each wave, and wind underneath it all.
+ * a drum hit when a wave starts, and wind underneath it all.
  */
 export class GameAudio {
   #synth;
   #muted = false;
   #ambienceStarted = false;
-  #beatTimer = 0;
-  #beat = 0;
 
   /** @param {import('./Synth.js').Synth} synth */
   constructor(synth) {
@@ -30,21 +26,6 @@ export class GameAudio {
   toggleMute() {
     this.#muted = !this.#muted;
     this.#synth.setMuted(this.#muted);
-  }
-
-  /** @param {number} wave the wave being fought, or 0 when there is no fight (title, pause, game over) */
-  update(dt, wave) {
-    if (wave === 0) {
-      this.#beatTimer = 0;
-      this.#beat = 0;
-      return;
-    }
-    const bpm = Math.min(DRUM.maxBpm, DRUM.baseBpm + wave * DRUM.bpmPerWave);
-    this.#beatTimer -= dt;
-    if (this.#beatTimer > 0) return;
-    this.#beatTimer += 60 / bpm;
-    this.#drum(this.#beat % DRUM.beatsPerBar === 0);
-    this.#beat++;
   }
 
   slash() {
@@ -77,7 +58,7 @@ export class GameAudio {
   }
 
   waveStart() {
-    this.#drum(true);
+    this.#drum();
     this.#synth.tone({ type: 'sine', from: 70, to: 40, gain: 0.6, duration: 0.9 });
   }
 
@@ -85,8 +66,8 @@ export class GameAudio {
     this.#synth.tone({ type: 'sine', from: 330, to: 110, gain: 0.2, attack: 0.05, duration: 1.4 });
   }
 
-  #drum(accent) {
-    this.#synth.tone({ type: 'sine', from: accent ? 110 : 90, to: 42, gain: accent ? 0.55 : 0.25, duration: 0.4 });
-    this.#synth.noise({ filter: 'lowpass', from: 400, to: 120, gain: accent ? 0.25 : 0.1, duration: 0.12 });
+  #drum() {
+    this.#synth.tone({ type: 'sine', from: 110, to: 42, gain: 0.55, duration: 0.4 });
+    this.#synth.noise({ filter: 'lowpass', from: 400, to: 120, gain: 0.25, duration: 0.12 });
   }
 }

@@ -100,6 +100,8 @@ export class AsciiRenderer {
   #quadScene = new THREE.Scene();
   #quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   #detailMaterials = new Set();
+  // Writes depth only: lets the figure pass know where walls and roofs are, so figures hide behind them.
+  #depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
   #atlasCellSize = 0;
 
   constructor(renderer) {
@@ -164,16 +166,23 @@ export class AsciiRenderer {
     this.#setFiguresPainted(true);
 
     // Figures alone, over transparent black; the shadow map from the first pass is reused.
+    // A depth-only pass of the whole scene comes first, so walls in front of a figure hide it.
+    const { autoClear } = renderer;
     const autoUpdate = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
+    renderer.autoClear = false;
     scene.background = null;
-    camera.layers.set(DETAIL_LAYER);
     renderer.setRenderTarget(this.#detailTarget);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
+    scene.overrideMaterial = this.#depthOnly;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    camera.layers.set(DETAIL_LAYER);
     renderer.render(scene, camera);
     camera.layers.enableAll();
     scene.background = background;
+    renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = autoUpdate;
 
     renderer.setRenderTarget(null);

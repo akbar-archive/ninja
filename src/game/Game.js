@@ -101,7 +101,6 @@ export class Game {
     this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
-    this.#audio.update(dt, this.#state === State.PLAYING ? this.#battle.wave : 0);
     this.#ascii.render(this.#scene, this.#camera, this.#clock);
   }
 

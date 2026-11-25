@@ -15,12 +15,12 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, MotionSensor, gait, Dash, Combo, difficulty, geometry, collision, spawn, tuning constants (every gameplay number).
 - `actors/`: Player, Enemy, EnemyPool (pooled, no per-frame allocation).
 - `game/`: Game (title/playing/paused/over state machine, plus juice: hit-stop that grows with the combo, slow motion every 5th chained kill, shake), Battle (one run: reports onSlash, onDash, onEnemyHit, onCombo and the other events to Game), BestScore (localStorage).
-- `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound plus a taiko drum that speeds up each wave, and wind ambience). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
+- `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound, one drum hit per wave start and wind ambience; a steady drum beat was tried and rejected). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
 - `render/`:
   - AsciiRenderer: **two grids**.
     - Figures go on `DETAIL_LAYER` (registered via `ModelFactory` → `ascii.addDetail`) and get small dense letters.
     - The world gets glyphs `WORLD_CELL_FACTOR` (3×) bigger.
-    - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black.
+    - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black, after a depth-only pass of the whole scene so walls hide figures behind them.
   - Models: HumanoidModel (samurai and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
   - SlashTrail: the arc chases the blade and fades by colour, not alpha, because the figure grid only keeps opaque cells. Both bodies use it.
   - Gibs: a killed enemy disappears at once (Enemy.takeHit) and one instanced mesh throws halves and scraps along the cut. Colours come from `ModelFactory.chunkColorsOf`.
