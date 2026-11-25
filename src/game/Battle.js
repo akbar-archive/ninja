@@ -42,7 +42,7 @@ export class Battle {
       events: {
         onWaveStart: (wave) => events.onWaveStart(wave),
         onWaveCleared: () => player.heal(1),
-        onSpawn: (kind) => this.#spawn(kind),
+        onSpawn: (kind, difficulty) => this.#spawn(kind, difficulty),
       },
     });
   }
@@ -78,9 +78,9 @@ export class Battle {
     if (player.isDashing && !wasDashing) this.#events.onDash();
   }
 
-  #spawn(kind) {
+  #spawn(kind, difficulty) {
     const point = pickSpawnPoint({ random: this.#random, bounds: BOUNDS, avoid: this.#player.position, ...SPAWN });
-    this.#pool.acquire(kind).spawn(point);
+    this.#pool.acquire(kind).spawn(point, difficulty);
   }
 
   #collectAlive() {

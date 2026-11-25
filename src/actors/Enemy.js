@@ -17,6 +17,7 @@ export class Enemy {
   #health;
   #state = State.INACTIVE;
   #facing = 0;
+  #speedScale = 1;
   #landedStrikeId = 0;
 
   constructor({ kind, tuning, model }) {
@@ -35,8 +36,11 @@ export class Enemy {
   get isAlive() { return this.#state === State.ALIVE; }
   get isActive() { return this.#state !== State.INACTIVE; }
 
-  spawn(point) {
+  /** @param {{speedScale:number, attackTimeScale:number}} pace from the wave's difficulty */
+  spawn(point, { speedScale, attackTimeScale }) {
     this.position.set(point.x, 0, point.z);
+    this.#speedScale = speedScale;
+    this.#brain.setTempo(attackTimeScale);
     this.#brain.reset();
     this.#health.reset();
     this.#state = State.ALIVE;
@@ -79,8 +83,8 @@ export class Enemy {
 
   #move(dt, playerIsAlive) {
     let speed = 0;
-    if (this.#brain.wantsToMove && playerIsAlive) speed = this.#tuning.speed;
-    else if (this.#brain.isStriking) speed = this.#tuning.lungeSpeed;
+    if (this.#brain.wantsToMove && playerIsAlive) speed = this.#tuning.speed * this.#speedScale;
+    else if (this.#brain.isStriking) speed = this.#tuning.lungeSpeed * this.#speedScale;
     if (speed === 0) return 0;
     this.position.x += Math.sin(this.#facing) * speed * dt;
     this.position.z += Math.cos(this.#facing) * speed * dt;

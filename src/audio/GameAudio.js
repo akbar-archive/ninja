@@ -1,14 +1,11 @@
 // A taiko pulse under the fight that quickens with every wave.
 const DRUM = Object.freeze({ baseBpm: 72, bpmPerWave: 6, maxBpm: 156, beatsPerBar: 4 });
-const AMBIENCE = Object.freeze({
-  rain: { filter: 'highpass', frequency: 2500, gain: 0.05 },
-  wind: { filter: 'lowpass', frequency: 380, gain: 0.08 },
-});
+const WIND = Object.freeze({ filter: 'lowpass', frequency: 380, gain: 0.08 });
 const COMBO_PITCH = Object.freeze({ base: 520, stepRatio: 1.06, maxSteps: 12 });
 
 /**
  * Every sound in the game, synthesized (no audio files): blade, hits, dash, combo chime,
- * the drum that drives each wave, and rain and wind underneath it all.
+ * the drum that drives each wave, and wind underneath it all.
  */
 export class GameAudio {
   #synth;
@@ -27,8 +24,7 @@ export class GameAudio {
     this.#synth.resume();
     if (this.#ambienceStarted) return;
     this.#ambienceStarted = true;
-    this.#synth.loopNoise(AMBIENCE.rain);
-    this.#synth.loopNoise(AMBIENCE.wind);
+    this.#synth.loopNoise(WIND);
   }
 
   toggleMute() {

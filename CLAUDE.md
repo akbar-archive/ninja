@@ -1,6 +1,6 @@
 # ASCII Samurai
 
-Browser survival game: a 3D moonlit village rendered as coloured ASCII. A straw-hat ronin fights waves of red soldiers (1 hit) and dogs (2 hits) coming from 360°. No levels; waves 3,4,3,5,6,2 then growing. Desktop (keyboard/mouse) + mobile (touch), 16:9 landscape first.
+Browser survival game: a 3D moonlit village rendered as coloured ASCII. A straw-hat ronin fights waves of red soldiers (1 hit) and dogs (2 hits) coming from 360°. Difficulty comes in levels of two identical waves (waves 1-2 are level 1, waves 3-4 are level 2…). Each level adds a soldier and a dog, and enemies move faster, attack quicker and arrive closer together, up to limits (`rules/difficulty.js`). Desktop (keyboard/mouse) + mobile (touch), 16:9 landscape first.
 
 Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (it is gitignored).
 
@@ -12,10 +12,10 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 
 ## Architecture (src/)
 - `main.js`: composition root, the only place that touches window/document and wires dependencies.
-- `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, MotionSensor, gait, Dash, Combo, geometry, collision, spawn, tuning constants (every gameplay number).
+- `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, MotionSensor, gait, Dash, Combo, difficulty, geometry, collision, spawn, tuning constants (every gameplay number).
 - `actors/`: Player, Enemy, EnemyPool (pooled, no per-frame allocation).
 - `game/`: Game (title/playing/paused/over state machine, plus juice: hit-stop that grows with the combo, slow motion every 5th chained kill, shake), Battle (one run: reports onSlash, onDash, onEnemyHit, onCombo and the other events to Game), BestScore (localStorage).
-- `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound plus a taiko drum that speeds up each wave, and rain and wind ambience). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
+- `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound plus a taiko drum that speeds up each wave, and wind ambience). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
 - `render/`:
   - AsciiRenderer: **two grids**.
     - Figures go on `DETAIL_LAYER` (registered via `ModelFactory` → `ascii.addDetail`) and get small dense letters.
@@ -27,7 +27,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - The world grid shimmers: the `time` uniform in AsciiRenderer, set via `render(scene, camera, seconds)`.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
   - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
-- `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree, Rain (line streaks slanted by Village's wind).
+- `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree. (Rain was tried and removed at the user's request.)
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows). Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
 - Controls: WASD/arrows move. Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses.
 

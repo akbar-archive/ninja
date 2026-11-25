@@ -1,15 +1,17 @@
-import { waveComposition } from './waves.js';
+import { waveDifficulty } from './difficulty.js';
 
 const State = Object.freeze({ BREAK: 'break', ACTIVE: 'active' });
 
 /**
  * Paces the waves: a calm break, then the wave's enemies arrive one by one
  * (never more than `maxAlive` at once), and the wave clears once all are spawned and defeated.
+ * How many come, how fast and how far apart is the wave's difficulty.
  */
 export class WaveDirector {
   #random;
   #events;
-  #staggerSeconds;
+  #difficultyOf;
+  #difficulty = null;
   #breakSeconds;
   #maxAlive;
   #state = State.BREAK;
@@ -17,10 +19,14 @@ export class WaveDirector {
   #wave = 0;
   #queue = [];
 
-  constructor({ random, events, staggerSeconds = 0.9, breakSeconds = 2, maxAlive = 12 }) {
+  /**
+   * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSpawn(kind:string, difficulty:object)}} events
+   * @param {(wave:number) => ReturnType<typeof waveDifficulty>} difficultyOf
+   */
+  constructor({ random, events, difficultyOf = waveDifficulty, breakSeconds = 2, maxAlive = 12 }) {
     this.#random = random;
     this.#events = events;
-    this.#staggerSeconds = staggerSeconds;
+    this.#difficultyOf = difficultyOf;
     this.#breakSeconds = breakSeconds;
     this.#maxAlive = maxAlive;
     this.#timer = breakSeconds;
@@ -45,7 +51,8 @@ export class WaveDirector {
   #startWave(aliveCount) {
     this.#wave++;
     this.#state = State.ACTIVE;
-    this.#queue = this.#shuffledQueue(waveComposition(this.#wave));
+    this.#difficulty = this.#difficultyOf(this.#wave);
+    this.#queue = this.#shuffledQueue(this.#difficulty);
     this.#events.onWaveStart(this.#wave);
     this.#trySpawn(aliveCount);
   }
@@ -53,8 +60,8 @@ export class WaveDirector {
   #trySpawn(aliveCount) {
     // At the cap the timer stays expired, so the spawn retries as soon as there is room.
     if (aliveCount >= this.#maxAlive) return;
-    this.#events.onSpawn(this.#queue.pop());
-    this.#timer = this.#staggerSeconds;
+    this.#events.onSpawn(this.#queue.pop(), this.#difficulty);
+    this.#timer = this.#difficulty.staggerSeconds;
   }
 
   #clearWave() {

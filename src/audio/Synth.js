@@ -30,7 +30,7 @@ export class Synth {
     this.#master.gain.setTargetAtTime(muted ? 0 : 1, this.now, 0.02);
   }
 
-  /** A filtered noise burst whose filter frequency sweeps from `from` to `to` (swishes, thuds, rain). */
+  /** A filtered noise burst whose filter frequency sweeps from `from` to `to` (swishes, thuds). */
   noise({ filter, from, to = from, q = 1, gain, attack = 0.005, duration, at = this.now }) {
     const source = this.#context.createBufferSource();
     source.buffer = this.#noise;
@@ -56,7 +56,7 @@ export class Synth {
     oscillator.stop(at + duration + 0.05);
   }
 
-  /** Endless filtered noise at a steady level (wind, rain). */
+  /** Endless filtered noise at a steady level (wind). */
   loopNoise({ filter, frequency, q = 0.7, gain }) {
     const source = this.#context.createBufferSource();
     source.buffer = this.#noise;

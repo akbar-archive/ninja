@@ -43,3 +43,16 @@ test('progress runs 0..1 inside windup', () => {
   b.update(0.25, 1);
   assert.ok(Math.abs(b.progress - 0.5) < 0.05);
 });
+
+test('a faster tempo shortens every attack phase', () => {
+  const brain = new EnemyBrain({ attackRange: 1, windupSeconds: 1, strikeSeconds: 1, recoverSeconds: 1 });
+  brain.setTempo(0.5);
+  brain.update(0.01, 0);
+  brain.update(0.5, 0);
+  assert.equal(brain.state, 'strike');
+});
+
+test('rejects a non-positive tempo', () => {
+  const brain = new EnemyBrain({ attackRange: 1, windupSeconds: 1, strikeSeconds: 1, recoverSeconds: 1 });
+  assert.throws(() => brain.setTempo(0), RangeError);
+});

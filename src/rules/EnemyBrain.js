@@ -8,6 +8,7 @@ const NEXT_STATE = { windup: State.STRIKE, strike: State.RECOVER, recover: State
  */
 export class EnemyBrain {
   #attackRange;
+  #baseDurations;
   #durations;
   #state = State.APPROACH;
   #elapsed = 0;
@@ -18,7 +19,14 @@ export class EnemyBrain {
       if (!(seconds > 0)) throw new RangeError(`attack phase durations must be positive, got ${seconds}`);
     }
     this.#attackRange = attackRange;
-    this.#durations = { windup: windupSeconds, strike: strikeSeconds, recover: recoverSeconds };
+    this.#baseDurations = Object.freeze({ windup: windupSeconds, strike: strikeSeconds, recover: recoverSeconds });
+    this.#durations = { ...this.#baseDurations };
+  }
+
+  /** Harder waves attack faster: every phase's duration is the base times `scale`. */
+  setTempo(scale) {
+    if (!(scale > 0)) throw new RangeError(`tempo scale must be positive, got ${scale}`);
+    for (const phase of Object.keys(this.#baseDurations)) this.#durations[phase] = this.#baseDurations[phase] * scale;
   }
 
   get state() { return this.#state; }

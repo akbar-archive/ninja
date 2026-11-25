@@ -7,7 +7,7 @@ function harness() {
   const log = [];
   const director = new WaveDirector({
     random: createRandom(1),
-    staggerSeconds: 1,
+    difficultyOf: () => ({ soldiers: 3, dogs: 0, staggerSeconds: 1 }),
     breakSeconds: 2,
     maxAlive: 2,
     events: {
@@ -51,4 +51,16 @@ test('wave clears only when all spawned and none alive, then the next wave start
   assert.ok(log.includes('clear 1'));
   director.update(2.1, 0);
   assert.ok(log.includes('start 2'));
+});
+
+test('uses the difficulty of each wave as it starts', () => {
+  const seen = [];
+  const director = new WaveDirector({
+    random: createRandom(1),
+    breakSeconds: 0,
+    difficultyOf: (wave) => { seen.push(wave); return { soldiers: 0, dogs: 1, staggerSeconds: 1 }; },
+    events: { onWaveStart: () => {}, onWaveCleared: () => {}, onSpawn: (kind) => seen.push(kind) },
+  });
+  director.update(0.01, 0);
+  assert.deepEqual(seen, [1, 'dog']);
 });

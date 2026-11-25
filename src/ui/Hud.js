@@ -1,5 +1,5 @@
-const FULL_HEART = '♥';
-const EMPTY_HEART = '♡';
+const FULL_HEART = '❤️';
+const EMPTY_HEART = '🖤';
 
 /** Hearts and wave number: the only information shown during play. */
 export class Hud {
