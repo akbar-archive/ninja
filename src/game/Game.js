@@ -1,7 +1,7 @@
 import { chooseQuality } from '../render/quality.js';
+import { START } from '../world/layout.js';
 
 const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' });
-const START_POSITION = Object.freeze({ x: 0, z: 2 });
 // Kills freeze the action briefly, longer as a combo builds; taking a hit freezes it too.
 const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, playerHit: 0.1 });
 // Every few chained kills the fight drops into slow motion for a moment.
@@ -67,7 +67,7 @@ export class Game {
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
 
-    this.#player.place(START_POSITION.x, START_POSITION.z);
+    this.#player.place(START.x, START.z);
     this.#cameraRig.startIntro();
     this.#screens.showTitle(this.#bestScore.best);
   }
@@ -161,7 +161,7 @@ export class Game {
   #startRun() {
     this.#input.drain();
     this.#pool.releaseAll();
-    this.#player.place(START_POSITION.x, START_POSITION.z);
+    this.#player.place(START.x, START.z);
     this.#timestep.reset();
     this.#hitstop = 0;
     this.#slowMotionLeft = 0;

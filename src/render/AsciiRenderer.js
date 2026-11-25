@@ -3,6 +3,8 @@ import { createGlyphAtlas } from './glyphAtlas.js';
 
 /** Objects on this layer (the characters) are drawn with small, dense glyphs; everything else with big ones. */
 export const DETAIL_LAYER = 1;
+// The player's own figure: drawn last, over everything, so buildings between it and the camera never hide it.
+const HERO_LAYER = 2;
 
 // Glyph ramps ordered from sparse to dense ink: brighter cells get heavier characters.
 // The world reads as big punctuation, as in the demo; figures read as tight letters.
@@ -137,6 +139,15 @@ export class AsciiRenderer {
     });
   }
 
+  /** Draws this figure on top of everything (the player), while other figures still hide behind walls. */
+  keepOnTop(root) {
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      object.layers.disable(DETAIL_LAYER);
+      object.layers.enable(HERO_LAYER);
+    });
+  }
+
   /** Re-fits the canvas, render targets and glyph grids; call on start and on every resize. */
   configure({ cellSize, pixelRatio, shadows }, width, height) {
     this.#renderer.setPixelRatio(pixelRatio);
@@ -179,6 +190,9 @@ export class AsciiRenderer {
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
     camera.layers.set(DETAIL_LAYER);
+    renderer.render(scene, camera);
+    renderer.clearDepth();
+    camera.layers.set(HERO_LAYER);
     renderer.render(scene, camera);
     camera.layers.enableAll();
     scene.background = background;

@@ -8,6 +8,8 @@ const VIEW_DIRECTION = Object.freeze(new THREE.Vector3(0.45, 0.95, 1.4).normaliz
 // Always keep this much ground around the samurai on screen (well beyond any enemy's reach).
 const KEEP_VISIBLE_RADIUS = 3.6;
 const ABSOLUTE_MIN_DISTANCE = 6;
+// Where play starts: far enough to see the houses around the plaza; the wheel zooms from here.
+const START_DISTANCE = 15;
 const MAX_DISTANCE = 32;
 const INTRO_DISTANCE = 42;
 const ZOOM_STEP = 2.5;
@@ -35,7 +37,7 @@ export class CameraRig {
     const { forward, right } = this.#basis;
     right.set(-forward.z, 0, forward.x);
     this.setAspect(camera.aspect);
-    this.#targetDistance = this.#minDistance;
+    this.#targetDistance = this.#clampDistance(START_DISTANCE);
   }
 
   /** Ground-plane directions matching "up" and "right" on screen (cached; do not mutate). */

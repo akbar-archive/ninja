@@ -18,11 +18,14 @@ import { Gibs } from './render/Gibs.js';
 import { ModelFactory } from './render/ModelFactory.js';
 import { Sparks } from './render/Sparks.js';
 import { FixedTimestep } from './rules/FixedTimestep.js';
+import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
+import { ENEMY_KINDS } from './rules/tuning.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { Hud } from './ui/Hud.js';
 import { Screens } from './ui/Screens.js';
+import { BOUNDS, OBSTACLES } from './world/layout.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
@@ -45,9 +48,12 @@ const ascii = new AsciiRenderer(renderer);
 const factory = new ModelFactory((root) => ascii.addDetail(root), await loadSamuraiAsset());
 const samurai = factory.createSamurai();
 scene.add(samurai.root);
+ascii.keepOnTop(samurai.root);
 
 const player = new Player({ model: samurai });
-const pool = new EnemyPool({ scene, factory });
+// One route planner for every enemy, sized for the widest body so nobody plans through a gap they cannot fit.
+const clearance = Math.max(...Object.values(ENEMY_KINDS).map((kind) => kind.radius));
+const pool = new EnemyPool({ scene, factory, navigator: new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance }) });
 const sparks = new Sparks(scene);
 const gibs = new Gibs(scene);
 ascii.addDetail(gibs.root);

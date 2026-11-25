@@ -4,24 +4,31 @@ import { Health } from '../rules/Health.js';
 
 const BRAIN_ACTIONS = Object.freeze({ approach: 'none', windup: 'windup', strike: 'strike', recover: 'none' });
 const State = Object.freeze({ INACTIVE: 'inactive', ALIVE: 'alive' });
+// Routes are re-planned a few times a second (the player keeps moving), or as soon as a waypoint is reached.
+const ROUTE_SECONDS = 0.25;
+const WAYPOINT_REACHED = 0.3;
 
 /**
  * One soldier or dog. The kind's tuning decides speed, hits and attack shape;
- * the shared EnemyBrain decides when to walk, wind up and strike.
+ * the shared EnemyBrain decides when to walk, wind up and strike; the Navigator finds the way round walls.
  */
 export class Enemy {
   #kind;
   #tuning;
   #model;
   #brain;
+  #navigator;
+  #waypoint = { x: 0, z: 0 };
+  #routeTimer = 0;
   #health;
   #state = State.INACTIVE;
   #facing = 0;
   #speedScale = 1;
   #landedStrikeId = 0;
 
-  constructor({ kind, tuning, model }) {
+  constructor({ kind, tuning, model, navigator }) {
     this.#kind = kind;
+    this.#navigator = navigator;
     this.#tuning = tuning;
     this.#model = model;
     this.#brain = new EnemyBrain(tuning);
@@ -42,6 +49,7 @@ export class Enemy {
     this.#speedScale = speedScale;
     this.#brain.setTempo(attackTimeScale);
     this.#brain.reset();
+    this.#routeTimer = 0;
     this.#health.reset();
     this.#state = State.ALIVE;
     this.#landedStrikeId = this.#brain.strikeId;
@@ -71,14 +79,25 @@ export class Enemy {
 
     const distance = Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
     this.#brain.update(dt, player.isAlive ? distance : Infinity);
-    // Track the player until the strike starts; a committed strike can be side-stepped.
-    if (!this.#brain.isStriking) this.#facing = angleTowards(this.position, player.position);
+    // Walk the route; once in range, track the player until the strike starts (a committed strike can be side-stepped).
+    const target = this.#brain.wantsToMove ? this.#nextWaypoint(dt, player.position) : player.position;
+    if (!this.#brain.isStriking) this.#facing = angleTowards(this.position, target);
     this.#model.setFacing(this.#facing);
 
     const speed = this.#move(dt, player.isAlive);
     constrain(this.position, this.#tuning.radius);
     this.#model.animate(dt, speed, BRAIN_ACTIONS[this.#brain.state], this.#brain.progress);
     return this.#tryLandStrike(player);
+  }
+
+  #nextWaypoint(dt, goal) {
+    this.#routeTimer -= dt;
+    const reached = Math.hypot(this.#waypoint.x - this.position.x, this.#waypoint.z - this.position.z) < WAYPOINT_REACHED;
+    if (this.#routeTimer <= 0 || reached) {
+      this.#navigator.nextStep(this.position, goal, this.#waypoint);
+      this.#routeTimer = ROUTE_SECONDS;
+    }
+    return this.#waypoint;
   }
 
   #move(dt, playerIsAlive) {

@@ -6,10 +6,12 @@ export class EnemyPool {
   #scene;
   #modelBuilders;
   #tuningByKind;
+  #navigator;
   #enemies = [];
 
-  constructor({ scene, factory, tuningByKind = ENEMY_KINDS }) {
+  constructor({ scene, factory, navigator, tuningByKind = ENEMY_KINDS }) {
     this.#scene = scene;
+    this.#navigator = navigator;
     this.#tuningByKind = tuningByKind;
     this.#modelBuilders = { soldier: () => factory.createSoldier(), dog: () => factory.createDog() };
   }
@@ -36,7 +38,7 @@ export class EnemyPool {
     const buildModel = this.#modelBuilders[kind];
     const tuning = this.#tuningByKind[kind];
     if (!buildModel || !tuning) throw new Error(`Unknown enemy kind: ${kind}`);
-    const enemy = new Enemy({ kind, tuning, model: buildModel() });
+    const enemy = new Enemy({ kind, tuning, model: buildModel(), navigator: this.#navigator });
     this.#scene.add(enemy.model.root);
     this.#enemies.push(enemy);
     return enemy;

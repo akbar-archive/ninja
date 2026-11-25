@@ -27,13 +27,18 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - The world grid shimmers: the `time` uniform in AsciiRenderer, set via `render(scene, camera, seconds)`.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
   - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
-- `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree. (Rain was tried and removed at the user's request.)
+- `world/`: the village, roughly 64×56 units. North (-z) has the temple hall and bamboo, the centre a plaza with a well and lanterns, with houses round it, and the south a stream crossed only by two bridges, then the torii and a grass field.
+  - `layout.js` is pure data shared by visuals, collision and navigation. OBSTACLES are generated from it.
+  - Files: `materials.js` (COLORS), `place.js` (mesh helpers), `buildings.js`, `nature.js`, `Village.js` (orchestrates lights ≤3, wind, trees, leaf/petal/ember drifts, flowing water), `SwayingTree.js`.
+  - Village lights must call `layers.enableAll()`.
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows). Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
 - Controls: WASD/arrows move. Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses.
 
 ## Conventions
 - Class-based, small single-purpose classes, dependencies injected, named constants (no magic numbers), comments explain why.
 - Put new pure logic in `rules/` with a test; keep Three.js out of it.
+- Enemies route with `rules/Navigator.js`. Waypoints are generated at obstacle corners and the visibility graph is built once; Enemy re-plans every 0.25 s. If you add an obstacle in layout.js, the routes follow automatically. A test checks that the stream is only crossed at bridges.
+- The player is drawn on top (`ascii.keepOnTop`, HERO_LAYER) so buildings never hide it. Enemies hide behind walls (the depth pre-pass).
 - Performance: pool objects, no allocation per frame, Lambert materials, ≤3 point lights, shadows only on non-touch.
 
 ## Visual rules (from user feedback)
