@@ -67,10 +67,11 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - To compare against the video, use ffmpeg (installed). For example, make contact sheets with `-vf "select='not(mod(n\,4))',scale=240:-1,tile=5x3" -fps_mode vfr` (not `-vsync`).
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
 
-## Player model (assets/samurai.glb)
-- Rigged mesh (54 bones), clips `walk` and `run`, about 295k triangles, 14.7 MB. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
+## Player model (assets/ninja.glb)
+- The ninja replaced the earlier samurai.glb. Rigged mesh (24 bones, the same names), clips `walk` and `run`, 300k triangles, 14 MB. `ninja-light.glb` (root, gitignored) is the same figure as an unrigged statue; it is unused because the rig's own rest pose is that standing pose. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
 - `GltfSamuraiModel` has the same interface as HumanoidModel.
-  - `GaitMixer` blends idle, walk and run by speed (`rules/gait.js`). The model has no idle clip, so idle is a single frame of walk.
+  - `GaitMixer` blends walk and run by speed (`rules/gait.js`). At rest both fade out and three.js settles the skeleton into its rest pose (the standing pose).
+  - three.js writes a bone only when its animated value changes, so `#animatePose` restores the remembered animated pose of hand-turned bones before each update. Otherwise the turns pile up while the pose is constant. Add any newly turned bone to `#animatedPose`.
   - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `#turnBone`, which rotates in the body's frame, not in the bone's arbitrary local axes.
   - The sword is not a child of the hand bone. It follows the fist each frame, with the blade along the forearm.
   - The sword is `assets/katana/katana.gltf` (Damascus Steel Katana by AtaTan, CC BY 4.0: the credit on the title screen is required, keep it). `render/katana.js` turns it grey, scales it to the procedural sword's length (1.32) and puts the grip at the origin with the blade down -y. It was slimmed from the Sketchfab download: scabbard removed, normal/metal maps dropped, base colour resized to 1024. If it fails to load, the procedural boxes are used.
@@ -78,4 +79,3 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - Only one samurai can be made per load (ModelFactory clears the asset).
 - `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.
 - Not yet checked: frame rate on phones with this triangle count. If it lags, decimate the GLB offline.
-- `Model+#2.glb` is the unrigged 72 MB original. It is unused and gitignored.

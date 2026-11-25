@@ -41,7 +41,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
- * The ronin as a rigged, animated mesh (assets/samurai.glb): walk and run clips blended by speed,
+ * The hero as a rigged, animated mesh (assets/ninja.glb): walk and run clips blended by speed,
  * a breathing stance at rest, and the slash posed on top by turning the spine and sword arm.
  * Same interface as HumanoidModel. Faces +z at rotation 0; the sword is in the right hand (-x side).
  * Uses the loaded scene directly, so build one model per load.
@@ -51,6 +51,8 @@ export class GltfSamuraiModel {
   #body = new THREE.Group();
   #gait;
   #bones;
+  // The animated pose of each bone we turn by hand, kept so the hand-made turns never pile up (see #animatePose).
+  #animatedPose = new Map();
   #material;
   #sword;
   #trail;
@@ -87,6 +89,7 @@ export class GltfSamuraiModel {
     this.#fitHeight(rig);
     this.#body.add(rig);
     this.#bones = findBones(rig);
+    for (const bone of [this.#bones.spine, this.#bones.arm]) this.#animatedPose.set(bone, bone.quaternion.clone());
     this.#gait = new GaitMixer(rig, asset.animations, GAIT);
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
@@ -126,7 +129,7 @@ export class GltfSamuraiModel {
     this.#material.emissive.setScalar(this.#flashLeft > 0 ? FLASH_GLOW / GLOW : 1);
 
     const motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
-    this.#gait.update(dt, action === 'fall' ? 0 : moveSpeed);
+    this.#animatePose(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
     this.#trail.show(action === 'slash' ? progress : null, dt);
@@ -154,6 +157,17 @@ export class GltfSamuraiModel {
   #poseWhirl(progress) {
     this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
     this.#turnBone(this.#bones.arm, Y_AXIS, 0, X_AXIS, SLASH.armPitch);
+  }
+
+  /**
+   * Plays the gait, then remembers the animated pose of the hand-turned bones. three.js writes a bone only when
+   * its animated value changes, so at rest (a constant pose) last frame's turns would stay and pile up;
+   * restoring the remembered pose first keeps every turn relative to the animation.
+   */
+  #animatePose(dt, speed) {
+    for (const [bone, pose] of this.#animatedPose) bone.quaternion.copy(pose);
+    this.#gait.update(dt, speed);
+    for (const [bone, pose] of this.#animatedPose) pose.copy(bone.quaternion);
   }
 
   /** A slow rise and fall of the chest, fading out once the figure moves. */

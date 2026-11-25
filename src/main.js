@@ -37,7 +37,7 @@ import { miniMapCellOf, miniMapTerrain } from './world/miniMapTerrain.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
-const SAMURAI_MODEL_URL = './assets/samurai.glb';
+const SAMURAI_MODEL_URL = './assets/ninja.glb';
 const KATANA_MODEL_URL = './assets/katana/katana.gltf';
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);

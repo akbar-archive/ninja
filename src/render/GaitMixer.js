@@ -3,19 +3,17 @@ import { gaitWeights } from '../rules/gait.js';
 
 // Weights ease toward their targets, so starting, stopping and speeding up never snap.
 const BLEND_PER_SECOND = 8;
-// The model's clips have no idle; a frame where both feet are under the body stands in for one.
-const IDLE_FRAME = 6;
-const CLIP_FPS = 24;
 
 /**
- * Plays the model's walk and run clips, blended by ground speed, and holds a still stance at rest.
- * Each clip's playback rate follows the speed so the feet do not slide on the ground.
+ * Plays the model's walk and run clips, blended by ground speed. At rest both fade out and the skeleton
+ * settles into its own rest pose, which is the model's standing pose (three.js blends unclaimed weight
+ * back to the bind pose). Each clip's playback rate follows the speed so the feet do not slide.
  */
 export class GaitMixer {
   #mixer;
   #actions;
   #gait;
-  #weights = { idle: 1, walk: 0, run: 0 };
+  #weights = { walk: 0, run: 0 };
 
   /**
    * @param {THREE.Object3D} rig the loaded scene holding the skeleton
@@ -25,11 +23,9 @@ export class GaitMixer {
   constructor(rig, clips, gait) {
     const walk = findClip(clips, 'walk');
     const run = findClip(clips, 'run');
-    const idle = THREE.AnimationUtils.subclip(walk, 'idle', IDLE_FRAME, IDLE_FRAME + 1, CLIP_FPS);
     this.#gait = gait;
     this.#mixer = new THREE.AnimationMixer(rig);
     this.#actions = {
-      idle: this.#mixer.clipAction(idle),
       walk: this.#mixer.clipAction(walk),
       run: this.#mixer.clipAction(run),
     };

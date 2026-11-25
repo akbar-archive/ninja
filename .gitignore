@@ -3,3 +3,5 @@ node_modules/
 # Reference demo clip: kept locally, too heavy for the repo.
 *.mp4
 Model+*.glb
+# Unrigged statue of the ninja: unused, the rig's rest pose is the same stance.
+ninja-light.glb
