@@ -52,6 +52,9 @@ export class Village {
     if (shadows) {
       moon.castShadow = true;
       moon.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+      // Bias removes 'shadow acne' (striped self-shadowing) on the ground and the figures.
+      moon.shadow.bias = -0.0008;
+      moon.shadow.normalBias = 0.04;
       Object.assign(moon.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 });
     }
     this.#scene.add(moon);

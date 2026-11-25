@@ -20,7 +20,7 @@ const fragmentShader = /* glsl */ `
   uniform float glyphCount;
 
   const float EXPOSURE = 1.8;
-  const float INK_GAIN = 1.7;
+  const float INK_GAIN = 2.2;
   const float INK_FLOOR = 0.03;
 
   void main() {

@@ -1,6 +1,6 @@
-const PIXELS_PER_CELL_DIVISOR = 100;
-const MIN_CELL_SIZE = 6;
-const MAX_CELL_SIZE = 12;
+const PIXELS_PER_CELL_DIVISOR = 150;
+const MIN_CELL_SIZE = 4;
+const MAX_CELL_SIZE = 8;
 const MAX_PIXEL_RATIO = 2;
 
 /**
