@@ -13,6 +13,9 @@ export class Dash {
 
   get isActive() { return this.#sinceStart < this.#seconds; }
 
+  /** Dashing now, or finished less than `graceSeconds` ago. */
+  isRecent(graceSeconds) { return this.#sinceStart < this.#seconds + graceSeconds; }
+
   /** Starts a dash if the cooldown allows. Returns whether it started. */
   tryStart() {
     if (this.#sinceStart < this.#cooldownSeconds) return false;

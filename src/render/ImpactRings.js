@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const POOL_SIZE = 6;
+const POOL_SIZE = 10;
 const LIFETIME = 0.32;
 const START_RADIUS = 0.3;
 const END_RADIUS = 2.4;

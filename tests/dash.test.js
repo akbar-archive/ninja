@@ -33,3 +33,14 @@ test('reset makes it ready and inactive', () => {
 test('rejects a cooldown shorter than the dash', () => {
   assert.throws(() => new Dash({ seconds: 0.5, cooldownSeconds: 0.2 }), /cooldown/);
 });
+
+test('a dash counts as recent for a short grace after it ends', () => {
+  const dash = new Dash(TUNING);
+  assert.equal(dash.isRecent(0.15), false);
+  dash.tryStart();
+  run(dash, 0.25);
+  assert.equal(dash.isActive, false);
+  assert.equal(dash.isRecent(0.15), true);
+  run(dash, 0.15);
+  assert.equal(dash.isRecent(0.15), false);
+});

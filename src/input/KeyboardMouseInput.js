@@ -63,6 +63,7 @@ export class KeyboardMouseInput {
   consumeSlash() { return this.#pending.delete('slash'); }
   isSlashHeld() { return this.#mouseHeld || this.#isHeld(KEYS.slash); }
   isRunHeld() { return this.#isHeld(KEYS.dash); }
+  isDashHeld() { return this.#isHeld(KEYS.dash); }
   aimScreen() { return this.#aimWithMouse ? this.#pointer : null; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }

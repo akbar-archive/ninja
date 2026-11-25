@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 400;
+// Room for a whole draw-cut (seven bursts along the path) plus the kills that follow it.
+const MAX_PARTICLES = 640;
 const LIFETIME = 0.6;
 const GRAVITY = 9;
 const BURST_SPEED = 6;

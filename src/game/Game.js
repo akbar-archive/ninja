@@ -14,13 +14,15 @@ const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
 const STANDING_STILL = Object.freeze({
-  moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
+  moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, dashHeld: false, run: false, aim: null,
 });
 // The world slows while the samurai holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;
 const WHIRL_EFFECT = Object.freeze({ ringRadius: 3.6, shake: 0.25 });
+// The release tears sparks off both sides of the path, and the air cracks where he leaves and lands.
+const CUT_EFFECT = Object.freeze({ sparkBursts: 7, endRingRadius: 3, endRingStrength: 0.9 });
 // The moment a draw-cut's line falls apart.
-const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14 });
+const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, ringRadius: 6 });
 const NO_CONSTRAINT = () => {};
 
 /**
@@ -42,6 +44,9 @@ export class Game {
   #miniMap;
   #seeThrough;
   #drawCutLine;
+  #chargeAura;
+  #sparkAt = { x: 0, y: 0, z: 0 };
+  #sideways = { x: 0, z: 0 };
   #factory;
   #audio;
   #combo;
@@ -78,6 +83,7 @@ export class Game {
     this.#miniMap = deps.miniMap;
     this.#seeThrough = deps.seeThrough;
     this.#drawCutLine = deps.drawCutLine;
+    this.#chargeAura = deps.chargeAura;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
     this.#combo = deps.combo;
@@ -137,6 +143,7 @@ export class Game {
     this.#scenery.setGloom(charging ? player.chargeProgress : 0);
     if (charging) this.#drawCutLine.aim(player.position, player.facing, PLAYER.drawCut.distance, player.chargeProgress);
     this.#drawCutLine.update(dt, charging);
+    this.#chargeAura.update(dt, player.position, charging ? player.chargeProgress : 0);
   }
 
   #updateTitle(dt) {
@@ -226,13 +233,11 @@ export class Game {
       onDash: () => this.#audio.dash(),
       onWhirl: (position) => {
         this.#audio.whirl();
+        this.#sparks.burst(position);
         this.#rings.burst(position, 1, WHIRL_EFFECT.ringRadius);
         this.#cameraRig.shake(WHIRL_EFFECT.shake);
       },
-      onDrawCut: (cut) => {
-        this.#drawCutLine.streak(cut);
-        this.#audio.drawCut();
-      },
+      onDrawCut: (cut) => this.#onDrawCut(cut),
       onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
       onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),
       onCombo: (count) => this.#onCombo(count),
@@ -264,9 +269,31 @@ export class Game {
     this.#stains.mark(position, cut);
   }
 
+  #onDrawCut(cut) {
+    const { from, to } = cut;
+    this.#drawCutLine.streak(cut);
+    this.#audio.drawCut();
+    this.#rings.burst(from, CUT_EFFECT.endRingStrength, CUT_EFFECT.endRingRadius);
+    this.#rings.burst(to, CUT_EFFECT.endRingStrength, CUT_EFFECT.endRingRadius);
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const length = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < CUT_EFFECT.sparkBursts; i++) {
+      const t = (i + 0.5) / CUT_EFFECT.sparkBursts;
+      // Alternate sides, so the path looks torn open rather than sprayed one way.
+      const side = i % 2 === 0 ? 1 : -1;
+      this.#sideways.x = (-dz / length) * side;
+      this.#sideways.z = (dx / length) * side;
+      this.#sparkAt.x = from.x + dx * t;
+      this.#sparkAt.z = from.z + dz * t;
+      this.#sparks.burst(this.#sparkAt, this.#sideways);
+    }
+  }
+
   #onDrawCutSplit(fallen) {
     if (fallen === 0) return;
     this.#audio.drawCutSplit();
+    this.#rings.burst(this.#player.position, 1, SPLIT_EFFECT.ringRadius);
     this.#cameraRig.shake(SPLIT_EFFECT.shake);
     this.#cameraRig.punch(SPLIT_EFFECT.punch);
     this.#hitstop = Math.max(this.#hitstop, SPLIT_EFFECT.hitstop);

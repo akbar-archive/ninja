@@ -132,10 +132,10 @@ export class AsciiRenderer {
     this.#quadScene.add(quad);
   }
 
-  /** Moves a figure onto the fine grid. Call once per figure, after it is fully built. */
+  /** Moves a figure (or fine particles) onto the fine grid. Call once per figure, after it is fully built. */
   addDetail(root) {
     root.traverse((object) => {
-      if (!object.isMesh) return;
+      if (!object.isMesh && !object.isPoints) return;
       object.layers.enable(DETAIL_LAYER);
       this.#detailMaterials.add(object.material);
     });

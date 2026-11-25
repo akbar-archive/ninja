@@ -19,7 +19,8 @@ const BLOCKED_STEP_SHARE = 0.5;
 
 /**
  * The samurai: moves (or runs) by intent, dashes, and fights with three moves:
- * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (slash while dashing).
+ * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (attack with dash held, or right
+ * after a dash).
  * Attacks point at the aim (the mouse cursor) when there is one, otherwise the way he walks;
  * he keeps turning through a swing or a stance.
  */
@@ -88,7 +89,7 @@ export class Player {
   }
 
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean,
+   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, dashHeld:boolean, run:boolean,
    *          aim:{x:number, z:number}|null}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
@@ -148,7 +149,8 @@ export class Player {
 
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
-    if (intent.slash && this.isDashing) this.#startWhirl();
+    const whirls = intent.dashHeld || this.#dash.isRecent(this.#tuning.whirl.afterDashGraceSeconds);
+    if (intent.slash && whirls && this.#whirlCooldown.isReady) this.#startWhirl();
     else if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
 
     const canCharge = !this.isSlashing && !this.isDashing && !this.isWhirling && this.#drawCutCooldown.isReady;

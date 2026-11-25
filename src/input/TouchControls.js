@@ -12,6 +12,7 @@ export class TouchControls {
   #knob;
   #pending = new Set();
   #slashHeld = false;
+  #dashHeld = false;
 
   constructor(root, stick) {
     this.#root = root;
@@ -39,6 +40,7 @@ export class TouchControls {
   isRunHeld() { return Math.hypot(this.#stick.vector.x, this.#stick.vector.y) >= RUN_TILT; }
   // Thumbs aim with the stick: the samurai faces the way he moves.
   aimScreen() { return null; }
+  isDashHeld() { return this.#dashHeld; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
@@ -85,12 +87,16 @@ export class TouchControls {
       event.preventDefault();
       event.stopPropagation();
       this.#pending.add(action).add('start');
-      if (action === 'slash') this.#slashHeld = true;
+      this.#setHeld(action, true);
     });
-    if (action !== 'slash') return;
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
-      button.addEventListener(type, () => { this.#slashHeld = false; });
+      button.addEventListener(type, () => this.#setHeld(action, false));
     }
+  }
+
+  #setHeld(action, held) {
+    if (action === 'slash') this.#slashHeld = held;
+    if (action === 'dash') this.#dashHeld = held;
   }
 
   #element(tag, className, parent = this.#root) {

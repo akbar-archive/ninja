@@ -4,6 +4,7 @@
  *   consumeSlash(): boolean
  *   isSlashHeld(): boolean   whether slash is down right now (holding charges the draw-cut)
  *   isRunHeld(): boolean
+ *   isDashHeld(): boolean   whether dash is down right now (attacking while it is held whirls)
  *   aimScreen(): {x, y} | null   where the player aims, in normalized device coordinates; null when not aiming
  *   consumeStart(): boolean
  *   consumePause(): boolean
@@ -39,6 +40,7 @@ export class CombinedInput {
   consumeSlash() { return this.#any((source) => source.consumeSlash()); }
   isSlashHeld() { return this.#sources.some((source) => source.isSlashHeld()); }
   isRunHeld() { return this.#sources.some((source) => source.isRunHeld()); }
+  isDashHeld() { return this.#sources.some((source) => source.isDashHeld()); }
 
   aimScreen() {
     for (const source of this.#sources) {
