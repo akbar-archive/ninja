@@ -5,7 +5,6 @@
   --veil: rgba(0, 0, 0, 0.62);
   --bone: #e9e5dc;
   --ash: #8d8a84;
-  --seal: #8a1c22;
   --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
   --font: "Courier New", ui-monospace, Menlo, Consolas, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -49,7 +48,7 @@ html, body {
 .heart.empty { color: var(--ash); opacity: 0.35; }
 #hud-wave { margin-top: 8px; color: var(--bone); font: 600 18px var(--serif); letter-spacing: 0.02em; }
 
-/* Screens: a left column over a fade, so the samurai stays visible beside it. */
+/* Screens: big plain words on the left, over a fade, so the samurai stays visible. */
 .screen-panel {
   position: absolute;
   inset: 0;
@@ -57,92 +56,30 @@ html, body {
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
+  gap: 18px;
   padding: calc(32px + var(--safe-top)) 24px calc(32px + var(--safe-bottom)) calc(clamp(24px, 8vw, 120px) + var(--safe-left));
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.7) 32%, rgba(0, 0, 0, 0) 62%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.6) 35%, rgba(0, 0, 0, 0) 65%);
   color: var(--bone);
   font-family: var(--serif);
-  text-align: left;
 }
-.screen-panel > * { max-width: 30rem; margin: 0; }
-
-.screen-panel > .title-mark { display: flex; align-items: center; gap: clamp(14px, 1.6vw, 22px); max-width: none; white-space: nowrap; }
-.screen-panel h1, .screen-panel h2 {
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-.screen-panel h1 { font-size: clamp(40px, 6.2vw, 84px); }
-.screen-panel h2 { font-size: clamp(32px, 4.4vw, 56px); }
-
-/* The one bold mark: a red hanko stamp, pressed once when the screen opens. */
-.seal {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(52px, 5.8vw, 80px);
-  aspect-ratio: 1;
-  border-radius: 4px;
-  background: var(--seal);
-  color: var(--bone);
-  font-size: clamp(30px, 3.6vw, 50px);
-  line-height: 1;
-  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.25);
-  transform: rotate(-4deg);
-  animation: stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
-}
-@keyframes stamp {
-  from { opacity: 0; transform: rotate(-4deg) scale(1.8); }
-  to { opacity: 1; transform: rotate(-4deg) scale(1); }
-}
-
-.tagline { margin-top: 14px; font-size: clamp(17px, 1.5vw, 21px); font-style: italic; color: var(--ash); }
-.prompt { margin-top: clamp(22px, 3vh, 34px); font-size: clamp(17px, 1.4vw, 20px); animation: breathe 2.4s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: 0.45; } }
-
-.controls, .tally {
-  display: grid;
-  grid-template-columns: max-content auto;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: clamp(22px, 3.4vh, 38px);
-}
-.controls dt, .tally dt { display: flex; flex-wrap: wrap; gap: 5px; }
-.controls dd, .tally dd { margin: 0; }
-.controls dd { color: var(--ash); font-size: 16px; }
-kbd {
-  min-width: 30px;
-  padding: 3px 8px;
-  border: 1px solid rgba(233, 229, 220, 0.28);
-  border-bottom-width: 3px;
-  border-radius: 5px;
-  color: var(--bone);
-  font: 13px/1.3 var(--font);
-  text-align: center;
-}
-
-.tally { font-size: 18px; }
-.tally dt { color: var(--ash); }
-.tally dd { font-size: 26px; font-variant-numeric: tabular-nums; }
-
-.record { margin-top: 22px; font-size: 15px; color: var(--ash); }
+.screen-panel > * { margin: 0; max-width: 32rem; }
+.screen-panel h1 { font-size: clamp(40px, 6vw, 76px); font-weight: 600; line-height: 1.05; white-space: nowrap; }
+.prompt { font-size: clamp(22px, 2.2vw, 30px); }
+.note { font-size: 18px; color: var(--ash); }
 
 .play-again {
   pointer-events: auto;
-  margin-top: 28px;
-  min-height: 52px;
-  padding: 0 30px;
-  border: 1px solid var(--bone);
-  border-radius: 4px;
+  margin-top: 10px;
+  min-height: 60px;
+  padding: 0 36px;
+  border: 2px solid var(--bone);
+  border-radius: 8px;
   background: transparent;
   color: var(--bone);
-  font: 600 20px var(--serif);
+  font: 600 24px var(--serif);
   cursor: pointer;
 }
 .play-again:hover, .play-again:focus-visible { background: var(--bone); color: #000; outline: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .seal, .prompt { animation: none; }
-}
 
 .combo {
   position: absolute;

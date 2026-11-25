@@ -39,7 +39,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 ## Visual rules (from user feedback)
 - Dark, muted palette. Samurai strictly black/white/grey. Soldiers muted red.
 - Figures in small dense letters (`Z S N # =`), world in big sparse glyphs (`; ~ + < >`), as in the video.
-- UI is "ink and seal". Colours: black, bone `#e9e5dc`, ash `#8d8a84`, one red seal `#8a1c22` with 侍. Serif type: Yu Mincho / Hiragino Mincho, falling back to Georgia. Screens sit in a left column over a fade so the samurai stays visible. Controls are shown as `<kbd>` key caps.
+- UI must be SIMPLE: readable by a 5-year-old or a 70-year-old. Use a big title, one big "press to play" line and one short plain sentence of controls. No decoration (no seal, key-cap tables or taglines; those were tried and rejected). Colours: bone `#e9e5dc`, ash `#8d8a84`, serif type. Screens sit on the left over a fade so the samurai stays visible.
 - HUD hearts are ASCII art (`Hud.js` HEART), not emoji. The user asked for ASCII everywhere.
 - Motion should feel physical: springs on the coat, sleeves and hat, leaning, smooth turning, trees swaying in wind.
 

@@ -1,33 +1,19 @@
 const BANNER_SECONDS = 1.4;
 
-// Each control row: the keys (any of them works) and what they do.
-const CONTROLS = Object.freeze({
-  desktop: [
-    [['W', 'A', 'S', 'D'], 'move'],
-    [['Space', 'Click'], 'slash'],
-    [['Shift', 'Right-click'], 'dash'],
-    [['Esc'], 'pause'],
-    [['M'], 'mute'],
-  ],
-  touch: [
-    [['Left thumb'], 'move'],
-    [['SLASH'], 'strike'],
-    [['DASH'], 'dodge'],
-  ],
-});
-
+// Kept deliberately plain: a child or a grandparent should get it at a glance.
 const COPY = Object.freeze({
   title: 'ASCII Samurai',
-  seal: '侍',
-  tagline: 'They come from every side.',
-  start: { touch: 'Tap to begin', desktop: 'Press any key to begin' },
-  resume: { touch: 'Tap to resume', desktop: 'Press any key to resume' },
-  rotate: 'Rotate your phone for the best view',
+  play: { touch: 'Tap to play', desktop: 'Press any key to play' },
+  controls: {
+    touch: 'Left thumb to move. SLASH to strike. DASH to dodge.',
+    desktop: 'WASD to move. Space to slash. Shift to dash.',
+  },
+  rotate: 'Turn your phone sideways',
 });
 
 /**
  * Full-screen moments: title, wave banner, pause, game over, plus the rotate hint.
- * Panels sit in a left column over a fade, so the samurai stays visible beside them.
+ * Panels sit on the left over a fade, so the samurai stays visible beside them.
  */
 export class Screens {
   #panel;
@@ -47,35 +33,24 @@ export class Screens {
   /** @param {{wave:number, defeated:number}|null} best */
   showTitle(best) {
     this.#showPanel(`
-      <div class="title-mark">
-        <span class="seal" aria-hidden="true">${COPY.seal}</span>
-        <h1>${COPY.title}</h1>
-      </div>
-      <p class="tagline">${COPY.tagline}</p>
-      <p class="prompt">${COPY.start[this.#device]}</p>
-      ${this.#controlsTable()}
-      ${best ? `<p class="record">Best run: ${describe(best)}</p>` : ''}`);
+      <h1>${COPY.title}</h1>
+      <p class="prompt">${COPY.play[this.#device]}</p>
+      <p class="note">${COPY.controls[this.#device]}</p>
+      ${best ? `<p class="note">Best: ${describe(best)}</p>` : ''}`);
   }
 
   showPause() {
     this.#showPanel(`
-      <h2>Paused</h2>
-      <p class="prompt">${COPY.resume[this.#device]}</p>
-      ${this.#controlsTable()}`);
+      <h1>Paused</h1>
+      <p class="prompt">${COPY.play[this.#device]}</p>`);
   }
 
   showGameOver({ wave, defeated }, { isNewBest, best }, onPlayAgain) {
     this.#showPanel(`
-      <div class="title-mark">
-        <span class="seal" aria-hidden="true">${COPY.seal}</span>
-        <h1>Fallen</h1>
-      </div>
-      <dl class="tally">
-        <dt>Waves survived</dt><dd>${wavesSurvived(wave)}</dd>
-        <dt>Foes defeated</dt><dd>${defeated}</dd>
-      </dl>
-      <p class="record">${isNewBest ? 'A new best run.' : `Best run: ${describe(best)}`}</p>
-      <button type="button" class="play-again">Fight again</button>`);
+      <h1>You fell</h1>
+      <p class="prompt">${describe({ wave, defeated })}</p>
+      <p class="note">${isNewBest ? 'Your best ever!' : `Best: ${describe(best)}`}</p>
+      <button type="button" class="play-again">Play again</button>`);
     const button = this.#panel.querySelector('.play-again');
     button.addEventListener('click', onPlayAgain, { once: true });
     button.focus({ preventScroll: true });
@@ -96,12 +71,6 @@ export class Screens {
     this.#rotateHint.hidden = !visible;
   }
 
-  #controlsTable() {
-    const rows = CONTROLS[this.#device].map(([keys, action]) => `
-      <dt>${keys.map((key) => `<kbd>${key}</kbd>`).join('')}</dt><dd>${action}</dd>`);
-    return `<dl class="controls">${rows.join('')}</dl>`;
-  }
-
   #showPanel(html) {
     this.#panel.innerHTML = html;
     this.#panel.hidden = false;
@@ -117,4 +86,4 @@ export class Screens {
 }
 
 const wavesSurvived = (wave) => Math.max(0, wave - 1);
-const describe = ({ wave, defeated }) => `${wavesSurvived(wave)} waves, ${defeated} foes`;
+const describe = ({ wave, defeated }) => `${wavesSurvived(wave)} waves, ${defeated} enemies`;
