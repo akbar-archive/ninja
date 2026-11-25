@@ -61,6 +61,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - `GaitMixer` blends idle, walk and run by speed (`rules/gait.js`). The model has no idle clip, so idle is a single frame of walk.
   - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `#turnBone`, which rotates in the body's frame, not in the bone's arbitrary local axes.
   - The sword is not a child of the hand bone. It follows the fist each frame, with the blade along the forearm.
+  - The sword is `assets/katana/katana.gltf` (Damascus Steel Katana by AtaTan, CC BY 4.0: the credit on the title screen is required, keep it). `render/katana.js` turns it grey, scales it to the procedural sword's length (1.32) and puts the grip at the origin with the blade down -y. It was slimmed from the Sketchfab download: scabbard removed, normal/metal maps dropped, base colour resized to 1024. If it fails to load, the procedural boxes are used.
   - The texture is converted to greyscale at load (`greyscaleTexture.js`). Brightness is set by `GLOW` and `COLOR`.
 - Only one samurai can be made per load (ModelFactory clears the asset).
 - `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.

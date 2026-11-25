@@ -1,6 +1,7 @@
 import { DogModel } from './DogModel.js';
 import { GltfSamuraiModel } from './GltfSamuraiModel.js';
 import { HumanoidModel } from './HumanoidModel.js';
+import { createKatana } from './katana.js';
 
 // The ronin is pure black, white and grey, as in the demo; only the soldiers carry colour.
 const SAMURAI_PALETTE = Object.freeze({ robe: 0x8c8c8c, trim: 0x161616, hat: 0xd8d8d8, blade: 0xbcbcbc });
@@ -16,6 +17,7 @@ const CHUNK_COLORS = Object.freeze({
 export class ModelFactory {
   #register;
   #samuraiAsset;
+  #katanaAsset;
   #humanoidGeometry = HumanoidModel.createGeometry();
   #dogGeometry = DogModel.createGeometry();
   #samuraiMaterials = HumanoidModel.createMaterials(SAMURAI_PALETTE);
@@ -26,18 +28,21 @@ export class ModelFactory {
    * @param {(root: THREE.Object3D) => void} register called with every new figure (e.g. to draw it in fine glyphs)
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]} | null} samuraiAsset the loaded rigged ronin,
    *   or null to fall back to the procedural body
+   * @param {{scene: THREE.Object3D} | null} [katanaAsset] the loaded katana for the rigged ronin, or null for the built-in sword
    */
-  constructor(register, samuraiAsset) {
+  constructor(register, samuraiAsset, katanaAsset = null) {
     this.#register = register;
     this.#samuraiAsset = samuraiAsset;
+    this.#katanaAsset = katanaAsset;
   }
 
   /** Only one samurai can be made from the loaded asset; it is the player. */
   createSamurai() {
     const model = this.#samuraiAsset
-      ? new GltfSamuraiModel(this.#samuraiAsset, this.#humanoidGeometry, this.#samuraiMaterials)
+      ? new GltfSamuraiModel(this.#samuraiAsset, this.#humanoidGeometry, this.#samuraiMaterials,
+        this.#katanaAsset && createKatana(this.#katanaAsset))
       : new HumanoidModel(this.#humanoidGeometry, this.#samuraiMaterials);
-    this.#samuraiAsset = null;
+    this.#samuraiAsset = this.#katanaAsset = null;
     return this.#registered(model);
   }
 

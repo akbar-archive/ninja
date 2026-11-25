@@ -9,6 +9,8 @@ const COPY = Object.freeze({
     desktop: 'WASD to move. Space to slash. Shift to dash.',
   },
   rotate: 'Turn your phone sideways',
+  // Required by the katana model's CC BY 4.0 licence (assets/katana/LICENSE.txt).
+  credit: 'Katana model by AtaTan (CC BY 4.0)',
 });
 
 /**
@@ -36,7 +38,8 @@ export class Screens {
       <h1>${COPY.title}</h1>
       <p class="prompt">${COPY.play[this.#device]}</p>
       <p class="note">${COPY.controls[this.#device]}</p>
-      ${best ? `<p class="note">Best: ${describe(best)}</p>` : ''}`);
+      ${best ? `<p class="note">Best: ${describe(best)}</p>` : ''}
+      <p class="credit">${COPY.credit}</p>`);
   }
 
   showPause() {

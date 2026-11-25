@@ -30,6 +30,7 @@ import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
 const SAMURAI_MODEL_URL = './assets/samurai.glb';
+const KATANA_MODEL_URL = './assets/katana/katana.gltf';
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);
 
@@ -45,7 +46,8 @@ const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / windo
 
 const village = new Village(scene, { shadows: !isTouch });
 const ascii = new AsciiRenderer(renderer);
-const factory = new ModelFactory((root) => ascii.addDetail(root), await loadSamuraiAsset());
+const [samuraiAsset, katanaAsset] = await Promise.all([loadAsset(SAMURAI_MODEL_URL), loadAsset(KATANA_MODEL_URL)]);
+const factory = new ModelFactory((root) => ascii.addDetail(root), samuraiAsset, katanaAsset);
 const samurai = factory.createSamurai();
 scene.add(samurai.root);
 ascii.keepOnTop(samurai.root);
@@ -103,12 +105,12 @@ renderer.setAnimationLoop((now) => {
   lastTime = now;
 });
 
-/** The rigged ronin is a large download; if it cannot load, the game still runs with the built-in body. */
-async function loadSamuraiAsset() {
+/** Models are downloads that can fail; if one does, the game still runs with the built-in body or sword. */
+async function loadAsset(url) {
   try {
-    return await new GLTFLoader().loadAsync(SAMURAI_MODEL_URL);
+    return await new GLTFLoader().loadAsync(url);
   } catch (error) {
-    console.error(`Could not load ${SAMURAI_MODEL_URL}; using the procedural samurai instead.`, error);
+    console.error(`Could not load ${url}; using the procedural stand-in instead.`, error);
     return null;
   }
 }

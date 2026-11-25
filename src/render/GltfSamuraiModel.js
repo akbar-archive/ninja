@@ -67,8 +67,10 @@ export class GltfSamuraiModel {
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]}} asset a loaded glTF
    * @param {object} geometry HumanoidModel.createGeometry() (the sword and trail are shared)
    * @param {object} materials HumanoidModel.createMaterials() of the samurai palette
+   * @param {THREE.Object3D | null} [katana] a sword with its grip at the origin and blade down -y (katana.js),
+   *   or null for the built-in boxes
    */
-  constructor(asset, geometry, materials) {
+  constructor(asset, geometry, materials, katana = null) {
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
     this.#root.add(this.#body);
@@ -79,7 +81,8 @@ export class GltfSamuraiModel {
     this.#body.add(rig);
     this.#bones = findBones(rig);
     this.#gait = new GaitMixer(rig, asset.animations, GAIT);
-    this.#sword = this.#buildSword(geometry, materials);
+    this.#sword = katana ?? this.#buildSword(geometry, materials);
+    this.#body.add(this.#sword);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
   }
 
@@ -207,7 +210,6 @@ export class GltfSamuraiModel {
       mesh.castShadow = true;
       sword.add(mesh);
     }
-    this.#body.add(sword);
     return sword;
   }
 }
