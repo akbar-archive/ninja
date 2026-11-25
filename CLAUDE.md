@@ -2,8 +2,6 @@
 
 Browser survival game: a 3D moonlit village rendered as coloured ASCII. A katana-wielding ninja fights waves of red soldiers (1 hit) and dogs (2 hits) coming from 360°. Difficulty comes in levels of two identical waves (waves 1-2 are level 1, waves 3-4 are level 2…). Each level adds a soldier and a dog, and enemies move faster, attack quicker and arrive closer together, up to limits (`rules/difficulty.js`). Desktop (keyboard/mouse) + mobile (touch), 16:9 landscape first.
 
-Naming: the game was first called ASCII Samurai. The code still calls the player 'samurai' (Player, `GltfSamuraiModel`, `ModelFactory.createSamurai`), and the localStorage keys start with `ascii-samurai.` (renaming them would wipe saved best scores). Player-facing text says Ninja.
-
 Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (it is gitignored).
 
 ## Run / test
@@ -23,7 +21,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
     - Figures go on `DETAIL_LAYER` (registered via `ModelFactory` → `ascii.addDetail`) and get small dense letters.
     - The world gets glyphs `WORLD_CELL_FACTOR` (3×) bigger.
     - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black, after a depth-only pass of the whole scene so walls hide figures behind them.
-  - Models: HumanoidModel (samurai and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
+  - Models: HumanoidModel (ninja and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
   - SlashTrail: the arc chases the blade and fades by colour, not alpha, because the figure grid only keeps opaque cells. Both bodies use it.
   - Hit effects (Game.#onEnemyHit): sparks fan out along the cut, ImpactRings race across the ground, kills leave Stains (fade over 10 s, cleared each run) and punch the camera in (`CameraRig.punch`, stronger with the combo). A hit adds a high 'shing' to the sound, so it differs from a miss. The SlashTrail has a white-hot edge and lingers for a moment after the swing; its outer radius matches the slash reach.
   - Gibs: a killed enemy disappears at once (Enemy.takeHit) and one instanced mesh throws halves and scraps along the cut. Colours come from `ModelFactory.chunkColorsOf`.
@@ -37,11 +35,11 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows, MiniMap).
   - MiniMap is ASCII too: `world/miniMapTerrain.js` turns layout.js into rows of letters (`#` buildings, `~` stream, `=` bridges, `:` plaza, `i` bamboo, `*` trees). MiniMap draws it north-up in the top right at 10 Hz with the player arrow and red `x` soldiers / orange `d` dogs. Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
 - Controls: WASD/arrows move. Shift: tap to dash (i-frames, 0.55 s cooldown), hold to run (the Elden Ring pattern). Right-click also dashes. Ctrl/Alt are not used: browsers own Ctrl+W and Alt+D. Left-click or Space slashes. M mutes. Esc/P pauses. Phones: push the stick fully out to run.
-- Aiming (desktop): click attacks point at the mouse cursor. Space attacks follow the facing: the cursor may sit anywhere unseen, and aiming at it made Space swings 'look up' (`input.aimScreen()` → `CameraRig.groundPointAt` → intent.aim). The samurai keeps turning toward it through a swing, the stance and the whirl. Without a cursor (touch, or keyboard-only) attacks follow the move direction, and he can still turn mid-swing. Walking faces the move direction. You move at 70% speed while attacking and 30% in the stance.
+- Aiming (desktop): click attacks point at the mouse cursor. Space attacks follow the facing: the cursor may sit anywhere unseen, and aiming at it made Space swings 'look up' (`input.aimScreen()` → `CameraRig.groundPointAt` → intent.aim). The ninja keeps turning toward it through a swing, the stance and the whirl. Without a cursor (touch, or keyboard-only) attacks follow the move direction, and he can still turn mid-swing. Walking faces the move direction. You move at 70% speed while attacking and 30% in the stance.
 - First-time hints: `game/Hints.js` (localStorage) shows the draw-cut tip on wave 2 and the whirl tip on wave 3, once ever. The text is in Screens COPY.hints.
 - Slow motion only happens when a draw-cut's line splits. Combo slow motion was removed as too frequent.
 - Special moves (numbers in `tuning.js` PLAYER.drawCut / PLAYER.whirl):
-  - **Iai draw-cut:** hold slash. After the normal swing the samurai sinks into a stance (`rules/DrawCharge.js`). He can turn to aim but not move, the world slows (Game STANCE_TIME_SCALE), the village darkens (`Village.setGloom`) and `DrawCutLine` shows the path. Release once armed: he blinks up to 7 units (walls stop him). Battle freezes everyone on the line (`Enemy.hold`), and after 0.35 s they all fall together (`Enemy.cutDown`, dogs too), with one ring of steel, shake, punch and slow motion. 4 s cooldown.
+  - **Iai draw-cut:** hold slash. After the normal swing the ninja sinks into a stance (`rules/DrawCharge.js`). He can turn to aim but not move, the world slows (Game STANCE_TIME_SCALE), the village darkens (`Village.setGloom`) and `DrawCutLine` shows the path. Release once armed: he blinks up to 7 units (walls stop him). Battle freezes everyone on the line (`Enemy.hold`), and after 0.35 s they all fall together (`Enemy.cutDown`, dogs too), with one ring of steel, shake, punch and slow motion. 4 s cooldown.
   - **Whirlwind:** strike (Space, click or SLASH) while walking or running, then stop within 1 s (`whirl.stopWindowSeconds`). The whirl fires the moment he stops. Keep moving and it never comes. Shift is for speed only (an earlier Shift-held whirl was rejected). A full-circle cut (reach 3.2, `SlashTrail.createWhirlGeometry`). Survivors are knocked back. 3 s cooldown.
   - Special effects: `ChargeAura` (steel sparks pulled into the blade during the stance, a Points mesh on the fine grid). The release sprays Sparks from alternating sides along the path, with rings at both ends (Game.#onDrawCut). The split fires a big ring, and the whirl a radial spark burst plus a ring.
   - `BladeGlow` dims the sword while either move recharges and flares when both are ready. There is no on-screen timer (simple UI).
@@ -50,34 +48,34 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - Class-based, small single-purpose classes, dependencies injected, named constants (no magic numbers), comments explain why.
 - Put new pure logic in `rules/` with a test; keep Three.js out of it.
 - Enemies route with `rules/Navigator.js`. Waypoints are generated at obstacle corners and the visibility graph is built once; Enemy re-plans every 0.25 s. If you add an obstacle in layout.js, the routes follow automatically. A test checks that the stream is only crossed at bridges.
-- See-through scenery: figures behind scenery are dimmed too (`FigureShade`, via `setHidden` on Player/Enemy). FigureShade owns material `color` and `emissiveIntensity`, so flashes must use the `emissive` colour. Every figure owns its material copies (`ownMaterials`). `render/SeeThrough.js` fades any occluder (Village.occluders: hall, houses, torii, each bamboo grove, trees) that stands between the camera and the samurai or an enemy, to 45% opacity. Faded objects move to `SEE_THROUGH_LAYER`, which the depth pre-pass skips, so enemies behind them show. Each occluder gets its own material copies. A new tall building must be returned by its builder and added to `occluders`.
+- See-through scenery: figures behind scenery are dimmed too (`FigureShade`, via `setHidden` on Player/Enemy). FigureShade owns material `color` and `emissiveIntensity`, so flashes must use the `emissive` colour. Every figure owns its material copies (`ownMaterials`). `render/SeeThrough.js` fades any occluder (Village.occluders: hall, houses, torii, each bamboo grove, trees) that stands between the camera and the ninja or an enemy, to 45% opacity. Faded objects move to `SEE_THROUGH_LAYER`, which the depth pre-pass skips, so enemies behind them show. Each occluder gets its own material copies. A new tall building must be returned by its builder and added to `occluders`.
 - The player is also drawn on top (`ascii.keepOnTop`, HERO_LAYER) as a fallback, so nothing ever hides it.
-- No aim assist: the slash goes where the samurai faces. Auto-turning toward the nearest enemy was tried and rejected as too easy.
+- No aim assist: the slash goes where the ninja faces. Auto-turning toward the nearest enemy was tried and rejected as too easy.
 - Performance: pool objects, no allocation per frame, Lambert materials, ≤3 point lights, shadows only on non-touch.
 
 ## Visual rules (from user feedback)
 - Dark, muted palette. The ninja (player) strictly black/white/grey. Soldiers muted red.
 - Figures in small dense letters (`Z S N # =`), world in big sparse glyphs (`; ~ + < >`), as in the video.
-- UI must be SIMPLE: readable by a 5-year-old or a 70-year-old. Use a big title, one big "press to play" line and one short plain sentence of controls. No decoration (no seal, key-cap tables or taglines; those were tried and rejected). Colours: bone `#e9e5dc`, ash `#8d8a84`, serif type. Screens sit on the left over a fade so the samurai stays visible.
+- UI must be SIMPLE: readable by a 5-year-old or a 70-year-old. Use a big title, one big "press to play" line and one short plain sentence of controls. No decoration (no seal, key-cap tables or taglines; those were tried and rejected). Colours: bone `#e9e5dc`, ash `#8d8a84`, serif type. Screens sit on the left over a fade so the ninja stays visible.
 - HUD hearts are ASCII art (`Hud.js` HEART), not emoji. The user asked for ASCII everywhere.
 - Motion should feel physical: springs on the coat, sleeves and hat, leaning, smooth turning, trees swaying in wind.
 
 ## Working with this user
-- They dictate by speech-to-text; expect misheard words ("summary" = samurai, "fonts" = phones).
+- They dictate by speech-to-text; expect misheard words ("summary" = ninja, "fonts" = phones).
 - Discuss and align before big changes; once they say go, execute without check-ins.
 - Spend few tokens on verification: run `npm test` only. Do not open the browser to check; the user plays and reports back. No elaborate test harnesses.
 - To compare against the video, use ffmpeg (installed). For example, make contact sheets with `-vf "select='not(mod(n\,4))',scale=240:-1,tile=5x3" -fps_mode vfr` (not `-vsync`).
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
 
 ## Player model (assets/ninja.glb)
-- The ninja replaced the earlier samurai.glb. Rigged mesh (24 bones, the same names), clips `walk` and `run`, 300k triangles, 14 MB. `ninja-light.glb` (root, gitignored) is the same figure as an unrigged statue; it is unused because the rig's own rest pose is that standing pose. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
-- `GltfSamuraiModel` has the same interface as HumanoidModel.
+- Replaced an earlier samurai model. Rigged mesh (24 bones, the same names), clips `walk` and `run`, 300k triangles, 14 MB. `ninja-light.glb` (root, gitignored) is the same figure as an unrigged statue; it is unused because the rig's own rest pose is that standing pose. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
+- `GltfNinjaModel` has the same interface as HumanoidModel.
   - `GaitMixer` blends walk and run by speed (`rules/gait.js`). At rest both fade out and three.js settles the skeleton into its rest pose (the standing pose).
   - three.js writes a bone only when its animated value changes, so `#animatePose` restores the remembered animated pose of hand-turned bones before each update. Otherwise the turns pile up while the pose is constant. Add any newly turned bone to `#animatedPose`.
   - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `#turnBone`, which rotates in the body's frame, not in the bone's arbitrary local axes.
   - The sword is not a child of the hand bone. It follows the fist each frame, with the blade along the forearm.
   - The sword is `assets/katana/katana.gltf` (Damascus Steel Katana by AtaTan, CC BY 4.0: the credit on the title screen is required, keep it). `render/katana.js` turns it grey, scales it to the procedural sword's length (1.32) and puts the grip at the origin with the blade down -y. It was slimmed from the Sketchfab download: scabbard removed, normal/metal maps dropped, base colour resized to 1024. If it fails to load, the procedural boxes are used.
   - The texture is converted to greyscale at load (`greyscaleTexture.js`). Brightness is set by `GLOW` and `COLOR`.
-- Only one samurai can be made per load (ModelFactory clears the asset).
+- Only one ninja can be made per load (ModelFactory clears the asset).
 - `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.
 - Not yet checked: frame rate on phones with this triangle count. If it lags, decimate the GLB offline.

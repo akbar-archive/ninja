@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Returns a black/white/grey copy of a loaded texture: the ronin must stay colourless
+ * Returns a black/white/grey copy of a loaded texture: the ninja must stay colourless
  * whatever the source artwork's palette. Runs once at load time.
  */
 export function greyscaleTexture(texture) {

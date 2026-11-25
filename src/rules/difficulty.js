@@ -11,7 +11,7 @@ const PACE = Object.freeze({
 const round = (value) => Math.round(value * 1000) / 1000;
 
 /**
- * What a wave throws at the samurai.
+ * What a wave throws at the ninja.
  * @returns {{level:number, soldiers:number, dogs:number, speedScale:number, attackTimeScale:number, staggerSeconds:number}}
  *   speedScale multiplies enemy movement; attackTimeScale multiplies wind-up, strike and recovery times;
  *   staggerSeconds is the gap between arrivals

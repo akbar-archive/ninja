@@ -10,7 +10,7 @@ const AIM_HEIGHT = 1;
 const WORLD_LAYER = 0;
 
 /**
- * Fades any building, tree or gate standing between the camera and the samurai or an enemy,
+ * Fades any building, tree or gate standing between the camera and the ninja or an enemy,
  * and lets figures behind it show through, dimmed, so it reads that they are behind something. Each faded object gets its own copies of its materials,
  * so fading one house never fades the others.
  */

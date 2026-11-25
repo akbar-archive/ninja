@@ -22,7 +22,7 @@ export class KeyboardMouseInput {
   #mouseHeld = false;
   // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
   #pointer = null;
-  // Clicks aim at the cursor; Space strikes the way the samurai faces (the cursor may sit anywhere, unseen).
+  // Clicks aim at the cursor; Space strikes the way the ninja faces (the cursor may sit anywhere, unseen).
   #aimWithMouse = false;
 
   constructor(target) {

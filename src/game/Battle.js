@@ -14,7 +14,7 @@ const DOOMED_HOLD_MARGIN_SECONDS = 1;
 const constrainToCourtyard = (point, radius) => constrainCircle(point, radius, BOUNDS, OBSTACLES);
 
 /**
- * One run of the game: the waves, the samurai's intent, and who hits whom.
+ * One run of the game: the waves, the ninja's intent, and who hits whom.
  * Presentation (sparks, chunks, sound, shake, banners) is left to `events`.
  */
 export class Battle {
@@ -140,7 +140,7 @@ export class Battle {
     intent.moveZ = forward.z * axis.y + right.z * axis.x;
     intent.slash = this.#input.consumeSlash();
     intent.slashHeld = this.#input.isSlashHeld();
-    // No aim assist: the slash goes where the samurai faces, so turning to meet a threat is the player's job.
+    // No aim assist: the slash goes where the ninja faces, so turning to meet a threat is the player's job.
     intent.dash = this.#input.consumeDash();
     intent.run = this.#input.isRunHeld();
     const screen = this.#input.aimScreen();
@@ -172,7 +172,7 @@ export class Battle {
     enemy.knockBack(dx / length, dz / length, PLAYER.whirl.knockback, KNOCKBACK_STAGGER_SECONDS);
   }
 
-  /** Nudges overlapping enemies apart and off the samurai, so crowds spread instead of stacking. */
+  /** Nudges overlapping enemies apart and off the ninja, so crowds spread instead of stacking. */
   #separateBodies() {
     const alive = this.#alive;
     for (let i = 0; i < alive.length; i++) {

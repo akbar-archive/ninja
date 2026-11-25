@@ -27,7 +27,7 @@ const COPY = Object.freeze({
 
 /**
  * Full-screen moments: title, wave banner, pause, game over, plus the rotate hint.
- * Panels sit on the left over a fade, so the samurai stays visible beside them.
+ * Panels sit on the left over a fade, so the ninja stays visible beside them.
  */
 export class Screens {
   #panel;

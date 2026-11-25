@@ -8,7 +8,7 @@ const SHELL = Object.freeze({ inner: 1.6, outer: 3.2 });
 const CENTER_HEIGHT = 1.0;
 // Speed at the start and at full charge: the pull gets fiercer as the stance builds.
 const PULL = Object.freeze({ slow: 4, fast: 10 });
-// After the cut the last sparks chase the samurai down: every one reaches him within `catchSeconds`
+// After the cut the last sparks chase the ninja down: every one reaches him within `catchSeconds`
 // (long enough to see them streak after the 7-unit blink, short enough never to lag), some a little sooner,
 // and never slower than `minSpeed`, which outruns him even at a full run (8.5).
 const CHASE = Object.freeze({ catchSeconds: 1.8, earliestShare: 0.7, minSpeed: 12 });
@@ -16,7 +16,7 @@ const ARRIVED = 0.2;
 const HIDDEN_Y = -100;
 
 /**
- * Sparks drawn in from the dark toward the samurai while he holds the iai stance:
+ * Sparks drawn in from the dark toward the ninja while he holds the iai stance:
  * a few at first, a storm by full charge. One draw call, no allocation per frame.
  */
 export class ChargeAura {
@@ -69,7 +69,7 @@ export class ChargeAura {
     this.#geometry.attributes.position.needsUpdate = true;
   }
 
-  /** Fast enough to arrive by this spark's deadline, wherever the samurai has gone. */
+  /** Fast enough to arrive by this spark's deadline, wherever the ninja has gone. */
   #chaseSpeed(i, distance, dt) {
     const timeLeft = Math.max(dt, CHASE.catchSeconds * this.#arrival[i] - this.#sinceRelease);
     return Math.max(CHASE.minSpeed, distance / timeLeft);

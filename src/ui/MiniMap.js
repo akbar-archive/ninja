@@ -9,7 +9,7 @@ const TERRAIN_CLASS = Object.freeze({
   '#': 'mm-building', '~': 'mm-water', '=': 'mm-bridge', ':': 'mm-plaza', i: 'mm-bamboo', '*': 'mm-tree',
   o: 'mm-well', n: 'mm-torii',
 });
-// Arrows for the samurai, by which way he faces on the north-up map (escaped: the map is set as HTML).
+// Arrows for the ninja, by which way he faces on the north-up map (escaped: the map is set as HTML).
 const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' });
 
 /**

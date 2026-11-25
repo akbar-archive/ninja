@@ -37,7 +37,7 @@ export class TouchControls {
   isSlashHeld() { return this.#slashHeld; }
   // Pushing the stick all the way out runs.
   isRunHeld() { return Math.hypot(this.#stick.vector.x, this.#stick.vector.y) >= RUN_TILT; }
-  // Thumbs aim with the stick: the samurai faces the way he moves.
+  // Thumbs aim with the stick: the ninja faces the way he moves.
   aimScreen() { return null; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }

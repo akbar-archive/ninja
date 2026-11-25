@@ -30,6 +30,6 @@ test('survives a reload through storage', () => {
 });
 
 test('ignores corrupt stored data', () => {
-  assert.equal(new BestScore(memoryStorage({ 'ascii-samurai.best': '{nope' })).best, null);
-  assert.equal(new BestScore(memoryStorage({ 'ascii-samurai.best': '{"wave":"x"}' })).best, null);
+  assert.equal(new BestScore(memoryStorage({ 'ascii-ninja.best': '{nope' })).best, null);
+  assert.equal(new BestScore(memoryStorage({ 'ascii-ninja.best': '{"wave":"x"}' })).best, null);
 });

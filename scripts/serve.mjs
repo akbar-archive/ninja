@@ -36,4 +36,4 @@ createServer(async (request, response) => {
     if (error.code !== 'ENOENT' && error.code !== 'EISDIR') console.error(error);
     response.writeHead(404).end('Not found');
   }
-}).listen(PORT, () => console.log(`ASCII Samurai at http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`ASCII Ninja at http://localhost:${PORT}`));

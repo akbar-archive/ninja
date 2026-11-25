@@ -80,7 +80,7 @@ html, body {
 .heart.empty { color: var(--ash); opacity: 0.35; }
 #hud-wave { margin-top: 8px; color: var(--bone); font: 600 18px var(--serif); letter-spacing: 0.02em; }
 
-/* Screens: big plain words on the left, over a fade, so the samurai stays visible. */
+/* Screens: big plain words on the left, over a fade, so the ninja stays visible. */
 .screen-panel {
   position: absolute;
   inset: 0;

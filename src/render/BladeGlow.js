@@ -2,7 +2,7 @@
 const COOLING_LEVEL = 0.3;
 const READY_FLASH = Object.freeze({ seconds: 0.35, level: 3 });
 
-/** The samurai's sword shows whether the special moves are ready, so no on-screen timer is needed. */
+/** The ninja's sword shows whether the special moves are ready, so no on-screen timer is needed. */
 export class BladeGlow {
   #entries = [];
   #ready = true;

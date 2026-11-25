@@ -61,7 +61,7 @@ export const STONE_LANTERNS = Object.freeze([
   { x: -6, z: -9.5 }, { x: 6, z: -9.5 }, { x: -6, z: 1.5 }, { x: 6, z: 1.5 },
 ].map(Object.freeze));
 
-/** Where the samurai stands when a run starts: the south edge of the plaza. */
+/** Where the ninja stands when a run starts: the south edge of the plaza. */
 export const START = Object.freeze({ x: 0, z: 4 });
 
 function houseBox({ x, z, width, depth, facing }) {

@@ -16,7 +16,7 @@ const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
 const STANDING_STILL = Object.freeze({
   moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
 });
-// The world slows while the samurai holds the iai stance.
+// The world slows while the ninja holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;
 const WHIRL_EFFECT = Object.freeze({ ringRadius: 3.6, shake: 0.25 });
 // The release tears sparks off both sides of the path, and the air cracks where he leaves and lands.
@@ -178,7 +178,7 @@ export class Game {
     this.#gameOverIn -= dt;
     if (this.#gameOverIn > 0) return;
     this.#gameOverShown = true;
-    // Presses made while the samurai was falling must not skip the results.
+    // Presses made while the ninja was falling must not skip the results.
     this.#input.drain();
     const isNewBest = this.#bestScore.submit(this.#stats);
     this.#screens.showGameOver(this.#stats, { isNewBest, best: this.#bestScore.best }, () => {
@@ -308,7 +308,7 @@ export class Game {
     this.#audio.combo(count);
   }
 
-  /** The blade travels from the samurai through the enemy; the halves fly that way. */
+  /** The blade travels from the ninja through the enemy; the halves fly that way. */
   #cutDirection(position) {
     const from = this.#player.position;
     const x = position.x - from.x;

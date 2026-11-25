@@ -37,7 +37,7 @@ import { miniMapCellOf, miniMapTerrain } from './world/miniMapTerrain.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
-const SAMURAI_MODEL_URL = './assets/ninja.glb';
+const NINJA_MODEL_URL = './assets/ninja.glb';
 const KATANA_MODEL_URL = './assets/katana/katana.gltf';
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);
@@ -54,13 +54,13 @@ const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / windo
 
 const village = new Village(scene, { shadows: !isTouch });
 const ascii = new AsciiRenderer(renderer);
-const [samuraiAsset, katanaAsset] = await Promise.all([loadAsset(SAMURAI_MODEL_URL), loadAsset(KATANA_MODEL_URL)]);
-const factory = new ModelFactory((root) => ascii.addDetail(root), samuraiAsset, katanaAsset);
-const samurai = factory.createSamurai();
-scene.add(samurai.root);
-ascii.keepOnTop(samurai.root);
+const [ninjaAsset, katanaAsset] = await Promise.all([loadAsset(NINJA_MODEL_URL), loadAsset(KATANA_MODEL_URL)]);
+const factory = new ModelFactory((root) => ascii.addDetail(root), ninjaAsset, katanaAsset);
+const ninja = factory.createNinja();
+scene.add(ninja.root);
+ascii.keepOnTop(ninja.root);
 
-const player = new Player({ model: samurai });
+const player = new Player({ model: ninja });
 // One route planner for every enemy, sized for the widest body so nobody plans through a gap they cannot fit.
 const clearance = Math.max(...Object.values(ENEMY_KINDS).map((kind) => kind.radius));
 const pool = new EnemyPool({ scene, factory, navigator: new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance }) });

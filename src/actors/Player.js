@@ -12,13 +12,13 @@ const BLINK_PER_SECOND = 12;
 const TURN_RADIANS_PER_SECOND = 14;
 // Turning toward the aim is quicker than turning to walk: a cut must land where you point.
 const AIM_TURN_RADIANS_PER_SECOND = 22;
-// An aim point this close to the samurai gives no clear direction.
+// An aim point this close to the ninja gives no clear direction.
 const MIN_AIM_DISTANCE = 0.3;
 // A blink step that moves less than this share of its length has hit a wall.
 const BLOCKED_STEP_SHARE = 0.5;
 
 /**
- * The samurai: moves (or runs) by intent, dashes, and fights with three moves:
+ * The ninja: moves (or runs) by intent, dashes, and fights with three moves:
  * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (strike while moving, then stop
  * within a second).
  * Attacks point at the aim (the mouse cursor) when there is one, otherwise the way he walks;
@@ -58,7 +58,7 @@ export class Player {
 
   get position() { return this.#model.root.position; }
   get health() { return this.#health; }
-  /** Yaw the samurai faces; 0 is +z (toward the camera, south). */
+  /** Yaw the ninja faces; 0 is +z (toward the camera, south). */
   get facing() { return this.#facing; }
   get isAlive() { return !this.#health.isDead; }
   get isSlashing() { return this.#slashTime !== null; }
@@ -68,7 +68,7 @@ export class Player {
   /** 0..1 through the draw-cut charge. */
   get chargeProgress() { return this.#charge.progress; }
 
-  /** Puts the samurai back on its feet at (x, z) with full health. */
+  /** Puts the ninja back on its feet at (x, z) with full health. */
   place(x, z) {
     this.position.set(x, 0, z);
     this.#facing = 0;
@@ -94,7 +94,7 @@ export class Player {
   /**
    * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean,
    *          aim:{x:number, z:number}|null}} intent
-   * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
+   * @param {(point, radius) => void} constrain keeps the ninja on walkable ground
    */
   update(dt, intent, constrain) {
     this.#clock += dt;

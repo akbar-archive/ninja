@@ -12,7 +12,7 @@ const TARGET_HEIGHT = 2.1;
 // Ground speeds (after scaling) at which the model's walk and run clips play at their natural rate.
 const GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
 const BONES = Object.freeze({ spine: 'Spine01', arm: 'RightArm', forearm: 'RightForeArm', hand: 'RightHand' });
-// The source artwork is dark cloth; a strong self-glow keeps the ronin the brightest thing on screen, as in the demo.
+// The source artwork is dark cloth; a strong self-glow keeps the ninja the brightest thing on screen, as in the demo.
 const GLOW = 0.9;
 const COLOR = 0xffffff;
 const FLASH_SECONDS = 0.12;
@@ -46,7 +46,7 @@ const easeOutCubic = (t) => 1 - (1 - t) ** 3;
  * Same interface as HumanoidModel. Faces +z at rotation 0; the sword is in the right hand (-x side).
  * Uses the loaded scene directly, so build one model per load.
  */
-export class GltfSamuraiModel {
+export class GltfNinjaModel {
   #root = new THREE.Group();
   #body = new THREE.Group();
   #gait;
@@ -75,7 +75,7 @@ export class GltfSamuraiModel {
   /**
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]}} asset a loaded glTF
    * @param {object} geometry HumanoidModel.createGeometry() (the sword and trail are shared)
-   * @param {object} materials HumanoidModel.createMaterials() of the samurai palette
+   * @param {object} materials HumanoidModel.createMaterials() of the ninja palette
    * @param {THREE.Object3D | null} [katana] a sword with its grip at the origin and blade down -y (katana.js),
    *   or null for the built-in boxes
    */
@@ -242,7 +242,7 @@ export class GltfSamuraiModel {
       // Skinned bounds follow the bind pose, not the animation; never cull the player.
       object.frustumCulled = false;
     });
-    if (!material) throw new Error('Samurai model contains no mesh');
+    if (!material) throw new Error('Ninja model contains no mesh');
     return material;
   }
 
@@ -269,7 +269,7 @@ function findBones(rig) {
   const bones = {};
   for (const [role, name] of Object.entries(BONES)) {
     bones[role] = rig.getObjectByName(name);
-    if (!bones[role]?.isBone) throw new Error(`Samurai model has no '${name}' bone`);
+    if (!bones[role]?.isBone) throw new Error(`Ninja model has no '${name}' bone`);
   }
   return bones;
 }

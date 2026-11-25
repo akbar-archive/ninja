@@ -13,7 +13,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /**
  * Turns the loaded katana (assets/katana) into a sword held like the procedural one:
  * the middle of the grip at the origin and the blade pointing down -y.
- * Colour is stripped to grey, so the ronin stays black, white and grey.
+ * Colour is stripped to grey, so the ninja stays black, white and grey.
  * @param {{scene: THREE.Object3D}} asset a loaded glTF
  */
 export function createKatana(asset) {

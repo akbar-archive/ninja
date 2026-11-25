@@ -10,7 +10,7 @@ const STRIDE_PER_UNIT = 2;
 const LEG_SWING = 0.45;
 const STEP_BOB = 0.04;
 const FLASH_SECONDS = 0.12;
-// A soft self-glow keeps the figures readable against the night, like the bright ronin in the demo.
+// A soft self-glow keeps the figures readable against the night, like the bright ninja in the demo.
 const ROBE_GLOW = 0.25;
 const HAT_GLOW = 0.45;
 const RIM_GLOW = 1.0;
@@ -52,8 +52,8 @@ const POSE = Object.freeze({
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
- * A ronin in a long open coat and a wide straw hat, built from primitives.
- * The samurai and the red soldiers share this body and differ only by palette.
+ * A ninja in a long open coat and a wide straw hat, built from primitives.
+ * The ninja and the red soldiers share this body and differ only by palette.
  * Coat panels, sleeves, hat and lean are springs driven by how the figure actually moves.
  * Faces +z at rotation 0. The sword is held in the right hand (the -x side).
  */
