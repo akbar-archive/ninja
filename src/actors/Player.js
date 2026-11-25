@@ -40,6 +40,8 @@ export class Player {
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
   #slashHits = true;
   #whirlTime = null;
+  // Seconds since dash was last held, so a whirl still comes out just after letting go of it.
+  #sinceDashHeld = Infinity;
   #drawCut = null;
   #fallTime = 0;
   #clock = 0;
@@ -72,6 +74,7 @@ export class Player {
     this.#facing = 0;
     this.#slashTime = null;
     this.#whirlTime = null;
+    this.#sinceDashHeld = Infinity;
     this.#drawCut = null;
     this.#fallTime = 0;
     this.#health.reset();
@@ -149,7 +152,9 @@ export class Player {
 
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
-    const whirls = intent.dashHeld || this.#dash.isRecent(this.#tuning.whirl.afterDashGraceSeconds);
+    this.#sinceDashHeld = intent.dashHeld ? 0 : this.#sinceDashHeld + dt;
+    const grace = this.#tuning.whirl.afterDashGraceSeconds;
+    const whirls = this.#sinceDashHeld <= grace || this.#dash.isRecent(grace);
     if (intent.slash && whirls && this.#whirlCooldown.isReady) this.#startWhirl();
     else if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
 
