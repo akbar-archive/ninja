@@ -70,18 +70,17 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 
 ## Character models (assets/characters/)
 - `ninja.glb`, `goblin.glb`, `troll.glb`. All three use the same 24-bone rig names and `walk`/`run` clips, so the same posing code drives them.
-- The enemies are slimmed copies (goblin 12k, troll 16k triangles, about 1 MB each) made by `node scripts/decimate-glb.mjs <in> <out> <triangles>` (vertex clustering; keeps skin and animations, drops normal and metal maps). The full-detail downloads live in `assets/source/` (gitignored): goblin-rigged, troll-rigged, and ninja-light, an unused unrigged statue of the ninja. Re-run the script there to retune detail.
-- The ninja is still full detail (300k triangles, 14 MB). Decimate it the same way if phones lag.
+- All three are slimmed copies (ninja 45k triangles at 1.9 MB, goblin 12k and troll 16k at about 1 MB each) made by `node scripts/decimate-glb.mjs <in> <out> <triangles>` (vertex clustering; keeps skin and animations, drops normal and metal maps). The full-detail downloads live in `assets/source/` (gitignored): ninja-rigged (300k), goblin-rigged, troll-rigged, and ninja-light, an unused unrigged statue of the ninja. Re-run the script there to retune detail.
 
 ## Player model (assets/characters/ninja.glb)
 - Replaced an earlier samurai model. Loaded in `main.js` with top-level await. If loading fails, it falls back to the procedural HumanoidModel and logs an error.
 - `GltfNinjaModel` has the same interface as HumanoidModel.
   - `GaitMixer` blends walk and run by speed (`rules/gait.js`). At rest both fade out and three.js settles the skeleton into its rest pose (the standing pose).
-  - three.js writes a bone only when its animated value changes, so `#animatePose` restores the remembered animated pose of hand-turned bones before each update. Otherwise the turns pile up while the pose is constant. Add any newly turned bone to `#animatedPose`.
-  - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `#turnBone`, which rotates in the body's frame, not in the bone's arbitrary local axes.
+  - three.js writes a bone only when its animated value changes, so `BonePoser.beforeAnimation()` restores the remembered animated pose of hand-turned bones before each update. Otherwise the turns pile up while the pose is constant. A newly turned bone must be passed to the BonePoser.
+  - Breathing, the slash (spine twist plus RightArm sweep) and lean are posed on top through `BonePoser.turn`, which rotates in the body's frame, not in the bone's arbitrary local axes.
   - The sword is not a child of the hand bone. It follows the fist each frame, with the blade along the forearm.
   - The sword is `assets/katana/katana.gltf` (Damascus Steel Katana by AtaTan, CC BY 4.0: the credit on the title screen is required, keep it). `render/katana.js` turns it grey, scales it to the procedural sword's length (1.32) and puts the grip at the origin with the blade down -y. It was slimmed from the Sketchfab download: scabbard removed, normal/metal maps dropped, base colour resized to 1024. If it fails to load, the procedural boxes are used.
   - The texture is converted to greyscale at load (`greyscaleTexture.js`). Brightness is set by `GLOW` and `COLOR`.
 - Only one ninja can be made per load (ModelFactory clears the asset).
 - `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.
-- Not yet checked: frame rate on phones with this triangle count. If it lags, decimate the GLB offline.
+- Not yet checked: frame rate on phones. If it lags, lower `TARGET_ROWS` (quality.js) before cutting more triangles.
