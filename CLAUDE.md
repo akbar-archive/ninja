@@ -41,3 +41,13 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - Spend few tokens on verification: run `npm test`, plus at most one or two browser screenshots. No elaborate test harnesses.
 - To compare against the video, use ffmpeg (installed). For example, make contact sheets with `-vf "select='not(mod(n\,4))',scale=240:-1,tile=5x3" -fps_mode vfr` (not `-vsync`).
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
+
+## Next step (pending, 2026-11-25)
+Load `assets/samurai.glb` as the player model: it is rigged (54 bones: Hips, Spine, RightArm, RightHand…) with `walk` and `run` clips, about 295k triangles.
+- The loader is already in `vendor/addons/loaders/GLTFLoader.js` (three r170). Its import `'three'` resolves through the import map.
+- Plan: a `GltfSamuraiModel` with the same interface as HumanoidModel (`root`, `setFacing`, `setVisible`, `flash`, `animate`), driven by an AnimationMixer.
+  - Walk and run blend by speed.
+  - Idle is a procedural breathing sway.
+  - The slash rotates the RightArm bone and shows the trail.
+- Register it through `ascii.addDetail`. Scale its height to about 2.1 units. Soldiers keep HumanoidModel.
+- `Model+#2.glb` is the unrigged 72 MB original: unused and gitignored.

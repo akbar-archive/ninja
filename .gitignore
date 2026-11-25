@@ -2,3 +2,4 @@ node_modules/
 .superpowers/
 # Reference demo clip: kept locally, too heavy for the repo.
 *.mp4
+Model+*.glb
