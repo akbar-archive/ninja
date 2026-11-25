@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FENCE, HALL, STONE_LANTERNS, TREES } from './layout.js';
 
 const COLORS = Object.freeze({
-  ground: 0x2b2a3a,
+  ground: 0x4c4a6a,
   wall: 0x30344a,
   roof: 0x1e2236,
   window: 0xffa04a,
@@ -45,9 +45,9 @@ export class Village {
   }
 
   #addLights(shadows) {
-    this.#scene.add(new THREE.HemisphereLight(0x7080c0, 0x15121f, 1.2));
+    this.#scene.add(new THREE.HemisphereLight(0x8090d0, 0x2a2440, 2.4));
 
-    const moon = new THREE.DirectionalLight(0xa8b4ff, 1.6);
+    const moon = new THREE.DirectionalLight(0xa8b4ff, 2.2);
     moon.position.set(-12, 25, 14);
     if (shadows) {
       moon.castShadow = true;

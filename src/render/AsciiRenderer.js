@@ -19,7 +19,7 @@ const fragmentShader = /* glsl */ `
   uniform float cellPixels;
   uniform float glyphCount;
 
-  const float EXPOSURE = 1.35;
+  const float EXPOSURE = 1.8;
   const float INK_GAIN = 1.7;
   const float INK_FLOOR = 0.03;
 
@@ -34,7 +34,10 @@ const fragmentShader = /* glsl */ `
     vec2 inCell = clamp(fract(cellCoord), 0.04, 0.96);
     float ink = texture2D(glyphAtlas, vec2((glyphIndex + inCell.x) / glyphCount, inCell.y)).r;
 
-    gl_FragColor = vec4(ink * clamp(color * INK_GAIN + INK_FLOOR, 0.0, 1.0), 1.0);
+    // Brighten without clipping a channel, so orange stays orange instead of washing out to yellow.
+    float brightest = max(max(color.r, color.g), max(color.b, 1e-3));
+    vec3 inkColor = color * min(INK_GAIN, 1.0 / brightest) + INK_FLOOR;
+    gl_FragColor = vec4(ink * inkColor, 1.0);
   }
 `;
 
