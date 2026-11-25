@@ -5,6 +5,8 @@ import { CombinedInput } from '../src/input/CombinedInput.js';
 const fake = (axis, overrides = {}) => ({
   moveAxis: () => axis,
   consumeSlash: () => false,
+  isSlashHeld: () => false,
+  isRunHeld: () => false,
   consumeStart: () => false,
   consumePause: () => false,
   consumeDash: () => false,
@@ -24,4 +26,11 @@ test('consume drains every source', () => {
   const source = () => fake({ x: 0, y: 0 }, { consumeSlash: () => { drained++; return true; } });
   assert.equal(new CombinedInput([source(), source()]).consumeSlash(), true);
   assert.equal(drained, 2);
+});
+
+test('a hold on any source counts', () => {
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }), fake({ x: 0, y: 0 }, { isSlashHeld: () => true, isRunHeld: () => true })]);
+  assert.equal(combined.isSlashHeld(), true);
+  assert.equal(combined.isRunHeld(), true);
+  assert.equal(new CombinedInput([fake({ x: 0, y: 0 })]).isSlashHeld(), false);
 });

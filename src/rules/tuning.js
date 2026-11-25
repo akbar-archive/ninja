@@ -2,6 +2,8 @@
 
 export const PLAYER = Object.freeze({
   speed: 5.5,
+  // Holding Ctrl: faster ground, at the cost of nothing but control.
+  runSpeed: 8.5,
   slashMoveFactor: 0.35,
   slashSeconds: 0.3,
   strikeWindow: Object.freeze([0.2, 0.7]),
@@ -12,6 +14,15 @@ export const PLAYER = Object.freeze({
   invulnerableSeconds: 1.0,
   // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
   dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55 }),
+  // Iai draw-cut: hold slash to crouch into the stance, release to blink forward through a line of enemies,
+  // which fall apart together a moment later. The world slows while charging.
+  drawCut: Object.freeze({
+    chargeSeconds: 0.35, cooldownSeconds: 4, distance: 7, halfWidth: 1.1, splitDelaySeconds: 0.35, step: 0.25,
+  }),
+  // Whirlwind: slash while dashing to spin once and cut everything around; survivors are thrown back.
+  whirl: Object.freeze({
+    seconds: 0.38, cooldownSeconds: 3, reach: 3.2, strikeWindow: Object.freeze([0.1, 0.85]), knockback: 2.2,
+  }),
 });
 
 // Kills chained within this many seconds of each other count as one combo.

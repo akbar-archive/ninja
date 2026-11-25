@@ -28,12 +28,16 @@ export class ImpactRings {
     }
   }
 
-  /** @param {{x: number, z: number}} at  @param {number} strength 0..1, kills ring brighter than plain hits */
-  burst(at, strength) {
+  /**
+   * @param {{x: number, z: number}} at  @param {number} strength 0..1, kills ring brighter than plain hits
+   * @param {number} [radius] how far the ring races out
+   */
+  burst(at, strength, radius = END_RADIUS) {
     const ring = this.#rings[this.#next];
     this.#next = (this.#next + 1) % POOL_SIZE;
     ring.age = 0;
     ring.strength = strength;
+    ring.radius = radius;
     ring.mesh.position.set(at.x, HEIGHT, at.z);
     ring.mesh.visible = true;
   }
@@ -43,7 +47,7 @@ export class ImpactRings {
       if (ring.age >= LIFETIME) continue;
       ring.age += dt;
       const t = Math.min(1, ring.age / LIFETIME);
-      ring.mesh.scale.setScalar(THREE.MathUtils.lerp(START_RADIUS, END_RADIUS, easeOutQuad(t)));
+      ring.mesh.scale.setScalar(THREE.MathUtils.lerp(START_RADIUS, ring.radius, easeOutQuad(t)));
       ring.mesh.material.opacity = ring.strength * (1 - t);
       ring.mesh.visible = t < 1;
     }

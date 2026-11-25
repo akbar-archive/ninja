@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angleTowards, isInSlashArc, turnTowards } from '../src/rules/geometry.js';
+import { angleTowards, distanceToSegment, isInSlashArc, turnTowards } from '../src/rules/geometry.js';
 
 const arc = (target, facingAngle = 0) =>
   isInSlashArc({ origin: { x: 0, z: 0 }, facingAngle, target, reach: 2, halfAngle: Math.PI / 4 });
@@ -21,4 +21,13 @@ test('turnTowards steps toward the target by at most maxStep', () => {
 test('turnTowards takes the short way across the PI seam', () => {
   const next = turnTowards(Math.PI - 0.1, -Math.PI + 0.1, 0.05);
   assert.ok(Math.abs(next - (Math.PI - 0.05)) < 1e-9);
+});
+
+test('distanceToSegment measures to the nearest point of the segment', () => {
+  const a = { x: 0, z: 0 };
+  const b = { x: 10, z: 0 };
+  assert.equal(distanceToSegment({ x: 5, z: 2 }, a, b), 2);
+  assert.equal(distanceToSegment({ x: -3, z: 4 }, a, b), 5);
+  assert.equal(distanceToSegment({ x: 13, z: 0 }, a, b), 3);
+  assert.equal(distanceToSegment({ x: 1, z: 1 }, a, a), Math.SQRT2);
 });

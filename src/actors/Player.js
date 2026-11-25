@@ -1,5 +1,7 @@
-import { isInSlashArc, turnTowards } from '../rules/geometry.js';
+import { Cooldown } from '../rules/Cooldown.js';
 import { Dash } from '../rules/Dash.js';
+import { DrawCharge } from '../rules/DrawCharge.js';
+import { isInSlashArc, turnTowards } from '../rules/geometry.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
 import { PLAYER } from '../rules/tuning.js';
@@ -8,8 +10,13 @@ const FALL_SECONDS = 1.0;
 const BLINK_PER_SECOND = 12;
 // Fast enough to feel instant, slow enough that the coat and hat swing through the turn.
 const TURN_RADIANS_PER_SECOND = 14;
+// A blink step that moves less than this share of its length has hit a wall.
+const BLOCKED_STEP_SHARE = 0.5;
 
-/** The samurai: moves by intent, dashes, swings one forgiving slash, blinks while invulnerable. */
+/**
+ * The samurai: moves (or runs) by intent, dashes, and fights with three moves:
+ * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (slash while dashing).
+ */
 export class Player {
   #model;
   #tuning;
@@ -18,8 +25,15 @@ export class Player {
   #dashX = 0;
   #dashZ = 1;
   #tracker = new SlashTracker();
+  #charge;
+  #drawCutCooldown;
+  #whirlCooldown;
   #facing = 0;
   #slashTime = null;
+  // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
+  #slashHits = true;
+  #whirlTime = null;
+  #drawCut = null;
   #fallTime = 0;
   #clock = 0;
 
@@ -28,6 +42,9 @@ export class Player {
     this.#tuning = tuning;
     this.#health = new Health(tuning.maxHealth, tuning.invulnerableSeconds);
     this.#dash = new Dash(tuning.dash);
+    this.#charge = new DrawCharge(tuning.drawCut.chargeSeconds);
+    this.#drawCutCooldown = new Cooldown(tuning.drawCut.cooldownSeconds);
+    this.#whirlCooldown = new Cooldown(tuning.whirl.cooldownSeconds);
   }
 
   get position() { return this.#model.root.position; }
@@ -37,49 +54,71 @@ export class Player {
   get isAlive() { return !this.#health.isDead; }
   get isSlashing() { return this.#slashTime !== null; }
   get isDashing() { return this.#dash.isActive; }
-
-  get isStriking() {
-    if (this.#slashTime === null) return false;
-    const progress = this.#slashTime / this.#tuning.slashSeconds;
-    const [start, end] = this.#tuning.strikeWindow;
-    return progress >= start && progress <= end;
-  }
+  get isWhirling() { return this.#whirlTime !== null; }
+  get isCharging() { return this.#charge.isCharging; }
+  /** 0..1 through the draw-cut charge. */
+  get chargeProgress() { return this.#charge.progress; }
 
   /** Puts the samurai back on its feet at (x, z) with full health. */
   place(x, z) {
     this.position.set(x, 0, z);
     this.#facing = 0;
     this.#slashTime = null;
+    this.#whirlTime = null;
+    this.#drawCut = null;
     this.#fallTime = 0;
     this.#health.reset();
     this.#dash.reset();
+    this.#charge.cancel();
+    this.#drawCutCooldown.reset();
+    this.#whirlCooldown.reset();
     this.#model.setFacing(0);
     this.#model.setVisible(true);
   }
 
+  /** Dims the figure while scenery stands between it and the camera. */
+  setHidden(hidden) {
+    this.#model.setShade(hidden);
+  }
+
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, dash:boolean}} intent
+   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
   update(dt, intent, constrain) {
     this.#clock += dt;
     this.#health.update(dt);
     this.#dash.update(dt);
+    this.#drawCutCooldown.update(dt);
+    this.#whirlCooldown.update(dt);
     if (!this.isAlive) {
+      this.#charge.cancel();
       this.#fall(dt);
       return;
     }
-    if (intent.dash) this.#startDash(intent);
-    if (intent.slash && !this.isDashing) this.#startSlash();
-    const speed = this.isDashing ? this.#dashMove(dt, constrain) : this.#move(dt, intent, constrain);
+    this.#act(dt, intent, constrain);
+    const speed = this.#travel(dt, intent, constrain);
     this.#model.setFacing(this.#facing);
     this.#model.setVisible(!this.#health.isInvulnerable || Math.floor(this.#clock * BLINK_PER_SECOND) % 2 === 0);
     this.#animate(dt, speed);
+    this.#model.setBladeReady(this.#drawCutCooldown.isReady && this.#whirlCooldown.isReady);
   }
 
-  /** True once per swing for each enemy caught in the arc while the blade is live. */
+  /** The line the last draw-cut travelled ({from, to}), handed over once; null when there was none. */
+  takeDrawCut() {
+    const cut = this.#drawCut;
+    this.#drawCut = null;
+    return cut;
+  }
+
+  /** True once per move for each enemy caught while the blade is live. */
   tryStrike(enemy) {
-    if (!this.isStriking) return false;
+    if (this.#isWhirlLive()) {
+      const { x, z } = enemy.position;
+      const inReach = Math.hypot(x - this.position.x, z - this.position.z) <= this.#tuning.whirl.reach;
+      return inReach && this.#tracker.tryHit(enemy);
+    }
+    if (!this.#isSlashLive()) return false;
     const inArc = isInSlashArc({
       origin: this.position, facingAngle: this.#facing, target: enemy.position,
       reach: this.#tuning.reach, halfAngle: this.#tuning.halfAngle,
@@ -90,22 +129,86 @@ export class Player {
   /** A dash slips through strikes. Returns false when the hit did not land. */
   receiveHit() {
     if (this.isDashing) return false;
-    return this.#health.hit();
+    const landed = this.#health.hit();
+    // Getting struck breaks the stance.
+    if (landed) this.#charge.cancel();
+    return landed;
   }
 
   heal(amount) {
     this.#health.heal(amount);
   }
 
-  #startSlash() {
-    if (this.#slashTime !== null) return;
+  #act(dt, intent, constrain) {
+    if (intent.dash) this.#startDash(intent);
+    if (intent.slash && this.isDashing) this.#startWhirl();
+    else if (intent.slash && !this.isCharging) this.#startSlash(true);
+
+    const canCharge = !this.isSlashing && !this.isDashing && !this.isWhirling && this.#drawCutCooldown.isReady;
+    if (this.#charge.update(dt, intent.slashHeld, canCharge)) this.#releaseDrawCut(constrain);
+  }
+
+  #travel(dt, intent, constrain) {
+    if (this.isDashing) return this.#dashMove(dt, constrain);
+    // In the stance the feet are planted, but the samurai can still turn to aim the cut.
+    if (this.isCharging) {
+      this.#turnToward(dt, intent);
+      return 0;
+    }
+    return this.#move(dt, intent, constrain);
+  }
+
+  #isSlashLive() {
+    if (this.#slashTime === null || !this.#slashHits) return false;
+    const progress = this.#slashTime / this.#tuning.slashSeconds;
+    const [start, end] = this.#tuning.strikeWindow;
+    return progress >= start && progress <= end;
+  }
+
+  #isWhirlLive() {
+    if (this.#whirlTime === null) return false;
+    const progress = this.#whirlTime / this.#tuning.whirl.seconds;
+    const [start, end] = this.#tuning.whirl.strikeWindow;
+    return progress >= start && progress <= end;
+  }
+
+  #startSlash(hits) {
+    if (this.#slashTime !== null || this.isWhirling) return;
     this.#slashTime = 0;
+    this.#slashHits = hits;
     this.#tracker.begin();
+  }
+
+  #startWhirl() {
+    if (this.isWhirling || !this.#whirlCooldown.tryUse()) return;
+    this.#whirlTime = 0;
+    this.#slashTime = null;
+    this.#tracker.begin();
+  }
+
+  /** The iai: one blink along the facing, stopped by walls, then a follow-through swing. */
+  #releaseDrawCut(constrain) {
+    if (!this.#drawCutCooldown.tryUse()) return;
+    const { distance, step } = this.#tuning.drawCut;
+    const from = { x: this.position.x, z: this.position.z };
+    const stepX = Math.sin(this.#facing) * step;
+    const stepZ = Math.cos(this.#facing) * step;
+    for (let travelled = 0; travelled < distance; travelled += step) {
+      const beforeX = this.position.x;
+      const beforeZ = this.position.z;
+      this.position.x += stepX;
+      this.position.z += stepZ;
+      constrain(this.position, this.#tuning.radius);
+      if (Math.hypot(this.position.x - beforeX, this.position.z - beforeZ) < step * BLOCKED_STEP_SHARE) break;
+    }
+    this.#drawCut = { from, to: { x: this.position.x, z: this.position.z } };
+    this.#startSlash(false);
   }
 
   /** Dashes the way the stick points, or straight ahead when it is centred. Not mid-swing. */
   #startDash({ moveX, moveZ }) {
     if (this.isSlashing || !this.#dash.tryStart()) return;
+    this.#charge.cancel();
     const moving = moveX !== 0 || moveZ !== 0;
     this.#dashX = moving ? moveX : Math.sin(this.#facing);
     this.#dashZ = moving ? moveZ : Math.cos(this.#facing);
@@ -123,20 +226,39 @@ export class Player {
     return speed;
   }
 
-  #move(dt, { moveX, moveZ }, constrain) {
-    const moving = moveX !== 0 || moveZ !== 0;
-    if (!moving) return 0;
-    const slashing = this.#slashTime !== null;
-    const speed = this.#tuning.speed * (slashing ? this.#tuning.slashMoveFactor : 1);
+  #move(dt, intent, constrain) {
+    const { moveX, moveZ, run } = intent;
+    if (moveX === 0 && moveZ === 0) return 0;
+    const slashing = this.#slashTime !== null || this.isWhirling;
+    const pace = run ? this.#tuning.runSpeed : this.#tuning.speed;
+    const speed = pace * (slashing ? this.#tuning.slashMoveFactor : 1);
     this.position.x += moveX * speed * dt;
     this.position.z += moveZ * speed * dt;
     constrain(this.position, this.#tuning.radius);
     // Keep the swing pointed where it started; only turn while walking.
-    if (!slashing) this.#facing = turnTowards(this.#facing, Math.atan2(moveX, moveZ), TURN_RADIANS_PER_SECOND * dt);
+    if (!slashing) this.#turnToward(dt, intent);
     return speed;
   }
 
+  #turnToward(dt, { moveX, moveZ }) {
+    if (moveX === 0 && moveZ === 0) return;
+    this.#facing = turnTowards(this.#facing, Math.atan2(moveX, moveZ), TURN_RADIANS_PER_SECOND * dt);
+  }
+
   #animate(dt, speed) {
+    if (this.#whirlTime !== null) {
+      this.#whirlTime += dt;
+      const progress = this.#whirlTime / this.#tuning.whirl.seconds;
+      if (progress < 1) {
+        this.#model.animate(dt, speed, 'whirl', progress);
+        return;
+      }
+      this.#whirlTime = null;
+    }
+    if (this.isCharging) {
+      this.#model.animate(dt, 0, 'stance', this.#charge.progress);
+      return;
+    }
     if (this.#slashTime === null) {
       this.#model.animate(dt, speed, 'none', 0);
       return;

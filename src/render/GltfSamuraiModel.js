@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
+import { BladeGlow } from './BladeGlow.js';
+import { FigureShade } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
 import { greyscaleTexture } from './greyscaleTexture.js';
 import { SlashTrail } from './SlashTrail.js';
@@ -30,6 +32,8 @@ const SLASH = Object.freeze({
   yawTo: 1.7,
   spineTwist: 0.5,
 });
+// The iai stance: sunk low and leaning in, the torso coiled and the sword arm drawn back to the right hip.
+const STANCE = Object.freeze({ drop: 0.2, lean: 0.3, spineTwist: -0.45, armYaw: -1.3 });
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -50,6 +54,9 @@ export class GltfSamuraiModel {
   #material;
   #sword;
   #trail;
+  #whirlTrail;
+  #shade;
+  #bladeGlow;
   #flashLeft = 0;
   #clock = 0;
   #sensor = new MotionSensor();
@@ -84,6 +91,9 @@ export class GltfSamuraiModel {
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
+    this.#whirlTrail = new SlashTrail(this.#root, geometry.whirl, materials.trailColor);
+    this.#shade = new FigureShade(this.#root);
+    this.#bladeGlow = new BladeGlow(this.#sword);
   }
 
   get root() { return this.#root; }
@@ -100,23 +110,50 @@ export class GltfSamuraiModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
-  /** @param {'none'|'slash'|'fall'} action  @param {number} progress 0..1 within the action */
+  setShade(hidden) {
+    this.#shade.setHidden(hidden);
+  }
+
+  setBladeReady(ready) {
+    this.#bladeGlow.setReady(ready);
+  }
+
+  /** @param {'none'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#clock += dt;
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
-    this.#material.emissiveIntensity = this.#flashLeft > 0 ? FLASH_GLOW : GLOW;
+    // The flash brightens the glow colour; the intensity belongs to FigureShade (dim behind walls).
+    this.#material.emissive.setScalar(this.#flashLeft > 0 ? FLASH_GLOW / GLOW : 1);
 
     const motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
     this.#gait.update(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
     this.#trail.show(action === 'slash' ? progress : null, dt);
+    this.#whirlTrail.show(action === 'whirl' ? progress : null, dt);
+    this.#bladeGlow.update(dt);
 
     this.#breathe(moveSpeed);
     if (action === 'slash') this.#poseSlash(progress);
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt, motion);
-    this.#holdSword(action === 'slash');
+    if (action === 'stance') this.#poseStance(progress);
+    if (action === 'whirl') this.#poseWhirl(progress);
+    this.#holdSword(action === 'slash' || action === 'whirl');
+  }
+
+  #poseStance(progress) {
+    const eased = easeOutCubic(progress);
+    this.#body.position.y = -STANCE.drop * eased;
+    this.#body.rotation.x += STANCE.lean * eased;
+    this.#turnBone(this.#bones.spine, Y_AXIS, STANCE.spineTwist * eased);
+    this.#turnBone(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased);
+  }
+
+  /** One full turn with the arm held straight out, so the blade sweeps the whole circle. */
+  #poseWhirl(progress) {
+    this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
+    this.#turnBone(this.#bones.arm, Y_AXIS, 0, X_AXIS, SLASH.armPitch);
   }
 
   /** A slow rise and fall of the chest, fading out once the figure moves. */

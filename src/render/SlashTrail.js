@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 
-// The arc covers the same yaw range the sword arm sweeps through, right side (-x) to left.
-const YAW_FROM = -1.9;
-const YAW_TO = 1.7;
-const INNER_RADIUS = 0.7;
-// Matches the slash reach (tuning PLAYER.reach), so what you see is what you hit.
-const OUTER_RADIUS = 2.6;
-const SEGMENTS = 32;
+// The slash arc covers the yaw range the sword arm sweeps through, right side (-x) to left. Its outer radius
+// matches the slash reach (tuning PLAYER.reach), so what you see is what you hit.
+const SLASH = Object.freeze({ yawFrom: -1.9, yawTo: 1.7, innerRadius: 0.7, outerRadius: 2.6, segments: 32 });
+// The whirlwind: one full turn, as wide as its reach (tuning PLAYER.whirl.reach).
+const WHIRL = Object.freeze({ yawFrom: 0, yawTo: Math.PI * 2, innerRadius: 0.6, outerRadius: 3.2, segments: 64 });
 const HEIGHT = 1.2;
 // How much of the arc stays lit behind the blade, as a share of the whole sweep.
 const TAIL = 0.45;
@@ -63,32 +61,16 @@ export class SlashTrail {
   #lingerLeft = 0;
   #wasSwinging = false;
 
-  /** Geometry shared by every trail: a flat arc with `sweep` (0..1 along it) and `edge` (0 inner, 1 outer). */
+  /** Geometry shared by every slash trail: a flat arc with `sweep` (0..1 along it) and `edge` (0 inner, 1 outer). */
   static createGeometry() {
-    const positions = [];
-    const sweeps = [];
-    const edges = [];
-    for (let i = 0; i <= SEGMENTS; i++) {
-      const sweep = i / SEGMENTS;
-      const yaw = THREE.MathUtils.lerp(YAW_FROM, YAW_TO, sweep);
-      for (const [radius, edge] of [[INNER_RADIUS, 0], [OUTER_RADIUS, 1]]) {
-        positions.push(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius);
-        sweeps.push(sweep);
-        edges.push(edge);
-      }
-    }
-    const indices = [];
-    for (let i = 0; i < SEGMENTS; i++) {
-      const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('sweep', new THREE.Float32BufferAttribute(sweeps, 1));
-    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(edges, 1));
-    geometry.setIndex(indices);
-    return geometry;
+    return createArc(SLASH);
   }
+
+  /** The same, as a full circle around the figure, for the whirlwind. */
+  static createWhirlGeometry() {
+    return createArc(WHIRL);
+  }
+
 
   /** @param {THREE.Object3D} parent the figure's root (unrotated by lean or fall) */
   constructor(parent, geometry, color) {
@@ -130,4 +112,31 @@ export class SlashTrail {
     uniforms.opacity.value = 0;
     uniforms.linger.value = LINGER.brightness * (this.#lingerLeft / LINGER.seconds);
   }
+}
+
+/** A flat ring segment from yawFrom to yawTo, with `sweep` and `edge` attributes for the trail shader. */
+function createArc({ yawFrom, yawTo, innerRadius, outerRadius, segments }) {
+  const positions = [];
+  const sweeps = [];
+  const edges = [];
+  for (let i = 0; i <= segments; i++) {
+    const sweep = i / segments;
+    const yaw = THREE.MathUtils.lerp(yawFrom, yawTo, sweep);
+    for (const [radius, edge] of [[innerRadius, 0], [outerRadius, 1]]) {
+      positions.push(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius);
+      sweeps.push(sweep);
+      edges.push(edge);
+    }
+  }
+  const indices = [];
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2;
+    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('sweep', new THREE.Float32BufferAttribute(sweeps, 1));
+  geometry.setAttribute('edge', new THREE.Float32BufferAttribute(edges, 1));
+  geometry.setIndex(indices);
+  return geometry;
 }

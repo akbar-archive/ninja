@@ -14,6 +14,7 @@ import { StickTracker } from './input/StickTracker.js';
 import { TouchControls } from './input/TouchControls.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
+import { DrawCutLine } from './render/DrawCutLine.js';
 import { Gibs } from './render/Gibs.js';
 import { ImpactRings } from './render/ImpactRings.js';
 import { ModelFactory } from './render/ModelFactory.js';
@@ -64,6 +65,8 @@ const pool = new EnemyPool({ scene, factory, navigator: new Navigator({ obstacle
 const sparks = new Sparks(scene);
 const gibs = new Gibs(scene);
 ascii.addDetail(gibs.root);
+const drawCutLine = new DrawCutLine(scene);
+ascii.addDetail(drawCutLine.root);
 const audio = new GameAudio(new Synth(new AudioContext()));
 // Browsers keep audio silent until the first gesture; the first key or tap starts it.
 for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => audio.unlock(), { capture: true });
@@ -87,6 +90,7 @@ const game = new Game({
   rings: new ImpactRings(scene),
   stains: new Stains(scene),
   seeThrough: new SeeThrough(camera, village.occluders),
+  drawCutLine,
   miniMap: new MiniMap(byId('minimap'), { terrain: miniMapTerrain(), cellOf: miniMapCellOf }),
   factory,
   audio,

@@ -11,6 +11,8 @@ const SHADOW_MAP_SIZE = 2048;
 const SHADOW_HALF_EXTENT = 40;
 const WIND = Object.freeze({ strength: 0.55, gustEvery: 7 });
 const WATER_FLOW_PER_SECOND = 0.04;
+// How dark the night gets at the peak of the iai stance, and how quickly it follows.
+const GLOOM = Object.freeze({ depth: 0.65, rate: 8 });
 
 /**
  * Builds the moonlit village described by `layout.js` and keeps it alive:
@@ -23,6 +25,9 @@ export class Village {
   #drifts;
   #wind = { x: 0, z: 0 };
   #occluders;
+  #lights = [];
+  #gloom = 0;
+  #targetGloom = 0;
   #time = 0;
 
   constructor(scene, { shadows }) {
@@ -53,8 +58,14 @@ export class Village {
   /** Everything tall enough to hide a figure, so it can turn see-through (render/SeeThrough.js). */
   get occluders() { return this.#occluders; }
 
+  /** @param {number} amount 0 (normal night) to 1 (the world holds its breath for the draw-cut) */
+  setGloom(amount) {
+    this.#targetGloom = amount;
+  }
+
   update(dt) {
     this.#time += dt;
+    this.#updateGloom(dt);
     const t = this.#time;
     // Two slow waves plus a periodic gust: never still, never mechanical.
     const gust = Math.max(0, Math.sin((t / WIND.gustEvery) * Math.PI * 2)) ** 4;
@@ -64,6 +75,14 @@ export class Village {
     for (const tree of this.#trees) tree.update(dt, t, this.#wind);
     for (const drift of this.#drifts) drift.update(dt);
     this.#materials.water.map.offset.x += WATER_FLOW_PER_SECOND * dt;
+  }
+
+  #updateGloom(dt) {
+    if (this.#gloom === this.#targetGloom) return;
+    this.#gloom += (this.#targetGloom - this.#gloom) * (1 - Math.exp(-GLOOM.rate * dt));
+    if (Math.abs(this.#gloom - this.#targetGloom) < 0.005) this.#gloom = this.#targetGloom;
+    const level = 1 - GLOOM.depth * this.#gloom;
+    for (const { light, intensity } of this.#lights) light.intensity = intensity * level;
   }
 
   #createDrifts() {
@@ -89,6 +108,7 @@ export class Village {
   #addLight(light) {
     light.layers.enableAll();
     this.#scene.add(light);
+    this.#lights.push({ light, intensity: light.intensity });
     return light;
   }
 

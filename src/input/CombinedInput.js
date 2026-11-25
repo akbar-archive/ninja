@@ -2,6 +2,8 @@
  * Input source interface, implemented by every input class:
  *   moveAxis(): {x, y}   screen-relative, +y = up, length <= 1
  *   consumeSlash(): boolean
+ *   isSlashHeld(): boolean   whether slash is down right now (holding charges the draw-cut)
+ *   isRunHeld(): boolean
  *   consumeStart(): boolean
  *   consumePause(): boolean
  *   consumeDash(): boolean
@@ -34,6 +36,8 @@ export class CombinedInput {
   }
 
   consumeSlash() { return this.#any((source) => source.consumeSlash()); }
+  isSlashHeld() { return this.#sources.some((source) => source.isSlashHeld()); }
+  isRunHeld() { return this.#sources.some((source) => source.isRunHeld()); }
   consumeStart() { return this.#any((source) => source.consumeStart()); }
   consumePause() { return this.#any((source) => source.consumePause()); }
   consumeDash() { return this.#any((source) => source.consumeDash()); }

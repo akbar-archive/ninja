@@ -34,13 +34,17 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - Village lights must call `layers.enableAll()`.
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows, MiniMap).
   - MiniMap is ASCII too: `world/miniMapTerrain.js` turns layout.js into rows of letters (`#` buildings, `~` stream, `=` bridges, `:` plaza, `i` bamboo, `*` trees). MiniMap draws it north-up in the top right at 10 Hz with the player arrow and red `x` soldiers / orange `d` dogs. Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
-- Controls: WASD/arrows move. Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses.
+- Controls: WASD/arrows move, hold Ctrl to run (Ctrl+W can't be blocked by a page, so arrows are the safe way to run). Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses. Phones: no run button.
+- Special moves (numbers in `tuning.js` PLAYER.drawCut / PLAYER.whirl):
+  - **Iai draw-cut:** hold slash. After the normal swing the samurai sinks into a stance (`rules/DrawCharge.js`). He can turn to aim but not move, the world slows (Game STANCE_TIME_SCALE), the village darkens (`Village.setGloom`) and `DrawCutLine` shows the path. Release once armed: he blinks up to 7 units (walls stop him). Battle freezes everyone on the line (`Enemy.hold`), and after 0.35 s they all fall together (`Enemy.cutDown`, dogs too), with one ring of steel, shake, punch and slow motion. 4 s cooldown.
+  - **Whirlwind:** slash while dashing. A full-circle cut (reach 3.2, `SlashTrail.createWhirlGeometry`). Survivors are knocked back. 3 s cooldown.
+  - `BladeGlow` dims the sword while either move recharges and flares when both are ready. There is no on-screen timer (simple UI).
 
 ## Conventions
 - Class-based, small single-purpose classes, dependencies injected, named constants (no magic numbers), comments explain why.
 - Put new pure logic in `rules/` with a test; keep Three.js out of it.
 - Enemies route with `rules/Navigator.js`. Waypoints are generated at obstacle corners and the visibility graph is built once; Enemy re-plans every 0.25 s. If you add an obstacle in layout.js, the routes follow automatically. A test checks that the stream is only crossed at bridges.
-- See-through scenery: `render/SeeThrough.js` fades any occluder (Village.occluders: hall, houses, torii, each bamboo grove, trees) that stands between the camera and the samurai or an enemy, to 45% opacity. Faded objects move to `SEE_THROUGH_LAYER`, which the depth pre-pass skips, so enemies behind them show. Each occluder gets its own material copies. A new tall building must be returned by its builder and added to `occluders`.
+- See-through scenery: figures behind scenery are dimmed too (`FigureShade`, via `setHidden` on Player/Enemy). FigureShade owns material `color` and `emissiveIntensity`, so flashes must use the `emissive` colour. Every figure owns its material copies (`ownMaterials`). `render/SeeThrough.js` fades any occluder (Village.occluders: hall, houses, torii, each bamboo grove, trees) that stands between the camera and the samurai or an enemy, to 45% opacity. Faded objects move to `SEE_THROUGH_LAYER`, which the depth pre-pass skips, so enemies behind them show. Each occluder gets its own material copies. A new tall building must be returned by its builder and added to `occluders`.
 - The player is also drawn on top (`ascii.keepOnTop`, HERO_LAYER) as a fallback, so nothing ever hides it.
 - No aim assist: the slash goes where the samurai faces. Auto-turning toward the nearest enemy was tried and rejected as too easy.
 - Performance: pool objects, no allocation per frame, Lambert materials, ≤3 point lights, shadows only on non-touch.

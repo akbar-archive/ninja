@@ -11,7 +11,7 @@ const WORLD_LAYER = 0;
 
 /**
  * Fades any building, tree or gate standing between the camera and the samurai or an enemy,
- * and lets figures behind it show through. Each faded object gets its own copies of its materials,
+ * and lets figures behind it show through, dimmed, so it reads that they are behind something. Each faded object gets its own copies of its materials,
  * so fading one house never fades the others.
  */
 export class SeeThrough {
@@ -33,25 +33,32 @@ export class SeeThrough {
     }));
   }
 
-  /** @param {{position}} player  @param {Iterable<{isAlive: boolean, position}>} enemies */
+  /**
+   * @param {{position, setHidden(hidden: boolean)}} player
+   * @param {Iterable<{isAlive: boolean, position, setHidden(hidden: boolean)}>} enemies
+   */
   update(dt, player, enemies) {
     for (const entry of this.#entries) entry.hiding = false;
-    this.#markHiding(player.position);
-    for (const enemy of enemies) if (enemy.isAlive) this.#markHiding(enemy.position);
+    player.setHidden(this.#markHiding(player.position));
+    for (const enemy of enemies) if (enemy.isAlive) enemy.setHidden(this.#markHiding(enemy.position));
     const blend = 1 - Math.exp(-FADE_RATE * dt);
     for (const entry of this.#entries) this.#fade(entry, blend);
   }
 
+  /** Marks every occluder in front of `position`; returns whether there was any. */
   #markHiding(position) {
     const eye = this.#camera.position;
     const target = this.#target.set(position.x, AIM_HEIGHT, position.z);
     const distance = eye.distanceTo(target);
     this.#ray.set(eye, target.sub(eye).normalize());
+    let hidden = false;
     for (const entry of this.#entries) {
-      if (entry.hiding) continue;
       const hit = this.#ray.intersectBox(entry.box, this.#hit);
-      entry.hiding = hit !== null && eye.distanceTo(hit) < distance;
+      if (hit === null || eye.distanceTo(hit) >= distance) continue;
+      entry.hiding = true;
+      hidden = true;
     }
+    return hidden;
   }
 
   #fade(entry, blend) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FigureShade, ownMaterials } from './FigureShade.js';
 
 const STRIDE_PER_UNIT = 2.6;
 const LEG_SWING = 0.7;
@@ -20,6 +21,7 @@ export class DogModel {
   #tail;
   #legs = [];
   #flashMaterial;
+  #shade;
   #walkPhase = 0;
   #age = 0;
   #flashLeft = 0;
@@ -44,8 +46,10 @@ export class DogModel {
     };
   }
 
-  constructor(geometry, materials) {
-    this.#flashMaterial = materials.fur.clone();
+  constructor(geometry, palette) {
+    // Its own copies, so a hit flash or a dim behind a wall touches only this dog.
+    const materials = ownMaterials(palette);
+    this.#flashMaterial = materials.fur;
     const fur = this.#flashMaterial;
     this.#root.rotation.order = 'YXZ';
     this.#root.add(this.#body);
@@ -66,6 +70,7 @@ export class DogModel {
     this.#tail = this.#pivot(this.#body, 0, 0.75, -0.5);
     this.#mesh(this.#tail, geometry.tail, fur, 0, 0, -0.2);
     this.#tail.rotation.x = -0.6;
+    this.#shade = new FigureShade(this.#root);
   }
 
   get root() { return this.#root; }
@@ -80,6 +85,10 @@ export class DogModel {
 
   flash() {
     this.#flashLeft = FLASH_SECONDS;
+  }
+
+  setShade(hidden) {
+    this.#shade.setHidden(hidden);
   }
 
   /** @param {'none'|'windup'|'strike'|'slash'|'fall'} action  @param {number} progress 0..1 within the action */

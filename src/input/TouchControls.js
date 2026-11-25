@@ -8,6 +8,7 @@ export class TouchControls {
   #base;
   #knob;
   #pending = new Set();
+  #slashHeld = false;
 
   constructor(root, stick) {
     this.#root = root;
@@ -30,6 +31,9 @@ export class TouchControls {
 
   moveAxis() { return this.#stick.vector; }
   consumeSlash() { return this.#pending.delete('slash'); }
+  isSlashHeld() { return this.#slashHeld; }
+  // Phones run by moving; the stick already sets the pace.
+  isRunHeld() { return false; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
@@ -76,7 +80,12 @@ export class TouchControls {
       event.preventDefault();
       event.stopPropagation();
       this.#pending.add(action).add('start');
+      if (action === 'slash') this.#slashHeld = true;
     });
+    if (action !== 'slash') return;
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+      button.addEventListener(type, () => { this.#slashHeld = false; });
+    }
   }
 
   #element(tag, className, parent = this.#root) {

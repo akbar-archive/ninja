@@ -25,6 +25,9 @@ export class Enemy {
   #facing = 0;
   #speedScale = 1;
   #landedStrikeId = 0;
+  #heldFor = 0;
+  // Counts spawns, so something aimed at one life of a pooled enemy never lands on the next.
+  #life = 0;
 
   constructor({ kind, tuning, model, navigator }) {
     this.#kind = kind;
@@ -42,6 +45,7 @@ export class Enemy {
   get radius() { return this.#tuning.radius; }
   get isAlive() { return this.#state === State.ALIVE; }
   get isActive() { return this.#state !== State.INACTIVE; }
+  get life() { return this.#life; }
 
   /** @param {{speedScale:number, attackTimeScale:number}} pace from the wave's difficulty */
   spawn(point, { speedScale, attackTimeScale }) {
@@ -53,7 +57,34 @@ export class Enemy {
     this.#health.reset();
     this.#state = State.ALIVE;
     this.#landedStrikeId = this.#brain.strikeId;
+    this.#heldFor = 0;
+    this.#life++;
+    this.#model.setShade(false);
     this.#model.setVisible(true);
+  }
+
+  /** Dims the figure while scenery stands between it and the camera. */
+  setHidden(hidden) {
+    this.#model.setShade(hidden);
+  }
+
+  /** Freezes the enemy where it stands (caught by a draw-cut, or reeling from a blow). */
+  hold(seconds) {
+    this.#heldFor = Math.max(this.#heldFor, seconds);
+  }
+
+  /** Throws the body back along a ground direction; walls stop it on the next step. */
+  knockBack(directionX, directionZ, distance, staggerSeconds) {
+    this.position.x += directionX * distance;
+    this.position.z += directionZ * distance;
+    this.hold(staggerSeconds);
+  }
+
+  /** A blow no body survives, whatever its hits left. */
+  cutDown() {
+    if (!this.isAlive) return 'ignored';
+    this.deactivate();
+    return 'killed';
   }
 
   deactivate() {
@@ -76,6 +107,12 @@ export class Enemy {
   /** Advances one step. Returns true when this enemy's strike landed on the player. */
   update(dt, player, constrain) {
     if (this.#state === State.INACTIVE) return false;
+    if (this.#heldFor > 0) {
+      this.#heldFor -= dt;
+      constrain(this.position, this.#tuning.radius);
+      this.#model.animate(dt, 0, 'none', 0);
+      return false;
+    }
 
     const distance = Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
     this.#brain.update(dt, player.isAlive ? distance : Infinity);

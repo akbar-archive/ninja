@@ -36,6 +36,25 @@ export class GameAudio {
     this.#synth.noise({ filter: 'highpass', from: 600, to: 3000, gain: 0.22, attack: 0.03, duration: 0.18 });
   }
 
+  /** A heavy rising whoosh as the blade circles. */
+  whirl() {
+    this.#synth.noise({ filter: 'bandpass', from: 400, to: 2600, q: 0.9, gain: 0.45, attack: 0.05, duration: 0.38 });
+    this.#synth.tone({ type: 'sine', from: 90, to: 55, gain: 0.5, duration: 0.3 });
+  }
+
+  /** The iai release: a hiss of air, then silence until the split. */
+  drawCut() {
+    this.#synth.noise({ filter: 'highpass', from: 2500, to: 8000, gain: 0.28, attack: 0.01, duration: 0.14 });
+  }
+
+  /** Everyone on the line falls at once: a deep blow under one long, clean ring of steel. */
+  drawCutSplit() {
+    this.#synth.tone({ type: 'sine', from: 120, to: 35, gain: 0.9, duration: 0.5 });
+    this.#synth.noise({ filter: 'lowpass', from: 3000, to: 200, gain: 0.45, duration: 0.25 });
+    this.#synth.tone({ type: 'triangle', from: 2300, to: 2150, gain: 0.14, duration: 1.4 });
+    this.#synth.tone({ type: 'sine', from: 3460, to: 3300, gain: 0.05, duration: 1.1 });
+  }
+
   enemyHit(killed) {
     // A bright 'shing' on contact, so a hit never sounds like a swing at the air.
     this.#synth.noise({ filter: 'highpass', from: 7000, to: 3500, q: 0.8, gain: 0.3, attack: 0.003, duration: 0.07 });

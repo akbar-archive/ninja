@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
+import { BladeGlow } from './BladeGlow.js';
 import { Coat } from './Coat.js';
+import { FigureShade, ownMaterials } from './FigureShade.js';
 import { SlashTrail } from './SlashTrail.js';
 
 const STRIDE_PER_UNIT = 2;
@@ -40,6 +42,11 @@ const POSE = Object.freeze({
   slashArmPitch: -Math.PI / 2 + 0.2,
   slashYawFrom: -1.9,
   slashYawTo: 1.7,
+  // The iai stance: low, leaning in, sword arm drawn back to the right hip.
+  stanceDrop: 0.18,
+  stanceLean: 0.3,
+  stanceArmPitch: 0.45,
+  stanceArmYaw: -1.2,
 });
 
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
@@ -61,6 +68,9 @@ export class HumanoidModel {
   #freeArm;
   #sword;
   #trail;
+  #whirlTrail;
+  #shade;
+  #bladeGlow;
   #flashMaterial;
   #restingEmissive;
   #walkPhase = 0;
@@ -91,6 +101,7 @@ export class HumanoidModel {
       guard: new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10),
       blade: new THREE.BoxGeometry(0.035, 1.05, 0.012),
       trail: SlashTrail.createGeometry(),
+      whirl: SlashTrail.createWhirlGeometry(),
     };
   }
 
@@ -109,9 +120,10 @@ export class HumanoidModel {
     };
   }
 
-  constructor(geometry, materials) {
-    // The robe gets a per-model copy so a hit flash lights up only this figure.
-    this.#flashMaterial = materials.robe.clone();
+  constructor(geometry, palette) {
+    // Every figure gets its own copies, so a hit flash or a dim behind a wall touches only this one.
+    const materials = ownMaterials(palette);
+    this.#flashMaterial = materials.robe;
     this.#restingEmissive = this.#flashMaterial.emissive.clone();
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
@@ -124,6 +136,9 @@ export class HumanoidModel {
     this.#freeArm = this.#buildArm(SHOULDER.x, geometry, materials.trim);
     this.#sword = this.#buildSword(geometry, materials);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
+    this.#whirlTrail = new SlashTrail(this.#root, geometry.whirl, materials.trailColor);
+    this.#shade = new FigureShade(this.#root);
+    this.#bladeGlow = new BladeGlow(this.#sword);
   }
 
   get root() { return this.#root; }
@@ -140,7 +155,15 @@ export class HumanoidModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
-  /** @param {'none'|'windup'|'strike'|'slash'|'fall'} action  @param {number} progress 0..1 within the action */
+  setShade(hidden) {
+    this.#shade.setHidden(hidden);
+  }
+
+  setBladeReady(ready) {
+    this.#bladeGlow.setReady(ready);
+  }
+
+  /** @param {'none'|'windup'|'strike'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
     if (this.#flashLeft > 0) this.#flashMaterial.emissive.setScalar(1 / ROBE_GLOW);
@@ -150,12 +173,16 @@ export class HumanoidModel {
     const swing = this.#walk(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#trail.show(action === 'slash' ? progress : null, dt);
+    this.#whirlTrail.show(action === 'whirl' ? progress : null, dt);
+    this.#bladeGlow.update(dt);
     this.#sword.rotation.x = POSE.idleSwordTilt;
     this.#swordArm.rotation.set(POSE.idleArmPitch + swing * 0.15, 0, 0);
 
     if (action === 'slash') this.#poseSlash(progress);
     else if (action === 'windup') this.#poseWindup(progress);
     else if (action === 'strike') this.#poseStrike(progress);
+    else if (action === 'stance') this.#poseStance(progress);
+    else if (action === 'whirl') this.#poseWhirl(progress);
 
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt);
@@ -199,6 +226,21 @@ export class HumanoidModel {
     this.#swordArm.rotation.set(POSE.slashArmPitch, THREE.MathUtils.lerp(POSE.slashYawFrom, POSE.slashYawTo, eased), 0);
     this.#sword.rotation.x = 0.1;
     this.#body.rotation.y = THREE.MathUtils.lerp(-0.5, 0.5, eased);
+  }
+
+  #poseStance(progress) {
+    const eased = easeOutCubic(progress);
+    this.#body.position.y -= POSE.stanceDrop * eased;
+    this.#body.rotation.x = POSE.stanceLean * eased;
+    this.#swordArm.rotation.set(
+      THREE.MathUtils.lerp(POSE.idleArmPitch, POSE.stanceArmPitch, eased), POSE.stanceArmYaw * eased, 0);
+  }
+
+  /** One full turn with the blade held straight out. */
+  #poseWhirl(progress) {
+    this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
+    this.#swordArm.rotation.set(POSE.slashArmPitch, 0, 0);
+    this.#sword.rotation.x = 0.1;
   }
 
   #poseWindup(progress) {

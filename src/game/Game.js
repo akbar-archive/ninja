@@ -1,4 +1,5 @@
 import { chooseQuality } from '../render/quality.js';
+import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
 
 const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' });
@@ -12,7 +13,12 @@ const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 
 const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
-const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, dash: false });
+const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false });
+// The world slows while the samurai holds the iai stance.
+const STANCE_TIME_SCALE = 0.45;
+const WHIRL_EFFECT = Object.freeze({ ringRadius: 3.6, shake: 0.25 });
+// The moment a draw-cut's line falls apart.
+const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14 });
 const NO_CONSTRAINT = () => {};
 
 /**
@@ -33,6 +39,7 @@ export class Game {
   #stains;
   #miniMap;
   #seeThrough;
+  #drawCutLine;
   #factory;
   #audio;
   #combo;
@@ -67,6 +74,7 @@ export class Game {
     this.#stains = deps.stains;
     this.#miniMap = deps.miniMap;
     this.#seeThrough = deps.seeThrough;
+    this.#drawCutLine = deps.drawCutLine;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
     this.#combo = deps.combo;
@@ -109,12 +117,22 @@ export class Game {
     else if (this.#state === State.PAUSED) this.#updatePaused();
     else this.#updateOver(dt);
 
+    this.#updateStance(dt);
     // The world keeps moving on every screen, paused included: wind does not wait.
     this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
     this.#seeThrough.update(dt, this.#player, this.#pool.all);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
     this.#ascii.render(this.#scene, this.#camera, this.#clock);
+  }
+
+  /** While the iai charges, the night darkens and a line of light shows where the cut will go. */
+  #updateStance(dt) {
+    const player = this.#player;
+    const charging = this.#state === State.PLAYING && player.isCharging;
+    this.#scenery.setGloom(charging ? player.chargeProgress : 0);
+    if (charging) this.#drawCutLine.aim(player.position, player.facing, PLAYER.drawCut.distance, player.chargeProgress);
+    this.#drawCutLine.update(dt, charging);
   }
 
   #updateTitle(dt) {
@@ -160,7 +178,8 @@ export class Game {
   #simulate(dt) {
     const step = this.#timestep.stepSeconds;
     this.#slowMotionLeft = Math.max(0, this.#slowMotionLeft - dt);
-    const scaled = this.#slowMotionLeft > 0 ? dt * SLOW_MOTION.scale : dt;
+    const slowMotion = this.#slowMotionLeft > 0 ? SLOW_MOTION.scale : 1;
+    const scaled = dt * slowMotion * (this.#player.isCharging ? STANCE_TIME_SCALE : 1);
     for (let steps = this.#timestep.advance(scaled); steps > 0; steps--) {
       if (this.#hitstop > 0) {
         this.#hitstop -= step;
@@ -199,6 +218,16 @@ export class Game {
       },
       onSlash: () => this.#audio.slash(),
       onDash: () => this.#audio.dash(),
+      onWhirl: (position) => {
+        this.#audio.whirl();
+        this.#rings.burst(position, 1, WHIRL_EFFECT.ringRadius);
+        this.#cameraRig.shake(WHIRL_EFFECT.shake);
+      },
+      onDrawCut: (cut) => {
+        this.#drawCutLine.streak(cut);
+        this.#audio.drawCut();
+      },
+      onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
       onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),
       onCombo: (count) => this.#onCombo(count),
       onPlayerHit: (position) => {
@@ -227,6 +256,15 @@ export class Game {
     if (!killed) return;
     this.#gibs.burst(position, cut, this.#factory.chunkColorsOf(enemy.kind));
     this.#stains.mark(position, cut);
+  }
+
+  #onDrawCutSplit(fallen) {
+    if (fallen === 0) return;
+    this.#audio.drawCutSplit();
+    this.#cameraRig.shake(SPLIT_EFFECT.shake);
+    this.#cameraRig.punch(SPLIT_EFFECT.punch);
+    this.#hitstop = Math.max(this.#hitstop, SPLIT_EFFECT.hitstop);
+    this.#slowMotionLeft = SLOW_MOTION.seconds;
   }
 
   #onCombo(count) {
