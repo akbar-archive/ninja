@@ -1,8 +1,8 @@
 // The map redraws a few times a second: enough to follow the fight, cheap on phones.
 const REDRAW_SECONDS = 0.1;
 const MARKER = Object.freeze({
-  soldier: { glyph: 'x', className: 'mm-soldier' },
-  dog: { glyph: 'd', className: 'mm-dog' },
+  goblin: { glyph: 'g', className: 'mm-goblin' },
+  troll: { glyph: 'T', className: 'mm-troll' },
 });
 // Each kind of ground has its own colour, so the stream, bridges and buildings read at a glance.
 const TERRAIN_CLASS = Object.freeze({
@@ -14,7 +14,7 @@ const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' })
 
 /**
  * A small north-up map of the village in letters (top right): you are the white arrow,
- * soldiers are red x's and dogs orange d's.
+ * goblins are red g's and trolls orange T's.
  */
 export class MiniMap {
   #root;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { BladeGlow } from './BladeGlow.js';
+import { BonePoser, findBones } from './BonePoser.js';
 import { FigureShade } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
 import { greyscaleTexture } from './greyscaleTexture.js';
@@ -51,8 +52,7 @@ export class GltfNinjaModel {
   #body = new THREE.Group();
   #gait;
   #bones;
-  // The animated pose of each bone we turn by hand, kept so the hand-made turns never pile up (see #animatePose).
-  #animatedPose = new Map();
+  #poser;
   #material;
   #sword;
   #trail;
@@ -64,10 +64,6 @@ export class GltfNinjaModel {
   #sensor = new MotionSensor();
   #lean = new Spring(LEAN_SPRING);
   // Scratch objects, reused every frame.
-  #turn = new THREE.Quaternion();
-  #innerTurn = new THREE.Quaternion();
-  #parentRotation = new THREE.Quaternion();
-  #bodyRotation = new THREE.Quaternion();
   #handAt = new THREE.Vector3();
   #elbowAt = new THREE.Vector3();
   #bladeDirection = new THREE.Vector3();
@@ -88,8 +84,8 @@ export class GltfNinjaModel {
     this.#material = this.#dress(rig);
     this.#fitHeight(rig);
     this.#body.add(rig);
-    this.#bones = findBones(rig);
-    for (const bone of [this.#bones.spine, this.#bones.arm]) this.#animatedPose.set(bone, bone.quaternion.clone());
+    this.#bones = findBones(rig, BONES, 'Ninja');
+    this.#poser = new BonePoser(this.#body, [this.#bones.spine, this.#bones.arm]);
     this.#gait = new GaitMixer(rig, asset.animations, GAIT);
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
@@ -149,39 +145,34 @@ export class GltfNinjaModel {
     const eased = easeOutCubic(progress);
     this.#body.position.y = -STANCE.drop * eased;
     this.#body.rotation.x += STANCE.lean * eased;
-    this.#turnBone(this.#bones.spine, Y_AXIS, STANCE.spineTwist * eased);
-    this.#turnBone(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased);
+    this.#poser.turn(this.#bones.spine, Y_AXIS, STANCE.spineTwist * eased);
+    this.#poser.turn(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased);
   }
 
   /** One full turn with the arm held straight out, so the blade sweeps the whole circle. */
   #poseWhirl(progress) {
     this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
-    this.#turnBone(this.#bones.arm, Y_AXIS, 0, X_AXIS, SLASH.armPitch);
+    this.#poser.turn(this.#bones.arm, Y_AXIS, 0, X_AXIS, SLASH.armPitch);
   }
 
-  /**
-   * Plays the gait, then remembers the animated pose of the hand-turned bones. three.js writes a bone only when
-   * its animated value changes, so at rest (a constant pose) last frame's turns would stay and pile up;
-   * restoring the remembered pose first keeps every turn relative to the animation.
-   */
   #animatePose(dt, speed) {
-    for (const [bone, pose] of this.#animatedPose) bone.quaternion.copy(pose);
+    this.#poser.beforeAnimation();
     this.#gait.update(dt, speed);
-    for (const [bone, pose] of this.#animatedPose) pose.copy(bone.quaternion);
+    this.#poser.afterAnimation();
   }
 
   /** A slow rise and fall of the chest, fading out once the figure moves. */
   #breathe(moveSpeed) {
     if (moveSpeed > 0) return;
     const pitch = Math.sin(this.#clock * BREATH.perSecond * Math.PI * 2) * BREATH.pitch;
-    this.#turnBone(this.#bones.spine, X_AXIS, pitch);
+    this.#poser.turn(this.#bones.spine, X_AXIS, pitch);
   }
 
   #poseSlash(progress) {
     const eased = easeOutCubic(progress);
-    this.#turnBone(this.#bones.spine, Y_AXIS, THREE.MathUtils.lerp(-SLASH.spineTwist, SLASH.spineTwist, eased));
+    this.#poser.turn(this.#bones.spine, Y_AXIS, THREE.MathUtils.lerp(-SLASH.spineTwist, SLASH.spineTwist, eased));
     // Raise the arm forward, then sweep it across the body: yaw applied after pitch, both in body space.
-    this.#turnBone(this.#bones.arm, Y_AXIS, THREE.MathUtils.lerp(SLASH.yawFrom, SLASH.yawTo, eased), X_AXIS, SLASH.armPitch);
+    this.#poser.turn(this.#bones.arm, Y_AXIS, THREE.MathUtils.lerp(SLASH.yawFrom, SLASH.yawTo, eased), X_AXIS, SLASH.armPitch);
   }
 
   #poseFall(progress) {
@@ -193,20 +184,6 @@ export class GltfNinjaModel {
   #sway(dt, { forward, turnRate }) {
     this.#body.rotation.x = this.#lean.update(dt, forward * MOTION.leanPerSpeed);
     this.#body.rotation.z = THREE.MathUtils.clamp(turnRate * MOTION.rollPerTurnRate, -MOTION.maxRoll, MOTION.maxRoll);
-  }
-
-  /**
-   * Rotates a bone about axes of the figure's own frame (not the bone's arbitrary local axes),
-   * on top of whatever the animation posed. With two axis/angle pairs the second applies first.
-   */
-  #turnBone(bone, axis, angle, innerAxis = null, innerAngle = 0) {
-    const turn = this.#turn.setFromAxisAngle(axis, angle);
-    if (innerAxis) turn.multiply(this.#innerTurn.setFromAxisAngle(innerAxis, innerAngle));
-    // Express the body-frame turn in the bone's parent frame: local' = P⁻¹ · R · P · local.
-    bone.parent.updateWorldMatrix(true, false);
-    const parent = bone.parent.getWorldQuaternion(this.#parentRotation)
-      .premultiply(this.#body.getWorldQuaternion(this.#bodyRotation).invert());
-    bone.quaternion.premultiply(parent).premultiply(turn).premultiply(parent.invert());
   }
 
   /** The katana follows the fist; the blade extends along the forearm, as if it were part of the arm. */
@@ -263,13 +240,4 @@ export class GltfNinjaModel {
     }
     return sword;
   }
-}
-
-function findBones(rig) {
-  const bones = {};
-  for (const [role, name] of Object.entries(BONES)) {
-    bones[role] = rig.getObjectByName(name);
-    if (!bones[role]?.isBone) throw new Error(`Ninja model has no '${name}' bone`);
-  }
-  return bones;
 }

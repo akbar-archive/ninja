@@ -4,16 +4,17 @@ import { Enemy } from './Enemy.js';
 /** Reuses enemies (and their meshes) across waves and runs, so spawning never allocates scene objects. */
 export class EnemyPool {
   #scene;
-  #modelBuilders;
+  #factory;
   #tuningByKind;
-  #navigator;
+  #navigators;
   #enemies = [];
 
-  constructor({ scene, factory, navigator, tuningByKind = ENEMY_KINDS }) {
+  /** @param {{[kind: string]: Navigator}} navigators one per kind: a troll needs wider gaps than a goblin */
+  constructor({ scene, factory, navigators, tuningByKind = ENEMY_KINDS }) {
     this.#scene = scene;
-    this.#navigator = navigator;
+    this.#factory = factory;
+    this.#navigators = navigators;
     this.#tuningByKind = tuningByKind;
-    this.#modelBuilders = { soldier: () => factory.createSoldier(), dog: () => factory.createDog() };
   }
 
   /** All enemies ever created; check `isActive` / `isAlive` before using one. */
@@ -35,10 +36,10 @@ export class EnemyPool {
   }
 
   #create(kind) {
-    const buildModel = this.#modelBuilders[kind];
     const tuning = this.#tuningByKind[kind];
-    if (!buildModel || !tuning) throw new Error(`Unknown enemy kind: ${kind}`);
-    const enemy = new Enemy({ kind, tuning, model: buildModel(), navigator: this.#navigator });
+    const navigator = this.#navigators[kind];
+    if (!tuning || !navigator) throw new Error(`Unknown enemy kind: ${kind}`);
+    const enemy = new Enemy({ kind, tuning, model: this.#factory.createEnemy(kind), navigator });
     this.#scene.add(enemy.model.root);
     this.#enemies.push(enemy);
     return enemy;

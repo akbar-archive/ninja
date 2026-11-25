@@ -68,8 +68,8 @@ html, body {
 .mm-well { color: #a8a4b8; }
 .mm-torii { color: #c84a4e; font-weight: 700; }
 .mm-player { color: #fff; font-weight: 700; text-shadow: 0 0 4px #fff; }
-.mm-soldier { color: #d0383e; font-weight: 700; }
-.mm-dog { color: #e08a3c; font-weight: 700; }
+.mm-goblin { color: #d0383e; font-weight: 700; }
+.mm-troll { color: #e08a3c; font-weight: 700; }
 /* Phones: smaller, and below the pause button. */
 @media (pointer: coarse) {
   #minimap { top: calc(70px + var(--safe-top)); right: calc(14px + var(--safe-right)); font-size: 4.5px; }

@@ -37,8 +37,12 @@ import { miniMapCellOf, miniMapTerrain } from './world/miniMapTerrain.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
-const NINJA_MODEL_URL = './assets/ninja.glb';
-const KATANA_MODEL_URL = './assets/katana/katana.gltf';
+const MODEL_URLS = Object.freeze({
+  ninja: './assets/characters/ninja.glb',
+  katana: './assets/katana/katana.gltf',
+  goblin: './assets/characters/goblin.glb',
+  troll: './assets/characters/troll.glb',
+});
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);
 
@@ -54,16 +58,18 @@ const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / windo
 
 const village = new Village(scene, { shadows: !isTouch });
 const ascii = new AsciiRenderer(renderer);
-const [ninjaAsset, katanaAsset] = await Promise.all([loadAsset(NINJA_MODEL_URL), loadAsset(KATANA_MODEL_URL)]);
-const factory = new ModelFactory((root) => ascii.addDetail(root), ninjaAsset, katanaAsset);
+const assets = Object.fromEntries(await Promise.all(
+  Object.entries(MODEL_URLS).map(async ([name, url]) => [name, await loadAsset(url)])));
+const factory = new ModelFactory((root) => ascii.addDetail(root), assets);
 const ninja = factory.createNinja();
 scene.add(ninja.root);
 ascii.keepOnTop(ninja.root);
 
 const player = new Player({ model: ninja });
-// One route planner for every enemy, sized for the widest body so nobody plans through a gap they cannot fit.
-const clearance = Math.max(...Object.values(ENEMY_KINDS).map((kind) => kind.radius));
-const pool = new EnemyPool({ scene, factory, navigator: new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance }) });
+// One route planner per enemy kind, sized for its body: trolls must not plan through gaps only a goblin fits.
+const navigators = Object.fromEntries(Object.entries(ENEMY_KINDS).map(([kind, { radius }]) =>
+  [kind, new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance: radius })]));
+const pool = new EnemyPool({ scene, factory, navigators });
 const sparks = new Sparks(scene);
 const gibs = new Gibs(scene);
 ascii.addDetail(gibs.root);
@@ -124,12 +130,13 @@ renderer.setAnimationLoop((now) => {
   lastTime = now;
 });
 
-/** Models are downloads that can fail; if one does, the game still runs with the built-in body or sword. */
+/** Models are downloads that can fail: returns null instead of throwing, and logs why. */
 async function loadAsset(url) {
   try {
     return await new GLTFLoader().loadAsync(url);
   } catch (error) {
-    console.error(`Could not load ${url}; using the procedural stand-in instead.`, error);
+    // The ninja and katana have procedural stand-ins; ModelFactory refuses to start without the enemies.
+    console.error(`Could not load ${url}.`, error);
     return null;
   }
 }

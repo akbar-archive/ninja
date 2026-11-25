@@ -33,13 +33,16 @@ export const PLAYER = Object.freeze({
 export const COMBO_WINDOW_SECONDS = 2;
 
 export const ENEMY_KINDS = Object.freeze({
-  soldier: Object.freeze({
-    hits: 1, speed: 2.6, radius: 0.45, attackRange: 1.6, reach: 2.0, halfAngle: 0.9,
-    windupSeconds: 0.6, strikeSeconds: 0.25, recoverSeconds: 0.8, lungeSpeed: 0,
+  // Small, quick and many: one cut kills, but they close fast and hop in with a short swipe.
+  goblin: Object.freeze({
+    hits: 1, speed: 3.0, radius: 0.35, attackRange: 1.3, reach: 1.6, halfAngle: 1.0,
+    windupSeconds: 0.45, strikeSeconds: 0.2, recoverSeconds: 0.7, lungeSpeed: 6,
   }),
-  dog: Object.freeze({
-    hits: 2, speed: 4.0, radius: 0.4, attackRange: 2.2, reach: 1.3, halfAngle: 1.0,
-    windupSeconds: 0.5, strikeSeconds: 0.3, recoverSeconds: 0.7, lungeSpeed: 9,
+  // Half again the ninja's height: slow and tough (three cuts), with a long, clearly telegraphed overhead smash
+  // that reaches far. Read the wind-up and step aside.
+  troll: Object.freeze({
+    hits: 3, speed: 1.9, radius: 0.85, attackRange: 2.4, reach: 2.9, halfAngle: 1.1,
+    windupSeconds: 0.95, strikeSeconds: 0.3, recoverSeconds: 1.1, lungeSpeed: 0,
   }),
 });
 

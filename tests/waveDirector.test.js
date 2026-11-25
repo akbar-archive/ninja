@@ -7,7 +7,7 @@ function harness() {
   const log = [];
   const director = new WaveDirector({
     random: createRandom(1),
-    difficultyOf: () => ({ soldiers: 3, dogs: 0, staggerSeconds: 1 }),
+    difficultyOf: () => ({ goblins: 3, trolls: 0, staggerSeconds: 1 }),
     breakSeconds: 2,
     maxAlive: 2,
     events: {
@@ -19,7 +19,7 @@ function harness() {
   return { director, log };
 }
 
-const soldiersIn = (log) => log.filter((entry) => entry === 'soldier').length;
+const goblinsIn = (log) => log.filter((entry) => entry === 'goblin').length;
 
 test('first wave starts after the break', () => {
   const { director, log } = harness();
@@ -35,9 +35,9 @@ test('spawns are staggered and capped by maxAlive', () => {
   director.update(2.1, 0); // start 1, first spawn
   director.update(1, 1); // second spawn
   director.update(1, 2); // at cap: no spawn
-  assert.equal(soldiersIn(log), 2);
+  assert.equal(goblinsIn(log), 2);
   director.update(1, 1); // below cap again: third spawn
-  assert.equal(soldiersIn(log), 3);
+  assert.equal(goblinsIn(log), 3);
 });
 
 test('wave clears only when all spawned and none alive, then the next wave starts after the break', () => {
@@ -58,9 +58,9 @@ test('uses the difficulty of each wave as it starts', () => {
   const director = new WaveDirector({
     random: createRandom(1),
     breakSeconds: 0,
-    difficultyOf: (wave) => { seen.push(wave); return { soldiers: 0, dogs: 1, staggerSeconds: 1 }; },
+    difficultyOf: (wave) => { seen.push(wave); return { goblins: 0, trolls: 1, staggerSeconds: 1 }; },
     events: { onWaveStart: () => {}, onWaveCleared: () => {}, onSpawn: (kind) => seen.push(kind) },
   });
   director.update(0.01, 0);
-  assert.deepEqual(seen, [1, 'dog']);
+  assert.deepEqual(seen, [1, 'troll']);
 });

@@ -9,7 +9,7 @@ const ROUTE_SECONDS = 0.25;
 const WAYPOINT_REACHED = 0.3;
 
 /**
- * One soldier or dog. The kind's tuning decides speed, hits and attack shape;
+ * One goblin or troll. The kind's tuning decides speed, hits and attack shape;
  * the shared EnemyBrain decides when to walk, wind up and strike; the Navigator finds the way round walls.
  */
 export class Enemy {

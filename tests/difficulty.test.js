@@ -9,9 +9,9 @@ test('every level spans two waves with identical difficulty', () => {
   }
 });
 
-test('level 1 is three soldiers at base pace', () => {
+test('level 1 is three goblins at base pace', () => {
   assert.deepEqual(waveDifficulty(1), {
-    level: 1, soldiers: 3, dogs: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
+    level: 1, goblins: 3, trolls: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
   });
 });
 
@@ -19,7 +19,7 @@ test('each level is strictly harder than the one before', () => {
   for (let wave = 1; wave <= 19; wave += 2) {
     const now = waveDifficulty(wave);
     const next = waveDifficulty(wave + 2);
-    assert.ok(next.soldiers + next.dogs > now.soldiers + now.dogs, `more enemies after wave ${wave}`);
+    assert.ok(next.goblins + next.trolls > now.goblins + now.trolls, `more enemies after wave ${wave}`);
     assert.ok(next.speedScale >= now.speedScale);
     assert.ok(next.attackTimeScale <= now.attackTimeScale);
     assert.ok(next.staggerSeconds <= now.staggerSeconds);

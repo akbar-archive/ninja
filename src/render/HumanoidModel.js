@@ -37,8 +37,6 @@ const POSE = Object.freeze({
   idleArmPitch: -0.25,
   idleSwordTilt: 1.15,
   freeArmPitch: -0.1,
-  raisedArmPitch: -2.9,
-  chopArmPitch: -0.9,
   slashArmPitch: -Math.PI / 2 + 0.2,
   slashYawFrom: -1.9,
   slashYawTo: 1.7,
@@ -53,7 +51,7 @@ const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
  * A ninja in a long open coat and a wide straw hat, built from primitives.
- * The ninja and the red soldiers share this body and differ only by palette.
+ * The procedural stand-in for the ninja, used when assets/characters/ninja.glb cannot load.
  * Coat panels, sleeves, hat and lean are springs driven by how the figure actually moves.
  * Faces +z at rotation 0. The sword is held in the right hand (the -x side).
  */
@@ -163,7 +161,7 @@ export class HumanoidModel {
     this.#bladeGlow.setReady(ready);
   }
 
-  /** @param {'none'|'windup'|'strike'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
+  /** @param {'none'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
     if (this.#flashLeft > 0) this.#flashMaterial.emissive.setScalar(1 / ROBE_GLOW);
@@ -179,8 +177,6 @@ export class HumanoidModel {
     this.#swordArm.rotation.set(POSE.idleArmPitch + swing * 0.15, 0, 0);
 
     if (action === 'slash') this.#poseSlash(progress);
-    else if (action === 'windup') this.#poseWindup(progress);
-    else if (action === 'strike') this.#poseStrike(progress);
     else if (action === 'stance') this.#poseStance(progress);
     else if (action === 'whirl') this.#poseWhirl(progress);
 
@@ -241,20 +237,6 @@ export class HumanoidModel {
     this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
     this.#swordArm.rotation.set(POSE.slashArmPitch, 0, 0);
     this.#sword.rotation.x = 0.1;
-  }
-
-  #poseWindup(progress) {
-    const eased = easeOutCubic(progress);
-    this.#swordArm.rotation.set(THREE.MathUtils.lerp(POSE.idleArmPitch, POSE.raisedArmPitch, eased), 0, 0);
-    this.#sword.rotation.x = 0.3;
-    this.#body.rotation.x = -0.12 * eased;
-  }
-
-  #poseStrike(progress) {
-    const eased = easeOutCubic(progress);
-    this.#swordArm.rotation.set(THREE.MathUtils.lerp(POSE.raisedArmPitch, POSE.chopArmPitch, eased), 0, 0);
-    this.#sword.rotation.x = 0;
-    this.#body.rotation.x = 0.15 * eased;
   }
 
   #poseFall(progress) {

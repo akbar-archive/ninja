@@ -51,19 +51,20 @@ export class Gibs {
   /**
    * @param {{x:number, z:number}} at where the enemy stood
    * @param {{x:number, z:number}} cut horizontal direction of the blade's travel (unit length)
-   * @param {number[]} colors the body's palette, main colour first
+   * @param {{colors: number[], scale: number}} body its palette (main colour first) and its size next to the
+   *   ninja (1 = his height), so a goblin breaks into small pieces and a troll into big ones
    */
-  burst(at, cut, colors) {
+  burst(at, cut, { colors, scale }) {
     const [main, dark = main] = colors;
-    const [uw, uh, ud, uy] = UPPER_HALF;
-    const [lw, lh, ld, ly] = LOWER_HALF;
+    const [uw, uh, ud, uy] = UPPER_HALF.map((value) => value * scale);
+    const [lw, lh, ld, ly] = LOWER_HALF.map((value) => value * scale);
     this.#launch(at, uy, [uw, uh, ud], main, cut.x * SPEED.upperAlongCut, SPEED.upperUp, cut.z * SPEED.upperAlongCut);
     this.#launch(at, ly, [lw, lh, ld], dark, cut.x * SPEED.lowerAlongCut, 0.5, cut.z * SPEED.lowerAlongCut);
     for (let n = 0; n < SCRAPS; n++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = SPEED.scrap * (0.4 + Math.random() * 0.6);
-      const size = SCRAP_SIZE * (0.6 + Math.random() * 0.8);
-      this.#launch(at, 1 + Math.random(), [size, size, size], colors[n % colors.length],
+      const size = SCRAP_SIZE * scale * (0.6 + Math.random() * 0.8);
+      this.#launch(at, (1 + Math.random()) * scale, [size, size, size], colors[n % colors.length],
         Math.cos(angle) * speed + cut.x * 2, 2 + Math.random() * 4, Math.sin(angle) * speed + cut.z * 2);
     }
     this.#mesh.instanceColor.needsUpdate = true;

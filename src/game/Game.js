@@ -265,7 +265,7 @@ export class Game {
     this.#cameraRig.shake(killed ? SHAKE.killEnemy : SHAKE.hurtEnemy);
     this.#audio.enemyHit(killed);
     if (!killed) return;
-    this.#gibs.burst(position, cut, this.#factory.chunkColorsOf(enemy.kind));
+    this.#gibs.burst(position, cut, this.#factory.bodyOf(enemy.kind));
     this.#stains.mark(position, cut);
   }
 
