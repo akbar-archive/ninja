@@ -1,4 +1,5 @@
 const BANNER_SECONDS = 1.4;
+const HINT_SECONDS = 6;
 
 // Kept deliberately plain: a child or a grandparent should get it at a glance.
 const COPY = Object.freeze({
@@ -6,7 +7,18 @@ const COPY = Object.freeze({
   play: { touch: 'Tap to play', desktop: 'Press any key to play' },
   controls: {
     touch: 'Left thumb to move. SLASH to strike. DASH to dodge.',
-    desktop: 'WASD to move. Space to slash. Shift to dash.',
+    desktop: 'WASD to move. Click to slash. Shift to dash, hold to run.',
+  },
+  // Shown once each, the first time a run reaches the wave that introduces them (game/Hints.js).
+  hints: {
+    drawCut: {
+      touch: 'Hold SLASH, then let go: a draw-cut through a whole line.',
+      desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
+    },
+    whirl: {
+      touch: 'Press SLASH while you DASH to spin and cut all around you.',
+      desktop: 'Click while you dash to spin and cut all around you.',
+    },
   },
   rotate: 'Turn your phone sideways',
   // Required by the katana model's CC BY 4.0 licence (assets/katana/LICENSE.txt).
@@ -20,14 +32,17 @@ const COPY = Object.freeze({
 export class Screens {
   #panel;
   #banner;
+  #hint;
   #rotateHint;
   #device;
   #bannerTimer = null;
+  #hintTimer = null;
 
   constructor(root, { isTouch }) {
     this.#device = isTouch ? 'touch' : 'desktop';
     this.#panel = this.#element(root, 'screen-panel');
     this.#banner = this.#element(root, 'wave-banner');
+    this.#hint = this.#element(root, 'hint');
     this.#rotateHint = this.#element(root, 'rotate-hint');
     this.#rotateHint.textContent = COPY.rotate;
   }
@@ -64,6 +79,14 @@ export class Screens {
     this.#banner.hidden = false;
     clearTimeout(this.#bannerTimer);
     this.#bannerTimer = setTimeout(() => { this.#banner.hidden = true; }, BANNER_SECONDS * 1000);
+  }
+
+  /** @param {'drawCut'|'whirl'} id */
+  showHint(id) {
+    this.#hint.textContent = COPY.hints[id][this.#device];
+    this.#hint.hidden = false;
+    clearTimeout(this.#hintTimer);
+    this.#hintTimer = setTimeout(() => { this.#hint.hidden = true; }, HINT_SECONDS * 1000);
   }
 
   hide() {

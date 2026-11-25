@@ -1,7 +1,7 @@
 import { Cooldown } from '../rules/Cooldown.js';
 import { Dash } from '../rules/Dash.js';
 import { DrawCharge } from '../rules/DrawCharge.js';
-import { isInSlashArc, turnTowards } from '../rules/geometry.js';
+import { angleTowards, isInSlashArc, turnTowards } from '../rules/geometry.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
 import { PLAYER } from '../rules/tuning.js';
@@ -10,12 +10,18 @@ const FALL_SECONDS = 1.0;
 const BLINK_PER_SECOND = 12;
 // Fast enough to feel instant, slow enough that the coat and hat swing through the turn.
 const TURN_RADIANS_PER_SECOND = 14;
+// Turning toward the aim is quicker than turning to walk: a cut must land where you point.
+const AIM_TURN_RADIANS_PER_SECOND = 22;
+// An aim point this close to the samurai gives no clear direction.
+const MIN_AIM_DISTANCE = 0.3;
 // A blink step that moves less than this share of its length has hit a wall.
 const BLOCKED_STEP_SHARE = 0.5;
 
 /**
  * The samurai: moves (or runs) by intent, dashes, and fights with three moves:
  * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (slash while dashing).
+ * Attacks point at the aim (the mouse cursor) when there is one, otherwise the way he walks;
+ * he keeps turning through a swing or a stance.
  */
 export class Player {
   #model;
@@ -82,7 +88,8 @@ export class Player {
   }
 
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean}} intent
+   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean,
+   *          aim:{x:number, z:number}|null}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
   update(dt, intent, constrain) {
@@ -142,7 +149,7 @@ export class Player {
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
     if (intent.slash && this.isDashing) this.#startWhirl();
-    else if (intent.slash && !this.isCharging) this.#startSlash(true);
+    else if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
 
     const canCharge = !this.isSlashing && !this.isDashing && !this.isWhirling && this.#drawCutCooldown.isReady;
     if (this.#charge.update(dt, intent.slashHeld, canCharge)) this.#releaseDrawCut(constrain);
@@ -150,12 +157,18 @@ export class Player {
 
   #travel(dt, intent, constrain) {
     if (this.isDashing) return this.#dashMove(dt, constrain);
-    // In the stance the feet are planted, but the samurai can still turn to aim the cut.
-    if (this.isCharging) {
-      this.#turnToward(dt, intent);
-      return 0;
-    }
-    return this.#move(dt, intent, constrain);
+    const attacking = this.isSlashing || this.isCharging || this.isWhirling;
+    const speed = this.#move(dt, intent, constrain);
+    const aimAngle = attacking ? this.#aimAngle(intent.aim) : null;
+    if (aimAngle !== null) this.#facing = turnTowards(this.#facing, aimAngle, AIM_TURN_RADIANS_PER_SECOND * dt);
+    else this.#turnToward(dt, intent);
+    return speed;
+  }
+
+  /** Yaw toward the aim point, or null without a usable one. */
+  #aimAngle(aim) {
+    if (!aim || Math.hypot(aim.x - this.position.x, aim.z - this.position.z) < MIN_AIM_DISTANCE) return null;
+    return angleTowards(this.position, aim);
   }
 
   #isSlashLive() {
@@ -172,8 +185,10 @@ export class Player {
     return progress >= start && progress <= end;
   }
 
-  #startSlash(hits) {
+  #startSlash(hits, aim = null) {
     if (this.#slashTime !== null || this.isWhirling) return;
+    // A fresh cut snaps to the aim at once; it keeps tracking it during the swing.
+    this.#facing = this.#aimAngle(aim) ?? this.#facing;
     this.#slashTime = 0;
     this.#slashHits = hits;
     this.#tracker.begin();
@@ -226,17 +241,15 @@ export class Player {
     return speed;
   }
 
-  #move(dt, intent, constrain) {
-    const { moveX, moveZ, run } = intent;
+  #move(dt, { moveX, moveZ, run }, constrain) {
     if (moveX === 0 && moveZ === 0) return 0;
-    const slashing = this.#slashTime !== null || this.isWhirling;
-    const pace = run ? this.#tuning.runSpeed : this.#tuning.speed;
-    const speed = pace * (slashing ? this.#tuning.slashMoveFactor : 1);
+    const tuning = this.#tuning;
+    let speed = run ? tuning.runSpeed : tuning.speed;
+    if (this.isCharging) speed *= tuning.stanceMoveFactor;
+    else if (this.isSlashing || this.isWhirling) speed *= tuning.slashMoveFactor;
     this.position.x += moveX * speed * dt;
     this.position.z += moveZ * speed * dt;
-    constrain(this.position, this.#tuning.radius);
-    // Keep the swing pointed where it started; only turn while walking.
-    if (!slashing) this.#turnToward(dt, intent);
+    constrain(this.position, tuning.radius);
     return speed;
   }
 

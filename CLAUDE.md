@@ -14,7 +14,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - `main.js`: composition root, the only place that touches window/document and wires dependencies.
 - `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, MotionSensor, gait, Dash, Combo, difficulty, geometry, collision, spawn, tuning constants (every gameplay number).
 - `actors/`: Player, Enemy, EnemyPool (pooled, no per-frame allocation).
-- `game/`: Game (title/playing/paused/over state machine, plus juice: hit-stop that grows with the combo, slow motion every 5th chained kill, shake), Battle (one run: reports onSlash, onDash, onEnemyHit, onCombo and the other events to Game), BestScore (localStorage).
+- `game/`: Game (title/playing/paused/over state machine, plus juice: hit-stop that grows with the combo, shake, camera punch), Battle (one run: reports onSlash, onDash, onEnemyHit, onCombo and the other events to Game), BestScore (localStorage).
 - `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound, one drum hit per wave start and wind ambience; a steady drum beat was tried and rejected). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
 - `render/`:
   - AsciiRenderer: **two grids**.
@@ -34,7 +34,10 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - Village lights must call `layers.enableAll()`.
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows, MiniMap).
   - MiniMap is ASCII too: `world/miniMapTerrain.js` turns layout.js into rows of letters (`#` buildings, `~` stream, `=` bridges, `:` plaza, `i` bamboo, `*` trees). MiniMap draws it north-up in the top right at 10 Hz with the player arrow and red `x` soldiers / orange `d` dogs. Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
-- Controls: WASD/arrows move, hold Ctrl to run (Ctrl+W can't be blocked by a page, so arrows are the safe way to run). Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses. Phones: no run button.
+- Controls: WASD/arrows move. Shift: tap to dash (i-frames, 0.55 s cooldown), hold to run (the Elden Ring pattern). Right-click also dashes. Ctrl/Alt are not used: browsers own Ctrl+W and Alt+D. Left-click or Space slashes. M mutes. Esc/P pauses. Phones: push the stick fully out to run.
+- Aiming (desktop): attacks point at the mouse cursor (`input.aimScreen()` → `CameraRig.groundPointAt` → intent.aim). The samurai keeps turning toward it through a swing, the stance and the whirl. Without a cursor (touch, or keyboard-only) attacks follow the move direction, and he can still turn mid-swing. Walking faces the move direction. You move at 70% speed while attacking and 30% in the stance.
+- First-time hints: `game/Hints.js` (localStorage) shows the draw-cut tip on wave 2 and the whirl tip on wave 3, once ever. The text is in Screens COPY.hints.
+- Slow motion only happens when a draw-cut's line splits. Combo slow motion was removed as too frequent.
 - Special moves (numbers in `tuning.js` PLAYER.drawCut / PLAYER.whirl):
   - **Iai draw-cut:** hold slash. After the normal swing the samurai sinks into a stance (`rules/DrawCharge.js`). He can turn to aim but not move, the world slows (Game STANCE_TIME_SCALE), the village darkens (`Village.setGloom`) and `DrawCutLine` shows the path. Release once armed: he blinks up to 7 units (walls stop him). Battle freezes everyone on the line (`Enemy.hold`), and after 0.35 s they all fall together (`Enemy.cutDown`, dogs too), with one ring of steel, shake, punch and slow motion. 4 s cooldown.
   - **Whirlwind:** slash while dashing. A full-circle cut (reach 3.2, `SlashTrail.createWhirlGeometry`). Survivors are knocked back. 3 s cooldown.

@@ -6,6 +6,7 @@ import { Player } from './actors/Player.js';
 import { GameAudio } from './audio/GameAudio.js';
 import { Synth } from './audio/Synth.js';
 import { BestScore } from './game/BestScore.js';
+import { Hints } from './game/Hints.js';
 import { Battle } from './game/Battle.js';
 import { Game } from './game/Game.js';
 import { CombinedInput } from './input/CombinedInput.js';
@@ -96,6 +97,7 @@ const game = new Game({
   audio,
   combo: new ComboDisplay(byId('screens')),
   bestScore: new BestScore(window.localStorage),
+  hints: new Hints(window.localStorage),
   scenery: village,
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
   screens: new Screens(byId('screens'), { isTouch }),

@@ -7,6 +7,7 @@ const fake = (axis, overrides = {}) => ({
   consumeSlash: () => false,
   isSlashHeld: () => false,
   isRunHeld: () => false,
+  aimScreen: () => null,
   consumeStart: () => false,
   consumePause: () => false,
   consumeDash: () => false,
@@ -33,4 +34,11 @@ test('a hold on any source counts', () => {
   assert.equal(combined.isSlashHeld(), true);
   assert.equal(combined.isRunHeld(), true);
   assert.equal(new CombinedInput([fake({ x: 0, y: 0 })]).isSlashHeld(), false);
+});
+
+test('aims with the first source that is aiming', () => {
+  const aim = { x: 0.5, y: -0.2 };
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }), fake({ x: 0, y: 0 }, { aimScreen: () => aim })]);
+  assert.equal(combined.aimScreen(), aim);
+  assert.equal(new CombinedInput([fake({ x: 0, y: 0 })]).aimScreen(), null);
 });

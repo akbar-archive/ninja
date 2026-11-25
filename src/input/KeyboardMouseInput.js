@@ -4,15 +4,12 @@ const KEYS = Object.freeze({
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
   slash: ['Space'],
+  // Shift: a tap dashes, holding it runs (the run starts as soon as the dash ends).
   dash: ['ShiftLeft', 'ShiftRight'],
-  run: ['ControlLeft', 'ControlRight'],
   mute: ['KeyM'],
   pause: ['Escape', 'KeyP'],
 });
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-// Running is Ctrl + a move key, so the browser's own Ctrl shortcuts on those keys (select all, save, bookmark)
-// must not fire. Ctrl+W cannot be blocked by any page: the arrows are the safe way to run.
-const MOVE_KEYS = new Set(['KeyA', 'KeyD', 'KeyW', 'KeyS']);
 const PRIMARY_BUTTON = 0;
 const SECONDARY_BUTTON = 2;
 
@@ -23,6 +20,8 @@ export class KeyboardMouseInput {
   #axis = { x: 0, y: 0 };
   #zoomSteps = 0;
   #mouseHeld = false;
+  // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
+  #pointer = null;
 
   constructor(target) {
     target.addEventListener('keydown', (event) => this.#onKeyDown(event));
@@ -35,6 +34,11 @@ export class KeyboardMouseInput {
       if (event.button !== PRIMARY_BUTTON) return;
       this.#pending.add('slash').add('start');
       this.#mouseHeld = true;
+    });
+    target.addEventListener('mousemove', (event) => {
+      this.#pointer ??= { x: 0, y: 0 };
+      this.#pointer.x = (event.clientX / target.innerWidth) * 2 - 1;
+      this.#pointer.y = 1 - (event.clientY / target.innerHeight) * 2;
     });
     target.addEventListener('mouseup', (event) => {
       if (event.button === PRIMARY_BUTTON) this.#mouseHeld = false;
@@ -55,7 +59,8 @@ export class KeyboardMouseInput {
 
   consumeSlash() { return this.#pending.delete('slash'); }
   isSlashHeld() { return this.#mouseHeld || this.#isHeld(KEYS.slash); }
-  isRunHeld() { return this.#isHeld(KEYS.run); }
+  isRunHeld() { return this.#isHeld(KEYS.dash); }
+  aimScreen() { return this.#pointer; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
@@ -68,7 +73,7 @@ export class KeyboardMouseInput {
   }
 
   #onKeyDown(event) {
-    if (SCROLL_KEYS.has(event.code) || (event.ctrlKey && MOVE_KEYS.has(event.code))) event.preventDefault();
+    if (SCROLL_KEYS.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     this.#held.add(event.code);
     this.#pending.add('start');

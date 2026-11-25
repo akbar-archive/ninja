@@ -29,7 +29,8 @@ export class Battle {
   #defeatReported = false;
   #alive = [];
   #combo = new Combo(COMBO_WINDOW_SECONDS);
-  #intent = { moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false };
+  #intent = { moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null };
+  #aimPoint = { x: 0, z: 0 };
   // Enemies a draw-cut passed through, waiting to fall apart together: [{enemy, life}].
   #doomed = [];
   #splitIn = 0;
@@ -140,6 +141,8 @@ export class Battle {
     // No aim assist: the slash goes where the samurai faces, so turning to meet a threat is the player's job.
     intent.dash = this.#input.consumeDash();
     intent.run = this.#input.isRunHeld();
+    const screen = this.#input.aimScreen();
+    intent.aim = screen ? this.#cameraRig.groundPointAt(screen, this.#aimPoint) : null;
     return intent;
   }
 

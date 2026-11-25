@@ -5,15 +5,17 @@ import { START } from '../world/layout.js';
 const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' });
 // Kills freeze the action briefly, longer as a combo builds; taking a hit freezes it too.
 const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, playerHit: 0.1 });
-// Every few chained kills the fight drops into slow motion for a moment.
-const SLOW_MOTION = Object.freeze({ everyCombo: 5, scale: 0.3, seconds: 0.6 });
+// Slow motion is saved for the big moment: a draw-cut's line falling apart.
+const SLOW_MOTION = Object.freeze({ scale: 0.3, seconds: 0.6 });
 const GAME_OVER_DELAY_SECONDS = 1.2;
 const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 });
 // Each kill punches the camera in a little, harder as the combo grows.
 const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
-const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false });
+const STANDING_STILL = Object.freeze({
+  moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
+});
 // The world slows while the samurai holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;
 const WHIRL_EFFECT = Object.freeze({ ringRadius: 3.6, shake: 0.25 });
@@ -44,6 +46,7 @@ export class Game {
   #audio;
   #combo;
   #bestScore;
+  #hints;
   #scenery;
   #hud;
   #screens;
@@ -79,6 +82,7 @@ export class Game {
     this.#audio = deps.audio;
     this.#combo = deps.combo;
     this.#bestScore = deps.bestScore;
+    this.#hints = deps.hints;
     this.#scenery = deps.scenery;
     this.#hud = deps.hud;
     this.#screens = deps.screens;
@@ -215,6 +219,8 @@ export class Game {
       onWaveStart: (wave) => {
         this.#screens.showWaveBanner(wave);
         this.#audio.waveStart();
+        const hint = this.#hints.forWave(wave);
+        if (hint) this.#screens.showHint(hint);
       },
       onSlash: () => this.#audio.slash(),
       onDash: () => this.#audio.dash(),
@@ -273,7 +279,6 @@ export class Game {
     this.#combo.show(count);
     if (count < 2) return;
     this.#audio.combo(count);
-    if (count % SLOW_MOTION.everyCombo === 0) this.#slowMotionLeft = SLOW_MOTION.seconds;
   }
 
   /** The blade travels from the samurai through the enemy; the halves fly that way. */

@@ -131,6 +131,17 @@ html, body {
   100% { opacity: 0; transform: scale(0.95); }
 }
 
+.hint {
+  position: absolute;
+  top: 32%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--bone);
+  font: 500 clamp(17px, 2.2vw, 24px) var(--serif);
+  text-shadow: 0 0 16px rgba(0, 0, 0, 0.95);
+}
+
 .wave-banner {
   position: absolute;
   top: 22%;

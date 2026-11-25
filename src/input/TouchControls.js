@@ -1,3 +1,6 @@
+// How far the stick must be pushed (0..1) to run instead of walk.
+const RUN_TILT = 0.95;
+
 /**
  * On-screen touch controls behind the input source interface (see CombinedInput):
  * a floating joystick wherever the left thumb lands, big slash and dash buttons and a pause button.
@@ -32,8 +35,10 @@ export class TouchControls {
   moveAxis() { return this.#stick.vector; }
   consumeSlash() { return this.#pending.delete('slash'); }
   isSlashHeld() { return this.#slashHeld; }
-  // Phones run by moving; the stick already sets the pace.
-  isRunHeld() { return false; }
+  // Pushing the stick all the way out runs.
+  isRunHeld() { return Math.hypot(this.#stick.vector.x, this.#stick.vector.y) >= RUN_TILT; }
+  // Thumbs aim with the stick: the samurai faces the way he moves.
+  aimScreen() { return null; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }

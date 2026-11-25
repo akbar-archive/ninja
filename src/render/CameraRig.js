@@ -20,6 +20,7 @@ const SHAKE_DECAY = 3;
 const PUNCH_RECOVER_RATE = 7;
 const MAX_PUNCH = 0.2;
 const FOCUS_HEIGHT = 1;
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /** Follows the samurai from a fixed angle, with an intro glide, wheel zoom and hit shake. */
 export class CameraRig {
@@ -30,6 +31,9 @@ export class CameraRig {
   #distance = INTRO_DISTANCE;
   #targetDistance = 0;
   #shake = 0;
+  #raycaster = new THREE.Raycaster();
+  #screenPoint = new THREE.Vector2();
+  #groundHit = new THREE.Vector3();
   #punch = 0;
   #basis = {
     forward: new THREE.Vector3(-VIEW_DIRECTION.x, 0, -VIEW_DIRECTION.z).normalize(),
@@ -47,6 +51,19 @@ export class CameraRig {
   /** Ground-plane directions matching "up" and "right" on screen (cached; do not mutate). */
   groundBasis() {
     return this.#basis;
+  }
+
+  /**
+   * The ground point under a screen position (normalized device coordinates), written into `out`.
+   * Returns null when that ray never meets the ground (above the horizon).
+   */
+  groundPointAt(screen, out) {
+    this.#raycaster.setFromCamera(this.#screenPoint.set(screen.x, screen.y), this.#camera);
+    const hit = this.#raycaster.ray.intersectPlane(GROUND, this.#groundHit);
+    if (!hit) return null;
+    out.x = hit.x;
+    out.z = hit.z;
+    return out;
   }
 
   setAspect(aspect) {

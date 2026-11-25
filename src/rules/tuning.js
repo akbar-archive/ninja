@@ -2,9 +2,12 @@
 
 export const PLAYER = Object.freeze({
   speed: 5.5,
-  // Holding Ctrl: faster ground, at the cost of nothing but control.
+  // Holding Shift (or the stick pushed all the way) runs.
   runSpeed: 8.5,
-  slashMoveFactor: 0.35,
+  // Moving while swinging stays close to full pace, so attacking never feels like being stuck.
+  slashMoveFactor: 0.7,
+  // In the draw-cut stance the feet barely move.
+  stanceMoveFactor: 0.3,
   slashSeconds: 0.3,
   strikeWindow: Object.freeze([0.2, 0.7]),
   reach: 2.6,
