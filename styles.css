@@ -42,6 +42,29 @@ html, body {
   letter-spacing: 3px;
 }
 #hud-hearts { display: flex; gap: 6px; }
+
+/* The mini map: letters spaced into square cells, so the village keeps its shape. */
+#minimap {
+  position: fixed;
+  top: calc(16px + var(--safe-top));
+  right: calc(20px + var(--safe-right));
+  margin: 0;
+  padding: 8px 6px 4px 8px;
+  font: 8px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.4em;
+  color: var(--ash);
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid rgba(141, 138, 132, 0.3);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.mm-player { color: #fff; font-weight: 700; text-shadow: 0 0 4px #fff; }
+.mm-soldier { color: #d0383e; font-weight: 700; }
+.mm-dog { color: #e08a3c; font-weight: 700; }
+/* Phones: smaller, and below the pause button. */
+@media (pointer: coarse) {
+  #minimap { top: calc(70px + var(--safe-top)); right: calc(14px + var(--safe-right)); font-size: 5px; }
+}
 /* Each heart is a tiny block of glyphs, drawn in the same dense letters as the figures. */
 .heart { margin: 0; font: bold 7px/0.95 var(--font); letter-spacing: 0; white-space: pre; }
 .heart.full { color: var(--heart); text-shadow: 0 0 6px rgba(200, 40, 40, 0.5); }

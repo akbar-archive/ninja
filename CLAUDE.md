@@ -23,6 +23,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
     - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black, after a depth-only pass of the whole scene so walls hide figures behind them.
   - Models: HumanoidModel (samurai and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
   - SlashTrail: the arc chases the blade and fades by colour, not alpha, because the figure grid only keeps opaque cells. Both bodies use it.
+  - Hit effects (Game.#onEnemyHit): sparks fan out along the cut, ImpactRings race across the ground, kills leave Stains (fade over 10 s, cleared each run) and punch the camera in (`CameraRig.punch`, stronger with the combo). A hit adds a high 'shing' to the sound, so it differs from a miss. The SlashTrail has a white-hot edge and lingers for a moment after the swing; its outer radius matches the slash reach.
   - Gibs: a killed enemy disappears at once (Enemy.takeHit) and one instanced mesh throws halves and scraps along the cut. Colours come from `ModelFactory.chunkColorsOf`.
   - The world grid shimmers: the `time` uniform in AsciiRenderer, set via `render(scene, camera, seconds)`.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
@@ -31,7 +32,8 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - `layout.js` is pure data shared by visuals, collision and navigation. OBSTACLES are generated from it.
   - Files: `materials.js` (COLORS), `place.js` (mesh helpers), `buildings.js`, `nature.js`, `Village.js` (orchestrates lights ≤3, wind, trees, leaf/petal/ember drifts, flowing water), `SwayingTree.js`.
   - Village lights must call `layers.enableAll()`.
-- `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows). Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
+- `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows, MiniMap).
+  - MiniMap is ASCII too: `world/miniMapTerrain.js` turns layout.js into rows of letters (`#` buildings, `~` stream, `=` bridges, `:` plaza, `i` bamboo, `*` trees). MiniMap draws it north-up in the top right at 10 Hz with the player arrow and red `x` soldiers / orange `d` dogs. Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
 - Controls: WASD/arrows move. Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses.
 
 ## Conventions

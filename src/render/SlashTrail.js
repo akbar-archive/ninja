@@ -3,14 +3,19 @@ import * as THREE from 'three';
 // The arc covers the same yaw range the sword arm sweeps through, right side (-x) to left.
 const YAW_FROM = -1.9;
 const YAW_TO = 1.7;
-const INNER_RADIUS = 0.8;
-const OUTER_RADIUS = 2.3;
+const INNER_RADIUS = 0.7;
+// Matches the slash reach (tuning PLAYER.reach), so what you see is what you hit.
+const OUTER_RADIUS = 2.6;
 const SEGMENTS = 32;
 const HEIGHT = 1.2;
 // How much of the arc stays lit behind the blade, as a share of the whole sweep.
 const TAIL = 0.45;
-const OPACITY = 0.9;
+const OPACITY = 1;
 const MIN_FADE = 0.06;
+// The cutting edge burns white just behind the blade and along the outer rim.
+const HOT = Object.freeze({ length: 0.12, rim: 0.82, boost: 1.6 });
+// After the swing the whole crescent hangs in the air for a moment, then fades.
+const LINGER = Object.freeze({ seconds: 0.16, brightness: 0.55 });
 
 const vertexShader = /* glsl */ `
   attribute float sweep;
@@ -28,6 +33,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 color;
   uniform float head;
   uniform float opacity;
+  uniform float linger;
   varying float vSweep;
   varying float vEdge;
   void main() {
@@ -35,17 +41,27 @@ const fragmentShader = /* glsl */ `
     // The fade dims the colour rather than the alpha: the figure grid keeps only opaque cells,
     // so a dimmer cell reads as a lighter letter and the arc thins out glyph by glyph.
     float behind = head - vSweep;
+    if (behind < 0.0) discard;
     float fade = (1.0 - smoothstep(0.0, ${TAIL.toFixed(2)}, behind)) * vEdge * opacity;
-    if (behind < 0.0 || fade < ${MIN_FADE.toFixed(2)}) discard;
-    gl_FragColor = vec4(color * fade, 1.0);
+    // The afterimage: the full crescent at once, brightest at its outer rim.
+    fade = max(fade, linger * vEdge * vEdge);
+    if (fade < ${MIN_FADE.toFixed(2)}) discard;
+    float hot = (1.0 - smoothstep(0.0, ${HOT.length.toFixed(2)}, behind)) * smoothstep(${HOT.rim.toFixed(2)}, 1.0, vEdge) * opacity;
+    vec3 shade = mix(color * fade, vec3(${HOT.boost.toFixed(2)}), hot);
+    gl_FragColor = vec4(shade, 1.0);
   }
 `;
 
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
-/** The white arc a slash leaves in the air: it chases the blade and fades out behind it. */
+/**
+ * The white arc a slash leaves in the air: it chases the blade with a white-hot edge, fades out behind it,
+ * and when the swing ends the whole crescent lingers for a moment.
+ */
 export class SlashTrail {
   #mesh;
+  #lingerLeft = 0;
+  #wasSwinging = false;
 
   /** Geometry shared by every trail: a flat arc with `sweep` (0..1 along it) and `edge` (0 inner, 1 outer). */
   static createGeometry() {
@@ -79,7 +95,9 @@ export class SlashTrail {
     const material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { color: { value: new THREE.Color(color) }, head: { value: 0 }, opacity: { value: 0 } },
+      uniforms: {
+        color: { value: new THREE.Color(color) }, head: { value: 0 }, opacity: { value: 0 }, linger: { value: 0 },
+      },
       // Transparent so it never writes depth and hides the figure behind the arc; it outputs full alpha.
       transparent: true,
       depthWrite: false,
@@ -92,12 +110,24 @@ export class SlashTrail {
   }
 
   /** @param {number|null} progress 0..1 through the swing, or null when not swinging */
-  show(progress) {
-    this.#mesh.visible = progress !== null;
-    if (progress === null) return;
+  show(progress, dt) {
     const { uniforms } = this.#mesh.material;
-    // The head follows the same easing as the arm, so the arc stays attached to the blade.
-    uniforms.head.value = easeOutCubic(progress);
-    uniforms.opacity.value = OPACITY * (1 - progress * progress);
+    const swinging = progress !== null;
+    if (this.#wasSwinging && !swinging) this.#lingerLeft = LINGER.seconds;
+    this.#wasSwinging = swinging;
+    this.#lingerLeft = swinging ? 0 : Math.max(0, this.#lingerLeft - dt);
+    this.#mesh.visible = swinging || this.#lingerLeft > 0;
+    if (!this.#mesh.visible) return;
+
+    if (swinging) {
+      // The head follows the same easing as the arm, so the arc stays attached to the blade.
+      uniforms.head.value = easeOutCubic(progress);
+      uniforms.opacity.value = OPACITY * (1 - progress * progress);
+      uniforms.linger.value = 0;
+      return;
+    }
+    uniforms.head.value = 1;
+    uniforms.opacity.value = 0;
+    uniforms.linger.value = LINGER.brightness * (this.#lingerLeft / LINGER.seconds);
   }
 }

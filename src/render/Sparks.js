@@ -7,6 +7,8 @@ const BURST_SPEED = 6;
 const BURST_COUNT = 40;
 const BURST_HEIGHT = 1.1;
 const HIDDEN_Y = -100;
+// A cut sprays along the blade's path: mostly forward, a little sideways and up.
+const FAN = Object.freeze({ speed: 9, spread: 0.55, lift: 0.35 });
 
 /** A fixed pool of glowing particles reused for every hit burst. */
 export class Sparks {
@@ -26,15 +28,24 @@ export class Sparks {
     scene.add(points);
   }
 
-  burst(origin) {
+  /** @param {{x: number, z: number} | null} [cut] unit ground direction of the cut, to spray sparks along it */
+  burst(origin, cut = null) {
     for (let n = 0; n < BURST_COUNT; n++) {
       const p = this.#next * 3;
       this.#ages[this.#next] = 0;
       this.#next = (this.#next + 1) % MAX_PARTICLES;
 
       const direction = this.#direction.randomDirection();
-      direction.y = Math.abs(direction.y) + 0.3;
-      direction.multiplyScalar(BURST_SPEED * (0.4 + Math.random() * 0.6));
+      if (cut) {
+        direction.multiplyScalar(FAN.spread);
+        direction.x += cut.x;
+        direction.z += cut.z;
+        direction.y = Math.abs(direction.y) + FAN.lift;
+        direction.multiplyScalar(FAN.speed * (0.3 + Math.random() * 0.7));
+      } else {
+        direction.y = Math.abs(direction.y) + 0.3;
+        direction.multiplyScalar(BURST_SPEED * (0.4 + Math.random() * 0.6));
+      }
       this.#positions[p] = origin.x;
       this.#positions[p + 1] = origin.y + BURST_HEIGHT;
       this.#positions[p + 2] = origin.z;

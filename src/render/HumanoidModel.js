@@ -149,7 +149,7 @@ export class HumanoidModel {
     this.#motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
     const swing = this.#walk(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
-    this.#trail.show(action === 'slash' ? progress : null);
+    this.#trail.show(action === 'slash' ? progress : null, dt);
     this.#sword.rotation.x = POSE.idleSwordTilt;
     this.#swordArm.rotation.set(POSE.idleArmPitch + swing * 0.15, 0, 0);
 

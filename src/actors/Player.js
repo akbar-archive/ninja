@@ -32,6 +32,8 @@ export class Player {
 
   get position() { return this.#model.root.position; }
   get health() { return this.#health; }
+  /** Yaw the samurai faces; 0 is +z (toward the camera, south). */
+  get facing() { return this.#facing; }
   get isAlive() { return !this.#health.isDead; }
   get isSlashing() { return this.#slashTime !== null; }
   get isDashing() { return this.#dash.isActive; }

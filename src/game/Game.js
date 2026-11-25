@@ -8,6 +8,10 @@ const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, player
 const SLOW_MOTION = Object.freeze({ everyCombo: 5, scale: 0.3, seconds: 0.6 });
 const GAME_OVER_DELAY_SECONDS = 1.2;
 const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 });
+// Each kill punches the camera in a little, harder as the combo grows.
+const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
+// Plain hits ring the ground faintly; kills ring it bright.
+const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
 const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, aimAt: null });
 const NO_CONSTRAINT = () => {};
 
@@ -25,6 +29,9 @@ export class Game {
   #pool;
   #sparks;
   #gibs;
+  #rings;
+  #stains;
+  #miniMap;
   #factory;
   #audio;
   #combo;
@@ -55,6 +62,9 @@ export class Game {
     this.#pool = deps.pool;
     this.#sparks = deps.sparks;
     this.#gibs = deps.gibs;
+    this.#rings = deps.rings;
+    this.#stains = deps.stains;
+    this.#miniMap = deps.miniMap;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
     this.#combo = deps.combo;
@@ -116,6 +126,7 @@ export class Game {
     }
     this.#simulate(dt);
     this.#arrows.update(this.#pool.all);
+    this.#miniMap.update(dt, this.#player, this.#pool.all);
   }
 
   #updatePaused() {
@@ -155,6 +166,8 @@ export class Game {
       this.#battle.update(step);
       this.#sparks.update(step);
       this.#gibs.update(step);
+      this.#rings.update(step);
+      this.#stains.update(step);
     }
   }
 
@@ -167,6 +180,8 @@ export class Game {
     this.#slowMotionLeft = 0;
     this.#gameOverShown = false;
     this.#combo.hide();
+    this.#stains.clear();
+    this.#miniMap.show(true);
     this.#battle = this.#createBattle(this.#battleEvents());
     this.#state = State.PLAYING;
     this.#screens.hide();
@@ -201,15 +216,19 @@ export class Game {
   }
   #onEnemyHit(enemy, killed) {
     const { position } = enemy;
-    this.#sparks.burst(position);
+    const cut = this.#cutDirection(position);
+    this.#sparks.burst(position, cut);
+    this.#rings.burst(position, killed ? RING_STRENGTH.kill : RING_STRENGTH.hurt);
     this.#cameraRig.shake(killed ? SHAKE.killEnemy : SHAKE.hurtEnemy);
     this.#audio.enemyHit(killed);
     if (!killed) return;
-    this.#gibs.burst(position, this.#cutDirection(position), this.#factory.chunkColorsOf(enemy.kind));
+    this.#gibs.burst(position, cut, this.#factory.chunkColorsOf(enemy.kind));
+    this.#stains.mark(position, cut);
   }
 
   #onCombo(count) {
     this.#hitstop = HITSTOP.kill + HITSTOP.perCombo * Math.min(count - 1, HITSTOP.maxCombo);
+    this.#cameraRig.punch(PUNCH.kill + PUNCH.perCombo * Math.min(count - 1, PUNCH.maxCombo));
     this.#combo.show(count);
     if (count < 2) return;
     this.#audio.combo(count);

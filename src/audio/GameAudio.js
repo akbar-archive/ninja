@@ -37,6 +37,8 @@ export class GameAudio {
   }
 
   enemyHit(killed) {
+    // A bright 'shing' on contact, so a hit never sounds like a swing at the air.
+    this.#synth.noise({ filter: 'highpass', from: 7000, to: 3500, q: 0.8, gain: 0.3, attack: 0.003, duration: 0.07 });
     this.#synth.tone({ type: 'sine', from: 160, to: 45, gain: killed ? 0.8 : 0.5, duration: 0.22 });
     this.#synth.noise({ filter: 'lowpass', from: 2500, to: 300, gain: 0.35, duration: 0.08 });
     if (!killed) return;

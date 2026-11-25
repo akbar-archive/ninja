@@ -110,7 +110,7 @@ export class GltfSamuraiModel {
     this.#gait.update(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
-    this.#trail.show(action === 'slash' ? progress : null);
+    this.#trail.show(action === 'slash' ? progress : null, dt);
 
     this.#breathe(moveSpeed);
     if (action === 'slash') this.#poseSlash(progress);

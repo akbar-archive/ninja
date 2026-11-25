@@ -15,8 +15,10 @@ import { TouchControls } from './input/TouchControls.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
 import { Gibs } from './render/Gibs.js';
+import { ImpactRings } from './render/ImpactRings.js';
 import { ModelFactory } from './render/ModelFactory.js';
 import { Sparks } from './render/Sparks.js';
+import { Stains } from './render/Stains.js';
 import { FixedTimestep } from './rules/FixedTimestep.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
@@ -24,8 +26,10 @@ import { ENEMY_KINDS } from './rules/tuning.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { Hud } from './ui/Hud.js';
+import { MiniMap } from './ui/MiniMap.js';
 import { Screens } from './ui/Screens.js';
 import { BOUNDS, OBSTACLES } from './world/layout.js';
+import { miniMapCellOf, miniMapTerrain } from './world/miniMapTerrain.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
@@ -79,6 +83,9 @@ const game = new Game({
   pool,
   sparks,
   gibs,
+  rings: new ImpactRings(scene),
+  stains: new Stains(scene),
+  miniMap: new MiniMap(byId('minimap'), { terrain: miniMapTerrain(), cellOf: miniMapCellOf }),
   factory,
   audio,
   combo: new ComboDisplay(byId('screens')),
