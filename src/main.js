@@ -43,6 +43,8 @@ const MODEL_URLS = Object.freeze({
   katana: './assets/katana/katana.gltf',
   goblin: './assets/characters/goblin.glb',
   troll: './assets/characters/troll.glb',
+  // A light copy of the ninja's body for the dash afterimages.
+  ninjaGhost: './assets/characters/ninja-ghost.glb',
 });
 const MAX_FRAME_SECONDS = 0.25;
 const byId = (id) => document.getElementById(id);
@@ -65,7 +67,7 @@ const factory = new ModelFactory((root) => ascii.addDetail(root), assets);
 const ninja = factory.createNinja();
 scene.add(ninja.root);
 ascii.keepOnTop(ninja.root);
-const afterimages = new Afterimages(scene, ninja.root, (root) => ascii.addDetail(root));
+const afterimages = new Afterimages(scene, ninja.root, (root) => ascii.addDetail(root), assets.ninjaGhost?.scene ?? null);
 
 const player = new Player({ model: ninja });
 // One route planner per enemy kind, sized for its body: trolls must not plan through gaps only a goblin fits.
@@ -138,7 +140,8 @@ async function loadAsset(url) {
   try {
     return await new GLTFLoader().loadAsync(url);
   } catch (error) {
-    // The ninja and katana have procedural stand-ins; ModelFactory refuses to start without the enemies.
+    // The ninja and katana have procedural stand-ins and the afterimages fall back to the full ninja;
+    // ModelFactory refuses to start without the enemies.
     console.error(`Could not load ${url}.`, error);
     return null;
   }

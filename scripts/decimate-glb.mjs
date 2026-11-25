@@ -1,5 +1,6 @@
 // Offline tool: shrinks a rigged single-mesh GLB for the game.
-//   node scripts/decimate-glb.mjs <in.glb> <out.glb> <targetTriangles>
+//   node scripts/decimate-glb.mjs <in.glb> <out.glb> <targetTriangles> [--no-texture]
+// --no-texture leaves the base colour out too, for a mesh that borrows another model's texture (dash afterimages).
 // Figures are drawn as a few dozen rows of letters, so 300k triangles per enemy is wasted work.
 // Vertex clustering on a grid (searching the grid size that lands near the target) keeps the silhouette,
 // the skin weights and the animations. Normal and metal/roughness maps are dropped: the game re-dresses models
@@ -13,9 +14,10 @@ const KEPT_ATTRIBUTES = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHT
 const ARRAY_BUFFER = 34962;
 const ELEMENT_ARRAY_BUFFER = 34963;
 
-const [input, output, target] = process.argv.slice(2);
+const [input, output, target, ...flags] = process.argv.slice(2);
+const keepTexture = !flags.includes('--no-texture');
 if (!input || !output || !Number(target)) {
-  console.error('usage: node scripts/decimate-glb.mjs <in.glb> <out.glb> <targetTriangles>');
+  console.error('usage: node scripts/decimate-glb.mjs <in.glb> <out.glb> <targetTriangles> [--no-texture]');
   process.exit(1);
 }
 
@@ -180,7 +182,7 @@ function repack(attributes, triangles) {
   }));
 
   const material = json.materials[primitive.material];
-  const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
+  const baseColor = keepTexture ? material.pbrMetallicRoughness?.baseColorTexture : undefined;
   if (baseColor) {
     const texture = json.textures[baseColor.index];
     const image = json.images[texture.source];

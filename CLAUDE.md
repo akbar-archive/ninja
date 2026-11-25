@@ -27,7 +27,9 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
   - Hit effects (Game.#onEnemyHit): sparks fan out along the cut, ImpactRings race across the ground, kills leave Stains (fade over 10 s, cleared each run) and punch the camera in (`CameraRig.punch`, stronger with the combo). A hit adds a high 'shing' to the sound, so it differs from a miss. The SlashTrail has a white-hot edge and lingers for a moment after the swing; its outer radius matches the slash reach.
   - Gibs: a killed enemy disappears at once (Enemy.takeHit) and one instanced mesh throws halves and scraps along the cut. Colours and size come from `ModelFactory.bodyOf`: the average colour of the model's texture, and its height next to the ninja.
   - The world grid shimmers: the `time` uniform in AsciiRenderer, set via `render(scene, camera, seconds)`.
-  - Afterimages (dash, as in the demo video at about 13.7 s): while the ninja dashes, a frozen grey copy of him is left every 0.025 s (`rules/IntervalEmitter.js`), about seven per dash, from a pool of 8 `cloneRig` copies of his whole root, sword included, with the slash trail left out. Each copy starts at 70% brightness and fades to nothing in 0.4 s, so the oldest is always the faintest. Unlit MeshBasicMaterial, fading by colour, no shadows. Driven from Game.frame.
+  - Afterimages (dash, as in the demo video at about 13.7 s). While the ninja dashes, a frozen grey copy of him is left every 0.3 units of ground (`rules/TrailSpacing.js`, by distance, so there are no gaps at any frame rate). That is about 11 overlapping copies. The newest, right behind him, is brightest (75%); older ones fade over 0.3 s, so the chain runs faintest to brightest into the real ninja. When the dash ends the chain snaps into him as it fades (exponential pull, 20/s).
+    - The pool holds 14 `cloneRig` copies of his whole root (sword included, slash trail left out), unlit, fading by colour, with no shadows.
+    - For speed, the copies use `assets/characters/ninja-ghost.glb` (6k triangles, no texture: they borrow the ninja's). If it fails to load they use the full mesh.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
   - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
 - `world/`: the village, roughly 64×56 units. North (-z) has the temple hall and bamboo, the centre a plaza with a well and lanterns, with houses round it, and the south a stream crossed only by two bridges, then the torii and a grass field.
@@ -72,6 +74,7 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 
 ## Character models (assets/characters/)
 - `ninja.glb`, `goblin.glb`, `troll.glb`. All three use the same 24-bone rig names and `walk`/`run` clips, so the same posing code drives them.
+- `ninja-ghost.glb` (6k triangles, made with `--no-texture`) is only the dash afterimages' body. It must come from the same source as ninja.glb, so the skeleton matches.
 - All three are slimmed copies (ninja 45k triangles at 1.9 MB, goblin 12k and troll 16k at about 1 MB each) made by `node scripts/decimate-glb.mjs <in> <out> <triangles>` (vertex clustering; keeps skin and animations, drops normal and metal maps). The full-detail downloads live in `assets/source/` (gitignored): ninja-rigged (300k), goblin-rigged, troll-rigged, and ninja-light, an unused unrigged statue of the ninja. Re-run the script there to retune detail.
 
 ## Player model (assets/characters/ninja.glb)

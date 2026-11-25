@@ -1,57 +1,83 @@
 import * as THREE from 'three';
-import { IntervalEmitter } from '../rules/IntervalEmitter.js';
+import { TrailSpacing } from '../rules/TrailSpacing.js';
 import { cloneRig } from './cloneRig.js';
 
-// A dash lasts 0.18 s, so a copy every 0.025 s leaves a chain of about seven, overlapping as in the demo.
-const INTERVAL_SECONDS = 0.025;
-const COPIES = 8;
-// Each copy freezes, starts fainter than the ninja and fades out; the oldest is always the faintest.
-const LIFETIME_SECONDS = 0.4;
-const START_LEVEL = 0.7;
+// One copy per this much ground: overlapping (the ninja is about 0.6 wide), so the chain has no gaps.
+// A dash covers about 3 units, so about 11 copies; the pool holds a few spare.
+const SPACING = 0.3;
+const COPIES = 14;
+// The newest copy, right behind the ninja, is nearly as bright as him; each older one is fainter.
+const BRIGHTEST = 0.75;
+const FADE_SECONDS = 0.3;
+// When the dash ends the chain snaps back into the ninja (share of the way closed per second, exponential).
+const PULL_PER_SECOND = 20;
 
 /**
- * Afterimages: frozen grey copies of a figure left along its path (the ninja's dash), each fading away.
- * Copies are built once (sharing geometry) and reused; leaving one copies the figure's current pose into it.
- * They fade by colour, not alpha, because the figure grid keeps only opaque cells.
+ * Dash afterimages: frozen grey copies of the ninja left along his path, faintest at the start and brightest
+ * right behind him. When the dash ends they rush into him as they fade.
+ * Copies are built once and reused. They are drawn from a light mesh when one is given (they are faint and brief,
+ * so detail would be wasted), unlit and without shadows. They fade by colour, not alpha,
+ * because the figure grid keeps only opaque cells.
  */
 export class Afterimages {
   #source;
   #copies = [];
   #next = 0;
-  #emitter = new IntervalEmitter(INTERVAL_SECONDS);
+  #spacing = new TrailSpacing(SPACING);
+  #wasEmitting = false;
+  #last = new THREE.Vector3();
+  #step = new THREE.Vector3();
 
   /**
    * @param {THREE.Object3D} scene where the copies stand
    * @param {THREE.Object3D} source the figure's root, fully built (a direct child of the scene)
    * @param {(root: THREE.Object3D) => void} register draws a copy like a figure (fine glyphs)
+   * @param {THREE.Object3D|null} [lightBody] a loaded low-detail version of the figure's skinned mesh
+   *   (same skeleton), or null to copy the full mesh
    */
-  constructor(scene, source, register) {
+  constructor(scene, source, register, lightBody = null) {
     this.#source = source;
+    const geometry = lightBody && skinnedGeometryOf(lightBody);
     for (let i = 0; i < COPIES; i++) {
-      const copy = buildCopy(source);
+      const copy = buildCopy(source, geometry);
       scene.add(copy.root);
       register(copy.root);
       this.#copies.push(copy);
     }
   }
 
-  /** @param {boolean} emitting true while the figure should leave copies behind */
+  /** @param {boolean} emitting true while the figure dashes */
   update(dt, emitting) {
-    if (this.#emitter.update(dt, emitting)) this.#leave();
+    const at = this.#source.position;
+    if (emitting && !this.#wasEmitting) {
+      this.#spacing.reset();
+      this.#leave(at, 0);
+    } else if (emitting) {
+      const moved = this.#step.subVectors(at, this.#last).length();
+      if (moved > 0) this.#spacing.advance(moved, (back) => this.#leave(at, back / moved));
+    }
+    this.#wasEmitting = emitting;
+    this.#last.copy(at);
+    this.#fade(dt, emitting);
+  }
+
+  #fade(dt, emitting) {
+    const pull = 1 - Math.exp(-PULL_PER_SECOND * dt);
     for (const copy of this.#copies) {
       if (!copy.root.visible) continue;
       copy.age += dt;
-      const level = START_LEVEL * (1 - copy.age / LIFETIME_SECONDS);
+      const level = BRIGHTEST * (1 - copy.age / FADE_SECONDS);
       if (level <= 0) {
         copy.root.visible = false;
         continue;
       }
       for (const material of copy.materials) material.color.setScalar(level);
+      if (!emitting) copy.root.position.lerp(this.#source.position, pull);
     }
   }
 
-  /** Reuses the oldest copy for the figure's pose right now. */
-  #leave() {
+  /** Reuses the oldest copy for the figure's pose right now, `share` of this step's length behind it. */
+  #leave(at, share) {
     const copy = this.#copies[this.#next];
     this.#next = (this.#next + 1) % this.#copies.length;
     for (const [from, to] of copy.pairs) {
@@ -60,6 +86,7 @@ export class Afterimages {
       to.scale.copy(from.scale);
       to.visible = from.visible;
     }
+    copy.root.position.copy(at).addScaledVector(this.#step, -share);
     // The source may be mid-blink (hurt); a copy is always seen.
     copy.root.visible = true;
     copy.age = 0;
@@ -67,12 +94,12 @@ export class Afterimages {
 }
 
 /** A copy of the figure with its own bones and flat, unlit materials, and the pairs of objects it mirrors. */
-function buildCopy(source) {
+function buildCopy(source, lightGeometry) {
   const root = cloneRig(source);
   const pairs = [];
-  const materials = [];
-  const copyOf = new Map();
   pair(source, root, pairs);
+  const materials = [];
+  const flatOf = new Map();
   root.traverse((object) => {
     // Layers were cloned from the figure (it may be drawn on top); a copy starts plain and is registered afresh.
     object.layers.set(0);
@@ -83,19 +110,26 @@ function buildCopy(source) {
       object.visible = false;
       return;
     }
-    if (!copyOf.has(object.material)) {
+    if (object.isSkinnedMesh && lightGeometry) object.geometry = lightGeometry;
+    if (!flatOf.has(object.material)) {
       const flat = new THREE.MeshBasicMaterial({ map: object.material.map ?? null, side: object.material.side });
-      copyOf.set(object.material, flat);
+      flatOf.set(object.material, flat);
       materials.push(flat);
     }
-    object.material = copyOf.get(object.material);
+    object.material = flatOf.get(object.material);
   });
-  const mirrored = pairs.filter(([, to]) => !(to.isMesh && to.material.isShaderMaterial));
   root.visible = false;
-  return { root, pairs: mirrored, materials, age: 0 };
+  return { root, pairs: pairs.filter(([, to]) => !to.material?.isShaderMaterial), materials, age: 0 };
 }
 
 function pair(from, to, pairs) {
   pairs.push([from, to]);
   from.children.forEach((child, i) => pair(child, to.children[i], pairs));
+}
+
+function skinnedGeometryOf(body) {
+  let geometry = null;
+  body.traverse((object) => { geometry ??= object.isSkinnedMesh ? object.geometry : null; });
+  if (!geometry) throw new Error('The light body has no skinned mesh');
+  return geometry;
 }
