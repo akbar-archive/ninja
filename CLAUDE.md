@@ -21,7 +21,8 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
     - The world gets glyphs `WORLD_CELL_FACTOR` (3×) bigger.
     - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black.
   - Models: HumanoidModel (samurai and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
-  - Also: CameraRig, Sparks, Drift (leaves and embers), quality (cell size from screen size).
+  - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
+  - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
 - `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree.
 - `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick, HUD, screens, edge arrows).
 

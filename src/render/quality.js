@@ -1,18 +1,21 @@
 // The cell size is the figures' fine glyph; world glyphs are WORLD_CELL_FACTOR times larger.
-const PIXELS_PER_CELL_DIVISOR = 180;
-const MIN_CELL_SIZE = 3;
-const MAX_CELL_SIZE = 7;
+// Every screen shows about this many fine rows on its short side, whatever its size, density or zoom.
+const TARGET_ROWS = 270;
+// Below this a glyph is no longer a letter, just a dot.
+const MIN_CELL_DEVICE_PIXELS = 3;
 const MAX_PIXEL_RATIO = 2;
 
 /**
- * Render settings for a device. Cell size follows the short screen side so a phone
- * shows a similar number of character rows in either orientation.
+ * Render settings for a device. The grid is sized in physical (device) pixels, so browser
+ * zoom, high-DPI screens and phones all get the same fine detail; cellSize is returned in CSS pixels.
  */
 export function chooseQuality({ isTouch, width, height, devicePixelRatio }) {
-  const idealCellSize = Math.round(Math.min(width, height) / PIXELS_PER_CELL_DIVISOR);
+  const pixelRatio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
+  const shortSideDevicePixels = Math.min(width, height) * pixelRatio;
+  const cellDevicePixels = Math.max(MIN_CELL_DEVICE_PIXELS, Math.round(shortSideDevicePixels / TARGET_ROWS));
   return {
-    cellSize: Math.min(MAX_CELL_SIZE, Math.max(MIN_CELL_SIZE, idealCellSize)),
-    pixelRatio: Math.min(devicePixelRatio, MAX_PIXEL_RATIO),
+    cellSize: cellDevicePixels / pixelRatio,
+    pixelRatio,
     shadows: !isTouch,
   };
 }
