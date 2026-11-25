@@ -1,54 +1,81 @@
 import * as THREE from 'three';
+import { distanceToFit } from './cameraMath.js';
 
-const VIEW_DIRECTION = new THREE.Vector3(0.85, 1.25, 1.35).normalize();
-const MIN_DISTANCE = 7;
+export { distanceToFit };
+
+// High three-quarter view, looking toward -z with a slight sideways angle, as in the demo.
+const VIEW_DIRECTION = Object.freeze(new THREE.Vector3(0.5, 1.25, 1.35).normalize());
+// Always keep this much ground around the samurai on screen (well beyond any enemy's reach).
+const KEEP_VISIBLE_RADIUS = 6;
+const ABSOLUTE_MIN_DISTANCE = 7;
 const MAX_DISTANCE = 32;
-const INTRO_DISTANCE = 40;
-const DEFAULT_DISTANCE = 17;
+const INTRO_DISTANCE = 42;
 const ZOOM_STEP = 2.5;
 const FOLLOW_RATE = 6;
-const ZOOM_RATE = 2.5;
+const ZOOM_RATE = 1.6;
 const SHAKE_DECAY = 3;
 const FOCUS_HEIGHT = 1;
 
-/** Follows a target from a fixed high three-quarter angle, with zoom and hit shake. */
+/** Follows the samurai from a fixed angle, with an intro glide, wheel zoom and hit shake. */
 export class CameraRig {
   #camera;
   #focus = new THREE.Vector3();
+  #desiredFocus = new THREE.Vector3();
+  #minDistance = ABSOLUTE_MIN_DISTANCE;
   #distance = INTRO_DISTANCE;
-  #targetDistance = DEFAULT_DISTANCE;
+  #targetDistance = 0;
   #shake = 0;
+  #basis = {
+    forward: new THREE.Vector3(-VIEW_DIRECTION.x, 0, -VIEW_DIRECTION.z).normalize(),
+    right: new THREE.Vector3(),
+  };
 
   constructor(camera) {
     this.#camera = camera;
+    const { forward, right } = this.#basis;
+    right.set(-forward.z, 0, forward.x);
+    this.setAspect(camera.aspect);
+    this.#targetDistance = this.#minDistance;
+  }
+
+  /** Ground-plane directions matching "up" and "right" on screen (cached; do not mutate). */
+  groundBasis() {
+    return this.#basis;
+  }
+
+  setAspect(aspect) {
+    this.#camera.aspect = aspect;
+    this.#camera.updateProjectionMatrix();
+    const fovRadians = THREE.MathUtils.degToRad(this.#camera.fov);
+    this.#minDistance = Math.max(ABSOLUTE_MIN_DISTANCE, distanceToFit(KEEP_VISIBLE_RADIUS, fovRadians, aspect));
+    this.#targetDistance = this.#clampDistance(this.#targetDistance);
+  }
+
+  startIntro() {
+    this.#distance = INTRO_DISTANCE;
   }
 
   zoom(steps) {
-    this.#targetDistance = THREE.MathUtils.clamp(
-      this.#targetDistance + steps * ZOOM_STEP, MIN_DISTANCE, MAX_DISTANCE);
+    this.#targetDistance = this.#clampDistance(this.#targetDistance + steps * ZOOM_STEP);
   }
 
   shake(amount) {
     this.#shake = Math.max(this.#shake, amount);
   }
 
-  /** Ground-plane directions matching "up" and "right" on screen. */
-  groundBasis() {
-    const forward = new THREE.Vector3(-VIEW_DIRECTION.x, 0, -VIEW_DIRECTION.z).normalize();
-    const right = new THREE.Vector3(-forward.z, 0, forward.x);
-    return { forward, right };
-  }
-
   update(dt, target) {
-    const followBlend = 1 - Math.exp(-FOLLOW_RATE * dt);
-    const zoomBlend = 1 - Math.exp(-ZOOM_RATE * dt);
-    this.#focus.lerp(new THREE.Vector3(target.x, FOCUS_HEIGHT, target.z), followBlend);
-    this.#distance += (this.#targetDistance - this.#distance) * zoomBlend;
+    this.#desiredFocus.set(target.x, FOCUS_HEIGHT, target.z);
+    this.#focus.lerp(this.#desiredFocus, 1 - Math.exp(-FOLLOW_RATE * dt));
+    this.#distance += (this.#targetDistance - this.#distance) * (1 - Math.exp(-ZOOM_RATE * dt));
     this.#shake = Math.max(0, this.#shake - SHAKE_DECAY * dt);
 
-    this.#camera.position.copy(this.#focus).addScaledVector(VIEW_DIRECTION, this.#distance);
-    this.#camera.position.x += (Math.random() - 0.5) * this.#shake;
-    this.#camera.position.y += (Math.random() - 0.5) * this.#shake;
+    const position = this.#camera.position.copy(this.#focus).addScaledVector(VIEW_DIRECTION, this.#distance);
+    position.x += (Math.random() - 0.5) * this.#shake;
+    position.y += (Math.random() - 0.5) * this.#shake;
     this.#camera.lookAt(this.#focus);
+  }
+
+  #clampDistance(distance) {
+    return THREE.MathUtils.clamp(distance, this.#minDistance, Math.max(MAX_DISTANCE, this.#minDistance));
   }
 }
