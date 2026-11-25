@@ -3,8 +3,6 @@ import * as THREE from 'three';
 // The slash arc covers the yaw range the sword arm sweeps through, right side (-x) to left. Its outer radius
 // matches the slash reach (tuning PLAYER.reach), so what you see is what you hit.
 const SLASH = Object.freeze({ yawFrom: -1.9, yawTo: 1.7, innerRadius: 0.7, outerRadius: 2.6, segments: 32 });
-// The whirlwind: one full turn, as wide as its reach (tuning PLAYER.whirl.reach).
-const WHIRL = Object.freeze({ yawFrom: 0, yawTo: Math.PI * 2, innerRadius: 0.6, outerRadius: 3.2, segments: 64 });
 const HEIGHT = 1.2;
 // How much of the arc stays lit behind the blade, as a share of the whole sweep.
 const TAIL = 0.45;
@@ -66,10 +64,6 @@ export class SlashTrail {
     return createArc(SLASH);
   }
 
-  /** The same, as a full circle around the figure, for the whirlwind. */
-  static createWhirlGeometry() {
-    return createArc(WHIRL);
-  }
 
 
   /** @param {THREE.Object3D} parent the figure's root (unrotated by lean or fall) */

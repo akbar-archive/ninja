@@ -1,9 +1,8 @@
 // Same prefix as BestScore's key, so all saved data sits together.
 const STORAGE_KEY = 'ascii-ninja.hints-seen';
-// The special moves are hidden behind a hold and a combo, so each is explained once, early in a run.
+// The draw-cut is hidden behind a hold, so it is explained once, early in a run.
 const SCHEDULE = Object.freeze([
   Object.freeze({ wave: 2, id: 'drawCut' }),
-  Object.freeze({ wave: 3, id: 'whirl' }),
 ]);
 
 /** First-time tips: which one (if any) to show at the start of a wave. Remembered between visits. */

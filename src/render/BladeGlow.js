@@ -1,8 +1,8 @@
-// While a special move is recharging the blade is dull; when both are ready it flares once, then shines.
+// While the draw-cut is recharging the blade is dull; when it is ready again it flares once, then shines.
 const COOLING_LEVEL = 0.3;
 const READY_FLASH = Object.freeze({ seconds: 0.35, level: 3 });
 
-/** The ninja's sword shows whether the special moves are ready, so no on-screen timer is needed. */
+/** The ninja's sword shows whether the draw-cut is ready, so no on-screen timer is needed. */
 export class BladeGlow {
   #entries = [];
   #ready = true;

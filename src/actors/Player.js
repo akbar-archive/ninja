@@ -19,8 +19,7 @@ const BLOCKED_STEP_SHARE = 0.5;
 
 /**
  * The ninja: moves (or runs) by intent, dashes, and fights with three moves:
- * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (strike while moving, then stop
- * within a second).
+ * a quick slash (tap) and the iai draw-cut (hold, then let go).
  * Attacks point at the aim (the mouse cursor) when there is one, otherwise the way he walks;
  * he keeps turning through a swing or a stance.
  */
@@ -34,14 +33,10 @@ export class Player {
   #tracker = new SlashTracker();
   #charge;
   #drawCutCooldown;
-  #whirlCooldown;
   #facing = 0;
   #slashTime = null;
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
   #slashHits = true;
-  #whirlTime = null;
-  // Seconds left in which stopping turns the last moving strike into a whirl (0 when none is pending).
-  #whirlWindow = 0;
   #drawCut = null;
   #fallTime = 0;
   #clock = 0;
@@ -53,7 +48,6 @@ export class Player {
     this.#dash = new Dash(tuning.dash);
     this.#charge = new DrawCharge(tuning.drawCut.chargeSeconds);
     this.#drawCutCooldown = new Cooldown(tuning.drawCut.cooldownSeconds);
-    this.#whirlCooldown = new Cooldown(tuning.whirl.cooldownSeconds);
   }
 
   get position() { return this.#model.root.position; }
@@ -63,7 +57,6 @@ export class Player {
   get isAlive() { return !this.#health.isDead; }
   get isSlashing() { return this.#slashTime !== null; }
   get isDashing() { return this.#dash.isActive; }
-  get isWhirling() { return this.#whirlTime !== null; }
   get isCharging() { return this.#charge.isCharging; }
   /** 0..1 through the draw-cut charge. */
   get chargeProgress() { return this.#charge.progress; }
@@ -73,15 +66,12 @@ export class Player {
     this.position.set(x, 0, z);
     this.#facing = 0;
     this.#slashTime = null;
-    this.#whirlTime = null;
-    this.#whirlWindow = 0;
     this.#drawCut = null;
     this.#fallTime = 0;
     this.#health.reset();
     this.#dash.reset();
     this.#charge.cancel();
     this.#drawCutCooldown.reset();
-    this.#whirlCooldown.reset();
     this.#model.setFacing(0);
     this.#model.setVisible(true);
   }
@@ -101,7 +91,6 @@ export class Player {
     this.#health.update(dt);
     this.#dash.update(dt);
     this.#drawCutCooldown.update(dt);
-    this.#whirlCooldown.update(dt);
     if (!this.isAlive) {
       this.#charge.cancel();
       this.#fall(dt);
@@ -112,7 +101,7 @@ export class Player {
     this.#model.setFacing(this.#facing);
     this.#model.setVisible(!this.#health.isInvulnerable || Math.floor(this.#clock * BLINK_PER_SECOND) % 2 === 0);
     this.#animate(dt, speed);
-    this.#model.setBladeReady(this.#drawCutCooldown.isReady && this.#whirlCooldown.isReady);
+    this.#model.setBladeReady(this.#drawCutCooldown.isReady);
   }
 
   /** The line the last draw-cut travelled ({from, to}), handed over once; null when there was none. */
@@ -124,11 +113,6 @@ export class Player {
 
   /** True once per move for each enemy caught while the blade is live. */
   tryStrike(enemy) {
-    if (this.#isWhirlLive()) {
-      const { x, z } = enemy.position;
-      const inReach = Math.hypot(x - this.position.x, z - this.position.z) <= this.#tuning.whirl.reach;
-      return inReach && this.#tracker.tryHit(enemy);
-    }
     if (!this.#isSlashLive()) return false;
     const inArc = isInSlashArc({
       origin: this.position, facingAngle: this.#facing, target: enemy.position,
@@ -152,26 +136,15 @@ export class Player {
 
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
-    const moving = intent.moveX !== 0 || intent.moveZ !== 0;
-    if (intent.slash && !this.isCharging) {
-      this.#startSlash(true, intent.aim);
-      // A strike on the move arms the whirl: stopping soon after unleashes it.
-      this.#whirlWindow = moving ? this.#tuning.whirl.stopWindowSeconds : 0;
-    } else if (this.#whirlWindow > 0) {
-      this.#whirlWindow = Math.max(0, this.#whirlWindow - dt);
-      if (!moving && !this.isDashing) {
-        this.#whirlWindow = 0;
-        this.#startWhirl();
-      }
-    }
+    if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
 
-    const canCharge = !this.isSlashing && !this.isDashing && !this.isWhirling && this.#drawCutCooldown.isReady;
+    const canCharge = !this.isSlashing && !this.isDashing && this.#drawCutCooldown.isReady;
     if (this.#charge.update(dt, intent.slashHeld, canCharge)) this.#releaseDrawCut(constrain);
   }
 
   #travel(dt, intent, constrain) {
     if (this.isDashing) return this.#dashMove(dt, constrain);
-    const attacking = this.isSlashing || this.isCharging || this.isWhirling;
+    const attacking = this.isSlashing || this.isCharging;
     const speed = this.#move(dt, intent, constrain);
     const aimAngle = attacking ? this.#aimAngle(intent.aim) : null;
     if (aimAngle !== null) this.#facing = turnTowards(this.#facing, aimAngle, AIM_TURN_RADIANS_PER_SECOND * dt);
@@ -192,26 +165,12 @@ export class Player {
     return progress >= start && progress <= end;
   }
 
-  #isWhirlLive() {
-    if (this.#whirlTime === null) return false;
-    const progress = this.#whirlTime / this.#tuning.whirl.seconds;
-    const [start, end] = this.#tuning.whirl.strikeWindow;
-    return progress >= start && progress <= end;
-  }
-
   #startSlash(hits, aim = null) {
-    if (this.#slashTime !== null || this.isWhirling) return;
+    if (this.#slashTime !== null) return;
     // A fresh cut snaps to the aim at once; it keeps tracking it during the swing.
     this.#facing = this.#aimAngle(aim) ?? this.#facing;
     this.#slashTime = 0;
     this.#slashHits = hits;
-    this.#tracker.begin();
-  }
-
-  #startWhirl() {
-    if (this.isWhirling || !this.#whirlCooldown.tryUse()) return;
-    this.#whirlTime = 0;
-    this.#slashTime = null;
     this.#tracker.begin();
   }
 
@@ -260,7 +219,7 @@ export class Player {
     const tuning = this.#tuning;
     let speed = run ? tuning.runSpeed : tuning.speed;
     if (this.isCharging) speed *= tuning.stanceMoveFactor;
-    else if (this.isSlashing || this.isWhirling) speed *= tuning.slashMoveFactor;
+    else if (this.isSlashing) speed *= tuning.slashMoveFactor;
     this.position.x += moveX * speed * dt;
     this.position.z += moveZ * speed * dt;
     constrain(this.position, tuning.radius);
@@ -273,15 +232,6 @@ export class Player {
   }
 
   #animate(dt, speed) {
-    if (this.#whirlTime !== null) {
-      this.#whirlTime += dt;
-      const progress = this.#whirlTime / this.#tuning.whirl.seconds;
-      if (progress < 1) {
-        this.#model.animate(dt, speed, 'whirl', progress);
-        return;
-      }
-      this.#whirlTime = null;
-    }
     if (this.isCharging) {
       this.#model.animate(dt, 0, 'stance', this.#charge.progress);
       return;

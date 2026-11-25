@@ -18,7 +18,6 @@ const STANDING_STILL = Object.freeze({
 });
 // The world slows while the ninja holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;
-const WHIRL_EFFECT = Object.freeze({ ringRadius: 3.6, shake: 0.25 });
 // The release tears sparks off both sides of the path, and the air cracks where he leaves and lands.
 const CUT_EFFECT = Object.freeze({ sparkBursts: 7, endRingRadius: 3, endRingStrength: 0.9 });
 // The moment a draw-cut's line falls apart.
@@ -231,12 +230,6 @@ export class Game {
       },
       onSlash: () => this.#audio.slash(),
       onDash: () => this.#audio.dash(),
-      onWhirl: (position) => {
-        this.#audio.whirl();
-        this.#sparks.burst(position);
-        this.#rings.burst(position, 1, WHIRL_EFFECT.ringRadius);
-        this.#cameraRig.shake(WHIRL_EFFECT.shake);
-      },
       onDrawCut: (cut) => this.#onDrawCut(cut),
       onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
       onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),

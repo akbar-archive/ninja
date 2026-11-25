@@ -68,16 +68,9 @@ export class Enemy {
     this.#model.setShade(hidden);
   }
 
-  /** Freezes the enemy where it stands (caught by a draw-cut, or reeling from a blow). */
+  /** Freezes the enemy where it stands (caught by a draw-cut). */
   hold(seconds) {
     this.#heldFor = Math.max(this.#heldFor, seconds);
-  }
-
-  /** Throws the body back along a ground direction; walls stop it on the next step. */
-  knockBack(directionX, directionZ, distance, staggerSeconds) {
-    this.position.x += directionX * distance;
-    this.position.z += directionZ * distance;
-    this.hold(staggerSeconds);
   }
 
   /** A blow no body survives, whatever its hits left. */

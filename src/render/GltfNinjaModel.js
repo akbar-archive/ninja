@@ -56,7 +56,6 @@ export class GltfNinjaModel {
   #material;
   #sword;
   #trail;
-  #whirlTrail;
   #shade;
   #bladeGlow;
   #flashLeft = 0;
@@ -90,7 +89,6 @@ export class GltfNinjaModel {
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
-    this.#whirlTrail = new SlashTrail(this.#root, geometry.whirl, materials.trailColor);
     this.#shade = new FigureShade(this.#root);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
@@ -117,7 +115,7 @@ export class GltfNinjaModel {
     this.#bladeGlow.setReady(ready);
   }
 
-  /** @param {'none'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
+  /** @param {'none'|'slash'|'stance'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#clock += dt;
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
@@ -129,7 +127,6 @@ export class GltfNinjaModel {
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
     this.#trail.show(action === 'slash' ? progress : null, dt);
-    this.#whirlTrail.show(action === 'whirl' ? progress : null, dt);
     this.#bladeGlow.update(dt);
 
     this.#breathe(moveSpeed);
@@ -137,8 +134,7 @@ export class GltfNinjaModel {
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt, motion);
     if (action === 'stance') this.#poseStance(progress);
-    if (action === 'whirl') this.#poseWhirl(progress);
-    this.#holdSword(action === 'slash' || action === 'whirl');
+    this.#holdSword(action === 'slash');
   }
 
   #poseStance(progress) {
@@ -149,11 +145,6 @@ export class GltfNinjaModel {
     this.#poser.turn(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased);
   }
 
-  /** One full turn with the arm held straight out, so the blade sweeps the whole circle. */
-  #poseWhirl(progress) {
-    this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
-    this.#poser.turn(this.#bones.arm, Y_AXIS, 0, X_AXIS, SLASH.armPitch);
-  }
 
   #animatePose(dt, speed) {
     this.#poser.beforeAnimation();

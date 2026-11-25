@@ -66,7 +66,6 @@ export class HumanoidModel {
   #freeArm;
   #sword;
   #trail;
-  #whirlTrail;
   #shade;
   #bladeGlow;
   #flashMaterial;
@@ -99,7 +98,6 @@ export class HumanoidModel {
       guard: new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10),
       blade: new THREE.BoxGeometry(0.035, 1.05, 0.012),
       trail: SlashTrail.createGeometry(),
-      whirl: SlashTrail.createWhirlGeometry(),
     };
   }
 
@@ -134,7 +132,6 @@ export class HumanoidModel {
     this.#freeArm = this.#buildArm(SHOULDER.x, geometry, materials.trim);
     this.#sword = this.#buildSword(geometry, materials);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
-    this.#whirlTrail = new SlashTrail(this.#root, geometry.whirl, materials.trailColor);
     this.#shade = new FigureShade(this.#root);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
@@ -161,7 +158,7 @@ export class HumanoidModel {
     this.#bladeGlow.setReady(ready);
   }
 
-  /** @param {'none'|'slash'|'stance'|'whirl'|'fall'} action  @param {number} progress 0..1 within the action */
+  /** @param {'none'|'slash'|'stance'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
     if (this.#flashLeft > 0) this.#flashMaterial.emissive.setScalar(1 / ROBE_GLOW);
@@ -171,14 +168,12 @@ export class HumanoidModel {
     const swing = this.#walk(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#trail.show(action === 'slash' ? progress : null, dt);
-    this.#whirlTrail.show(action === 'whirl' ? progress : null, dt);
     this.#bladeGlow.update(dt);
     this.#sword.rotation.x = POSE.idleSwordTilt;
     this.#swordArm.rotation.set(POSE.idleArmPitch + swing * 0.15, 0, 0);
 
     if (action === 'slash') this.#poseSlash(progress);
     else if (action === 'stance') this.#poseStance(progress);
-    else if (action === 'whirl') this.#poseWhirl(progress);
 
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt);
@@ -232,12 +227,6 @@ export class HumanoidModel {
       THREE.MathUtils.lerp(POSE.idleArmPitch, POSE.stanceArmPitch, eased), POSE.stanceArmYaw * eased, 0);
   }
 
-  /** One full turn with the blade held straight out. */
-  #poseWhirl(progress) {
-    this.#body.rotation.y = Math.PI * 2 * easeOutCubic(progress);
-    this.#swordArm.rotation.set(POSE.slashArmPitch, 0, 0);
-    this.#sword.rotation.x = 0.1;
-  }
 
   #poseFall(progress) {
     this.#body.rotation.x = -Math.min(1, progress * 1.6) * (Math.PI / 2);

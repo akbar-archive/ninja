@@ -6,8 +6,6 @@ import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
-// Whirlwind survivors stagger after being thrown back.
-const KNOCKBACK_STAGGER_SECONDS = 0.35;
 // Caught by a draw-cut: frozen until the split (with margin), never acting in between.
 const DOOMED_HOLD_MARGIN_SECONDS = 1;
 
@@ -38,7 +36,7 @@ export class Battle {
   #splitIn = 0;
 
   /**
-   * @param {{onWaveStart(wave:number), onSlash(), onDash(), onWhirl(position), onDrawCut(cut:{from, to}),
+   * @param {{onWaveStart(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
    *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number),
    *          onPlayerHit(position), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
    */
@@ -86,13 +84,11 @@ export class Battle {
     const player = this.#player;
     const wasSlashing = player.isSlashing;
     const wasDashing = player.isDashing;
-    const wasWhirling = player.isWhirling;
     player.update(dt, this.#readIntent(), constrainToCourtyard);
     const cut = player.takeDrawCut();
     if (cut) this.#doom(cut);
     else if (player.isSlashing && !wasSlashing) this.#events.onSlash();
     if (player.isDashing && !wasDashing) this.#events.onDash();
-    if (player.isWhirling && !wasWhirling) this.#events.onWhirl(player.position);
   }
 
   /** Everyone the draw-cut passed through freezes; they fall apart together a moment later. */
@@ -155,7 +151,6 @@ export class Battle {
       if (result === 'ignored') continue;
       if (result === 'killed') this.#reportKill(enemy);
       else this.#events.onEnemyHit(enemy, false);
-      if (result === 'hurt' && this.#player.isWhirling) this.#throwBack(enemy);
     }
   }
 
@@ -163,13 +158,6 @@ export class Battle {
     this.#events.onEnemyHit(enemy, true);
     this.#defeated++;
     this.#events.onCombo(this.#combo.registerKill());
-  }
-
-  #throwBack(enemy) {
-    const dx = enemy.position.x - this.#player.position.x;
-    const dz = enemy.position.z - this.#player.position.z;
-    const length = Math.hypot(dx, dz) || 1;
-    enemy.knockBack(dx / length, dz / length, PLAYER.whirl.knockback, KNOCKBACK_STAGGER_SECONDS);
   }
 
   /** Nudges overlapping enemies apart and off the ninja, so crowds spread instead of stacking. */

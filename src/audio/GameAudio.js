@@ -36,12 +36,6 @@ export class GameAudio {
     this.#synth.noise({ filter: 'highpass', from: 600, to: 3000, gain: 0.22, attack: 0.03, duration: 0.18 });
   }
 
-  /** A heavy rising whoosh as the blade circles. */
-  whirl() {
-    this.#synth.noise({ filter: 'bandpass', from: 400, to: 2600, q: 0.9, gain: 0.45, attack: 0.05, duration: 0.38 });
-    this.#synth.tone({ type: 'sine', from: 90, to: 55, gain: 0.5, duration: 0.3 });
-  }
-
   /** The iai release: a hiss of air, then silence until the split. */
   drawCut() {
     this.#synth.noise({ filter: 'highpass', from: 2500, to: 8000, gain: 0.28, attack: 0.01, duration: 0.14 });

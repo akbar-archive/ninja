@@ -9,15 +9,11 @@ const COPY = Object.freeze({
     touch: 'Left thumb to move. SLASH to strike. DASH to dodge.',
     desktop: 'WASD to move. Click to slash. Shift to dash, hold to run.',
   },
-  // Shown once each, the first time a run reaches the wave that introduces them (game/Hints.js).
+  // Shown once, the first time a run reaches the wave that introduces it (game/Hints.js).
   hints: {
     drawCut: {
       touch: 'Hold SLASH, then let go: a draw-cut through a whole line.',
       desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
-    },
-    whirl: {
-      touch: 'Strike while you move, then stop: a spin that cuts all around you.',
-      desktop: 'Strike while you move, then stop: a spin that cuts all around you.',
     },
   },
   rotate: 'Turn your phone sideways',
@@ -81,7 +77,7 @@ export class Screens {
     this.#bannerTimer = setTimeout(() => { this.#banner.hidden = true; }, BANNER_SECONDS * 1000);
   }
 
-  /** @param {'drawCut'|'whirl'} id */
+  /** @param {'drawCut'} id */
   showHint(id) {
     this.#hint.textContent = COPY.hints[id][this.#device];
     this.#hint.hidden = false;
