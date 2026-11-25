@@ -1,0 +1,79 @@
+// Composition root: the only module that touches window/document to build and wire dependencies.
+import * as THREE from 'three';
+import { EnemyPool } from './actors/EnemyPool.js';
+import { Player } from './actors/Player.js';
+import { Battle } from './game/Battle.js';
+import { Game } from './game/Game.js';
+import { CombinedInput } from './input/CombinedInput.js';
+import { KeyboardMouseInput } from './input/KeyboardMouseInput.js';
+import { StickTracker } from './input/StickTracker.js';
+import { TouchControls } from './input/TouchControls.js';
+import { AsciiRenderer } from './render/AsciiRenderer.js';
+import { CameraRig } from './render/CameraRig.js';
+import { ModelFactory } from './render/ModelFactory.js';
+import { Sparks } from './render/Sparks.js';
+import { FixedTimestep } from './rules/FixedTimestep.js';
+import { createRandom } from './rules/random.js';
+import { EdgeArrows } from './ui/EdgeArrows.js';
+import { Hud } from './ui/Hud.js';
+import { Screens } from './ui/Screens.js';
+import { Village } from './world/Village.js';
+
+const CAMERA_FOV = 35;
+const MAX_FRAME_SECONDS = 0.25;
+const byId = (id) => document.getElementById(id);
+
+const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+byId('stage').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+scene.fog = new THREE.Fog(0x05060c, 30, 70);
+const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, 0.5, 150);
+
+new Village(scene, { shadows: !isTouch });
+const factory = new ModelFactory();
+const samurai = factory.createSamurai();
+scene.add(samurai.root);
+
+const player = new Player({ model: samurai });
+const pool = new EnemyPool({ scene, factory });
+const sparks = new Sparks(scene);
+const cameraRig = new CameraRig(camera);
+
+const touch = new TouchControls(byId('touch'), new StickTracker());
+touch.show(isTouch);
+const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
+const random = createRandom((Math.random() * 2 ** 32) >>> 0);
+
+const game = new Game({
+  ascii: new AsciiRenderer(renderer),
+  scene,
+  camera,
+  cameraRig,
+  input,
+  player,
+  pool,
+  sparks,
+  hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
+  screens: new Screens(byId('screens'), { isTouch }),
+  arrows: new EdgeArrows(byId('arrows'), camera),
+  timestep: new FixedTimestep(),
+  isTouch,
+  createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, events }),
+});
+
+const resize = () => game.resize({
+  width: window.innerWidth, height: window.innerHeight, devicePixelRatio: window.devicePixelRatio,
+});
+resize();
+window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
+
+let lastTime = performance.now();
+renderer.setAnimationLoop((now) => {
+  game.frame(Math.min((now - lastTime) / 1000, MAX_FRAME_SECONDS));
+  lastTime = now;
+});
