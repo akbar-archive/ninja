@@ -1,8 +1,12 @@
 :root {
   --ink: #d8d4e8;
   --accent: #ffb35c;
-  --heart: #ff7a4a;
+  --heart: #c8343a;
   --veil: rgba(0, 0, 0, 0.62);
+  --bone: #e9e5dc;
+  --ash: #8d8a84;
+  --seal: #8a1c22;
+  --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
   --font: "Courier New", ui-monospace, Menlo, Consolas, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -38,58 +42,114 @@ html, body {
   pointer-events: none;
   letter-spacing: 3px;
 }
-#hud-hearts { color: var(--heart); font-size: 30px; line-height: 1; }
-#hud-wave { margin-top: 6px; font-size: 18px; font-weight: bold; }
+#hud-hearts { display: flex; gap: 6px; }
+/* Each heart is a tiny block of glyphs, drawn in the same dense letters as the figures. */
+.heart { margin: 0; font: bold 7px/0.95 var(--font); letter-spacing: 0; white-space: pre; }
+.heart.full { color: var(--heart); text-shadow: 0 0 6px rgba(200, 40, 40, 0.5); }
+.heart.empty { color: var(--ash); opacity: 0.35; }
+#hud-wave { margin-top: 8px; color: var(--bone); font: 600 18px var(--serif); letter-spacing: 0.02em; }
 
-/* Screens */
+/* Screens: a left column over a fade, so the samurai stays visible beside it. */
 .screen-panel {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  text-align: center;
-  background: var(--veil);
-  font-size: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(32px + var(--safe-top)) 24px calc(32px + var(--safe-bottom)) calc(clamp(24px, 8vw, 120px) + var(--safe-left));
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.7) 32%, rgba(0, 0, 0, 0) 62%);
+  color: var(--bone);
+  font-family: var(--serif);
+  text-align: left;
 }
+.screen-panel > * { max-width: 30rem; margin: 0; }
+
+.screen-panel > .title-mark { display: flex; align-items: center; gap: clamp(14px, 1.6vw, 22px); max-width: none; white-space: nowrap; }
 .screen-panel h1, .screen-panel h2 {
-  margin: 0 0 12px;
-  color: var(--accent);
-  letter-spacing: 0.3em;
-  font-size: clamp(32px, 7vw, 64px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
-.screen-panel h2 { font-size: clamp(28px, 5vw, 44px); }
-.screen-panel p { margin: 0; }
-.screen-panel .hint { margin-top: 18px; font-size: 15px; opacity: 0.7; }
-.blink { animation: blink 1.4s steps(2, start) infinite; }
-@keyframes blink { to { visibility: hidden; } }
+.screen-panel h1 { font-size: clamp(40px, 6.2vw, 84px); }
+.screen-panel h2 { font-size: clamp(32px, 4.4vw, 56px); }
+
+/* The one bold mark: a red hanko stamp, pressed once when the screen opens. */
+.seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(52px, 5.8vw, 80px);
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--seal);
+  color: var(--bone);
+  font-size: clamp(30px, 3.6vw, 50px);
+  line-height: 1;
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.25);
+  transform: rotate(-4deg);
+  animation: stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes stamp {
+  from { opacity: 0; transform: rotate(-4deg) scale(1.8); }
+  to { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+.tagline { margin-top: 14px; font-size: clamp(17px, 1.5vw, 21px); font-style: italic; color: var(--ash); }
+.prompt { margin-top: clamp(22px, 3vh, 34px); font-size: clamp(17px, 1.4vw, 20px); animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+.controls, .tally {
+  display: grid;
+  grid-template-columns: max-content auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: clamp(22px, 3.4vh, 38px);
+}
+.controls dt, .tally dt { display: flex; flex-wrap: wrap; gap: 5px; }
+.controls dd, .tally dd { margin: 0; }
+.controls dd { color: var(--ash); font-size: 16px; }
+kbd {
+  min-width: 30px;
+  padding: 3px 8px;
+  border: 1px solid rgba(233, 229, 220, 0.28);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  color: var(--bone);
+  font: 13px/1.3 var(--font);
+  text-align: center;
+}
+
+.tally { font-size: 18px; }
+.tally dt { color: var(--ash); }
+.tally dd { font-size: 26px; font-variant-numeric: tabular-nums; }
+
+.record { margin-top: 22px; font-size: 15px; color: var(--ash); }
 
 .play-again {
   pointer-events: auto;
-  justify-self: center;
-  margin-top: 22px;
-  min-height: 56px;
-  padding: 0 36px;
-  border: 2px solid var(--accent);
-  border-radius: 6px;
+  margin-top: 28px;
+  min-height: 52px;
+  padding: 0 30px;
+  border: 1px solid var(--bone);
+  border-radius: 4px;
   background: transparent;
-  color: var(--accent);
-  font: bold 22px var(--font);
-  letter-spacing: 0.15em;
+  color: var(--bone);
+  font: 600 20px var(--serif);
   cursor: pointer;
 }
-.play-again:hover, .play-again:focus-visible { background: var(--accent); color: #000; outline: none; }
+.play-again:hover, .play-again:focus-visible { background: var(--bone); color: #000; outline: none; }
 
-.new-best { color: var(--accent); font-weight: bold; letter-spacing: 0.3em; animation: blink 0.8s steps(2, start) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .seal, .prompt { animation: none; }
+}
 
 .combo {
   position: absolute;
   top: 38%;
   right: calc(8% + var(--safe-right));
-  color: #f2efe6;
-  font-size: clamp(40px, 8vw, 84px);
-  font-weight: bold;
-  letter-spacing: 0.05em;
+  color: var(--bone);
+  font: 600 clamp(40px, 7vw, 80px) var(--serif);
   text-shadow: 0 0 22px rgba(255, 255, 255, 0.35);
   opacity: 0;
 }
@@ -107,11 +167,10 @@ html, body {
   left: 0;
   right: 0;
   text-align: center;
-  color: var(--accent);
-  font-size: clamp(30px, 6vw, 56px);
-  font-weight: bold;
-  letter-spacing: 0.35em;
-  text-shadow: 0 0 18px rgba(255, 160, 74, 0.45);
+  color: var(--bone);
+  font: 600 clamp(30px, 5vw, 54px) var(--serif);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.9);
 }
 
 .rotate-hint {
