@@ -7,7 +7,11 @@ const SIZE = 0.09;
 const SHELL = Object.freeze({ inner: 1.6, outer: 3.2 });
 const CENTER_HEIGHT = 1.0;
 // Speed at the start and at full charge: the pull gets fiercer as the stance builds.
-const PULL = Object.freeze({ slow: 3, fast: 9 });
+const PULL = Object.freeze({ slow: 4, fast: 10 });
+// After the cut the last sparks chase the samurai down: every one reaches him within `catchSeconds`
+// (long enough to see them streak after the 7-unit blink, short enough never to lag), some a little sooner,
+// and never slower than `minSpeed`, which outruns him even at a full run (8.5).
+const CHASE = Object.freeze({ catchSeconds: 1.8, earliestShare: 0.7, minSpeed: 12 });
 const ARRIVED = 0.2;
 const HIDDEN_Y = -100;
 
@@ -18,6 +22,9 @@ const HIDDEN_Y = -100;
 export class ChargeAura {
   #positions = new Float32Array(COUNT * 3);
   #active = new Uint8Array(COUNT);
+  // Each spark's share of the catch time, so they arrive one after another rather than all at once.
+  #arrival = new Float32Array(COUNT).fill(1);
+  #sinceRelease = 0;
   #geometry = new THREE.BufferGeometry();
   #points;
   #toCenter = new THREE.Vector3();
@@ -35,7 +42,9 @@ export class ChargeAura {
   /** @param {{x: number, z: number}} center  @param {number} charge 0 (off) .. 1 (fully charged) */
   update(dt, center, charge) {
     const centerY = CENTER_HEIGHT;
-    const speed = THREE.MathUtils.lerp(PULL.slow, PULL.fast, charge);
+    const charging = charge > 0;
+    this.#sinceRelease = charging ? 0 : this.#sinceRelease + dt;
+    const pull = THREE.MathUtils.lerp(PULL.slow, PULL.fast, charge);
     for (let i = 0; i < COUNT; i++) {
       const p = i * 3;
       if (!this.#active[i]) {
@@ -51,6 +60,7 @@ export class ChargeAura {
         else this.#hide(i);
         continue;
       }
+      const speed = charging ? pull : this.#chaseSpeed(i, distance, dt);
       const step = Math.min(distance, speed * dt) / distance;
       this.#positions[p] += toCenter.x * step;
       this.#positions[p + 1] += toCenter.y * step;
@@ -59,7 +69,14 @@ export class ChargeAura {
     this.#geometry.attributes.position.needsUpdate = true;
   }
 
+  /** Fast enough to arrive by this spark's deadline, wherever the samurai has gone. */
+  #chaseSpeed(i, distance, dt) {
+    const timeLeft = Math.max(dt, CHASE.catchSeconds * this.#arrival[i] - this.#sinceRelease);
+    return Math.max(CHASE.minSpeed, distance / timeLeft);
+  }
+
   #spawn(i, center, centerY) {
+    this.#arrival[i] = THREE.MathUtils.lerp(CHASE.earliestShare, 1, Math.random());
     const angle = Math.random() * Math.PI * 2;
     const radius = THREE.MathUtils.lerp(SHELL.inner, SHELL.outer, Math.random());
     const p = i * 3;
