@@ -1,10 +1,12 @@
-import { isInSlashArc, angleTowards } from '../rules/geometry.js';
+import { isInSlashArc, angleTowards, turnTowards } from '../rules/geometry.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
 import { PLAYER } from '../rules/tuning.js';
 
 const FALL_SECONDS = 1.0;
 const BLINK_PER_SECOND = 12;
+// Fast enough to feel instant, slow enough that the coat and hat swing through the turn.
+const TURN_RADIANS_PER_SECOND = 14;
 
 /** The samurai: moves by intent, swings one forgiving slash, blinks while invulnerable. */
 export class Player {
@@ -97,7 +99,7 @@ export class Player {
     this.position.z += moveZ * speed * dt;
     constrain(this.position, this.#tuning.radius);
     // Keep the swing pointed where it started; only turn while walking.
-    if (!slashing) this.#facing = Math.atan2(moveX, moveZ);
+    if (!slashing) this.#facing = turnTowards(this.#facing, Math.atan2(moveX, moveZ), TURN_RADIANS_PER_SECOND * dt);
     return speed;
   }
 

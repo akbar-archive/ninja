@@ -21,6 +21,7 @@ export class Game {
   #player;
   #pool;
   #sparks;
+  #scenery;
   #hud;
   #screens;
   #arrows;
@@ -43,6 +44,7 @@ export class Game {
     this.#player = deps.player;
     this.#pool = deps.pool;
     this.#sparks = deps.sparks;
+    this.#scenery = deps.scenery;
     this.#hud = deps.hud;
     this.#screens = deps.screens;
     this.#arrows = deps.arrows;
@@ -78,6 +80,8 @@ export class Game {
     else if (this.#state === State.PAUSED) this.#updatePaused();
     else this.#updateOver(dt);
 
+    // The world keeps moving on every screen, paused included: wind does not wait.
+    this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
     this.#ascii.render(this.#scene, this.#camera);

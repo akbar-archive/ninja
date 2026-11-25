@@ -33,7 +33,7 @@ scene.background = new THREE.Color(0x000000);
 scene.fog = new THREE.Fog(0x05060c, 30, 70);
 const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, 0.5, 150);
 
-new Village(scene, { shadows: !isTouch });
+const village = new Village(scene, { shadows: !isTouch });
 const factory = new ModelFactory();
 const samurai = factory.createSamurai();
 scene.add(samurai.root);
@@ -57,6 +57,7 @@ const game = new Game({
   player,
   pool,
   sparks,
+  scenery: village,
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
   screens: new Screens(byId('screens'), { isTouch }),
   arrows: new EdgeArrows(byId('arrows'), camera),

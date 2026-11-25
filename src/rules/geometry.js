@@ -31,3 +31,10 @@ export function nearestWithin(origin, candidates, reach) {
   }
   return nearest;
 }
+
+/** Rotates `current` toward `target` by at most `maxStep` radians, the short way round. */
+export function turnTowards(current, target, maxStep) {
+  const offset = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  if (Math.abs(offset) <= maxStep) return current + offset;
+  return current + Math.sign(offset) * maxStep;
+}

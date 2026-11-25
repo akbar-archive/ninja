@@ -1,7 +1,7 @@
 import { DogModel } from './DogModel.js';
 import { HumanoidModel } from './HumanoidModel.js';
 
-const SAMURAI_PALETTE = Object.freeze({ robe: 0x9c9caa, trim: 0x34343e, hat: 0xfafaf2, blade: 0xf4d6dc });
+const SAMURAI_PALETTE = Object.freeze({ robe: 0xc4c4d2, trim: 0x34343e, hat: 0xfafaf2, blade: 0xf4d6dc });
 const SOLDIER_PALETTE = Object.freeze({ robe: 0xc22a32, trim: 0x3a1418, hat: 0x7a1c22, blade: 0xd0d0d0 });
 const DOG_PALETTE = Object.freeze({ fur: 0xa86c44, dark: 0x3b2418, eyes: 0xff3b2f });
 

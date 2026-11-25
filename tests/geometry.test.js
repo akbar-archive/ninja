@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angleTowards, isInSlashArc, nearestWithin } from '../src/rules/geometry.js';
+import { angleTowards, isInSlashArc, nearestWithin, turnTowards } from '../src/rules/geometry.js';
 
 const arc = (target, facingAngle = 0) =>
   isInSlashArc({ origin: { x: 0, z: 0 }, facingAngle, target, reach: 2, halfAngle: Math.PI / 4 });
@@ -23,3 +23,12 @@ test('nearestWithin picks the closest in reach', () => {
 
 test('nearestWithin returns null when nothing is in reach', () =>
   assert.equal(nearestWithin({ x: 0, z: 0 }, [{ position: { x: 9, z: 0 } }], 4), null));
+
+test('turnTowards steps toward the target by at most maxStep', () => {
+  assert.equal(turnTowards(0, 1, 0.25), 0.25);
+  assert.equal(turnTowards(0, 0.1, 0.25), 0.1);
+});
+test('turnTowards takes the short way across the PI seam', () => {
+  const next = turnTowards(Math.PI - 0.1, -Math.PI + 0.1, 0.05);
+  assert.ok(Math.abs(next - (Math.PI - 0.05)) < 1e-9);
+});
