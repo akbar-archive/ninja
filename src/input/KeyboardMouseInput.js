@@ -22,6 +22,8 @@ export class KeyboardMouseInput {
   #mouseHeld = false;
   // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
   #pointer = null;
+  // Clicks aim at the cursor; Space strikes the way the samurai faces (the cursor may sit anywhere, unseen).
+  #aimWithMouse = false;
 
   constructor(target) {
     target.addEventListener('keydown', (event) => this.#onKeyDown(event));
@@ -34,6 +36,7 @@ export class KeyboardMouseInput {
       if (event.button !== PRIMARY_BUTTON) return;
       this.#pending.add('slash').add('start');
       this.#mouseHeld = true;
+      this.#aimWithMouse = true;
     });
     target.addEventListener('mousemove', (event) => {
       this.#pointer ??= { x: 0, y: 0 };
@@ -60,7 +63,7 @@ export class KeyboardMouseInput {
   consumeSlash() { return this.#pending.delete('slash'); }
   isSlashHeld() { return this.#mouseHeld || this.#isHeld(KEYS.slash); }
   isRunHeld() { return this.#isHeld(KEYS.dash); }
-  aimScreen() { return this.#pointer; }
+  aimScreen() { return this.#aimWithMouse ? this.#pointer : null; }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
@@ -77,7 +80,10 @@ export class KeyboardMouseInput {
     if (event.repeat) return;
     this.#held.add(event.code);
     this.#pending.add('start');
-    if (KEYS.slash.includes(event.code)) this.#pending.add('slash');
+    if (KEYS.slash.includes(event.code)) {
+      this.#pending.add('slash');
+      this.#aimWithMouse = false;
+    }
     if (KEYS.pause.includes(event.code)) this.#pending.add('pause');
     if (KEYS.dash.includes(event.code)) this.#pending.add('dash');
     if (KEYS.mute.includes(event.code)) this.#pending.add('mute');
