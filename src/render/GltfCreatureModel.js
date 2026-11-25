@@ -50,7 +50,9 @@ export class GltfCreatureModel {
 
     const rig = cloneRig(asset.scene);
     this.#material = dress(rig, glow, name);
-    fitHeight(rig, height);
+    // Measured on the loaded original: a fresh copy's skeleton has not been posed yet, so its skinned bounds
+    // would collapse to a point and the scale would explode.
+    rig.scale.multiplyScalar(height / heightOf(asset.scene));
     this.#body.add(rig);
     this.#bones = findBones(rig, BONES, name);
     this.#poser = new BonePoser(this.#body, Object.values(this.#bones));
@@ -134,7 +136,10 @@ function dress(rig, glow, name) {
   return material;
 }
 
-function fitHeight(rig, height) {
-  const size = new THREE.Box3().setFromObject(rig).getSize(new THREE.Vector3()).y;
-  rig.scale.multiplyScalar(height / size);
+function heightOf(scene) {
+  // Skinned bounds follow the bones' world matrices, so bring them up to date first.
+  scene.updateMatrixWorld(true);
+  const height = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y;
+  if (!(height > 0)) throw new Error('Creature model has no height to scale from');
+  return height;
 }
