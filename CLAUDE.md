@@ -5,26 +5,31 @@ Browser survival game: a 3D moonlit village rendered as coloured ASCII. A straw-
 Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (it is gitignored).
 
 ## Run / test
-- `npm run serve` → http://localhost:5173 (zero-dependency static server; may already be running).
+- `npm run serve` → http://localhost:5173 (zero-dependency static server; may already be running). It listens on all interfaces, so phones on the same Wi-Fi can open http://<PC's LAN IP>:5173. Windows Firewall may ask to allow Node the first time.
 - `npm test` → node:test over `tests/**/*.test.js` (the glob is required on Node 24; `node --test tests/` fails).
 - No build step, no npm dependencies. Three.js r170 is vendored at `vendor/three.module.js` and mapped via the import map in `index.html`.
 - Design and plan history: `docs/superpowers/specs/`, `docs/superpowers/plans/`.
 
 ## Architecture (src/)
 - `main.js`: composition root, the only place that touches window/document and wires dependencies.
-- `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, geometry, collision, spawn, tuning constants.
+- `rules/`: pure, Three.js-free logic, all unit-tested: waves, WaveDirector, EnemyBrain (approach→windup→strike→recover), Health, SlashTracker, FixedTimestep (1/60 s), Spring, MotionSensor, gait, Dash, Combo, geometry, collision, spawn, tuning constants (every gameplay number).
 - `actors/`: Player, Enemy, EnemyPool (pooled, no per-frame allocation).
-- `game/`: Game (title/playing/paused/over state machine), Battle (one run).
+- `game/`: Game (title/playing/paused/over state machine, plus juice: hit-stop that grows with the combo, slow motion every 5th chained kill, shake), Battle (one run: reports onSlash, onDash, onEnemyHit, onCombo and the other events to Game), BestScore (localStorage).
+- `audio/`: Synth (Web Audio building blocks: noise bursts, tones, looping noise, master mute) and GameAudio (every sound plus a taiko drum that speeds up each wave, and rain and wind ambience). No audio files. It is unlocked on the first key or tap (main.js). M mutes.
 - `render/`:
   - AsciiRenderer: **two grids**.
     - Figures go on `DETAIL_LAYER` (registered via `ModelFactory` → `ascii.addDetail`) and get small dense letters.
     - The world gets glyphs `WORLD_CELL_FACTOR` (3×) bigger.
     - World pass hides the figures' colour but keeps their shadows. Figure pass renders on transparent black.
   - Models: HumanoidModel (samurai and soldiers share the body, differ by palette in ModelFactory), Coat (spring cloth panels), DogModel.
+  - SlashTrail: the arc chases the blade and fades by colour, not alpha, because the figure grid only keeps opaque cells. Both bodies use it.
+  - Gibs: a killed enemy disappears at once (Enemy.takeHit) and one instanced mesh throws halves and scraps along the cut. Colours come from `ModelFactory.chunkColorsOf`.
+  - The world grid shimmers: the `time` uniform in AsciiRenderer, set via `render(scene, camera, seconds)`.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
   - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
-- `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree.
-- `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick, HUD, screens, edge arrows).
+- `world/`: layout.js (pure data shared by visuals and collision), Village (lights must call `layers.enableAll()`), SwayingTree, Rain (line streaks slanted by Village's wind).
+- `input/`, `ui/`: thin adapters (keyboard/mouse, touch stick and SLASH/DASH buttons, HUD, screens, combo counter, edge arrows). Every input source implements the interface in CombinedInput.js (move, slash, dash, start, pause, mute, zoom).
+- Controls: WASD/arrows move. Space or left-click slashes. Shift or right-click dashes (i-frames, 0.55 s cooldown). M mutes. Esc/P pauses.
 
 ## Conventions
 - Class-based, small single-purpose classes, dependencies injected, named constants (no magic numbers), comments explain why.

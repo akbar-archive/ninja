@@ -6,6 +6,11 @@ import { HumanoidModel } from './HumanoidModel.js';
 const SAMURAI_PALETTE = Object.freeze({ robe: 0x8c8c8c, trim: 0x161616, hat: 0xd8d8d8, blade: 0xbcbcbc });
 const SOLDIER_PALETTE = Object.freeze({ robe: 0x8a1c22, trim: 0x1c0a0c, hat: 0x5a1418, blade: 0x9a9a9a });
 const DOG_PALETTE = Object.freeze({ fur: 0xa86c44, dark: 0x3b2418, eyes: 0xff3b2f });
+// What a cut body breaks into, main colour first.
+const CHUNK_COLORS = Object.freeze({
+  soldier: Object.freeze([SOLDIER_PALETTE.robe, SOLDIER_PALETTE.trim, SOLDIER_PALETTE.hat]),
+  dog: Object.freeze([DOG_PALETTE.fur, DOG_PALETTE.dark]),
+});
 
 /** Builds characters from geometry and materials created once and shared by every instance. */
 export class ModelFactory {
@@ -38,6 +43,13 @@ export class ModelFactory {
 
   createSoldier() {
     return this.#registered(new HumanoidModel(this.#humanoidGeometry, this.#soldierMaterials));
+  }
+
+  /** @param {'soldier'|'dog'} kind */
+  chunkColorsOf(kind) {
+    const colors = CHUNK_COLORS[kind];
+    if (!colors) throw new Error(`No chunk colours for kind: ${kind}`);
+    return colors;
   }
 
   createDog() {

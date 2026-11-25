@@ -1,6 +1,6 @@
 /**
  * On-screen touch controls behind the input source interface (see CombinedInput):
- * a floating joystick wherever the left thumb lands, a big slash button and a pause button.
+ * a floating joystick wherever the left thumb lands, big slash and dash buttons and a pause button.
  */
 export class TouchControls {
   #root;
@@ -15,6 +15,7 @@ export class TouchControls {
     this.#base = this.#element('div', 'stick-base');
     this.#knob = this.#element('div', 'stick-knob', this.#base);
     this.#button('touch-slash', 'SLASH', 'slash');
+    this.#button('touch-dash', 'DASH', 'dash');
     this.#button('touch-pause', 'II', 'pause');
 
     root.addEventListener('pointerdown', (event) => this.#onStickDown(event));
@@ -31,6 +32,9 @@ export class TouchControls {
   consumeSlash() { return this.#pending.delete('slash'); }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
+  consumeDash() { return this.#pending.delete('dash'); }
+  // Phones have hardware volume; there is no mute button.
+  consumeMute() { return false; }
   consumeZoom() { return 0; }
 
   #onStickDown(event) {

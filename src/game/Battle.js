@@ -1,7 +1,8 @@
 import { constrainCircle } from '../rules/collision.js';
+import { Combo } from '../rules/Combo.js';
 import { nearestWithin } from '../rules/geometry.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
-import { PLAYER, SPAWN } from '../rules/tuning.js';
+import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
@@ -9,7 +10,7 @@ const constrainToCourtyard = (point, radius) => constrainCircle(point, radius, B
 
 /**
  * One run of the game: the waves, the samurai's intent, and who hits whom.
- * Presentation (sparks, shake, banners) is left to `events`.
+ * Presentation (sparks, chunks, sound, shake, banners) is left to `events`.
  */
 export class Battle {
   #player;
@@ -22,11 +23,12 @@ export class Battle {
   #defeated = 0;
   #defeatReported = false;
   #alive = [];
-  #intent = { moveX: 0, moveZ: 0, slash: false, aimAt: null };
+  #combo = new Combo(COMBO_WINDOW_SECONDS);
+  #intent = { moveX: 0, moveZ: 0, slash: false, dash: false, aimAt: null };
 
   /**
-   * @param {{onWaveStart(wave:number), onEnemyHit(position, killed:boolean), onPlayerHit(position),
-   *          onPlayerDefeated(stats:{wave:number, defeated:number})}} events
+   * @param {{onWaveStart(wave:number), onSlash(), onDash(), onEnemyHit(enemy, killed:boolean),
+   *          onCombo(count:number), onPlayerHit(position), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
    */
   constructor({ player, pool, input, cameraRig, random, events }) {
     this.#player = player;
@@ -51,7 +53,8 @@ export class Battle {
   update(dt) {
     this.#collectAlive();
     this.#director.update(dt, this.#alive.length);
-    this.#player.update(dt, this.#readIntent(), constrainToCourtyard);
+    this.#combo.update(dt);
+    this.#updatePlayer(dt);
     this.#resolvePlayerStrikes();
 
     for (const enemy of this.#pool.all) {
@@ -63,6 +66,16 @@ export class Battle {
       this.#defeatReported = true;
       this.#events.onPlayerDefeated({ wave: this.wave, defeated: this.#defeated });
     }
+  }
+
+  /** Reports the moments a slash or dash begins, for sound and effects. */
+  #updatePlayer(dt) {
+    const player = this.#player;
+    const wasSlashing = player.isSlashing;
+    const wasDashing = player.isDashing;
+    player.update(dt, this.#readIntent(), constrainToCourtyard);
+    if (player.isSlashing && !wasSlashing) this.#events.onSlash();
+    if (player.isDashing && !wasDashing) this.#events.onDash();
   }
 
   #spawn(kind) {
@@ -82,6 +95,7 @@ export class Battle {
     intent.moveX = forward.x * axis.y + right.x * axis.x;
     intent.moveZ = forward.z * axis.y + right.z * axis.x;
     intent.slash = this.#input.consumeSlash();
+    intent.dash = this.#input.consumeDash();
     intent.aimAt = intent.slash
       ? nearestWithin(this.#player.position, this.#alive, PLAYER.aimAssistReach)?.position ?? null
       : null;
@@ -93,8 +107,11 @@ export class Battle {
       if (!this.#player.tryStrike(enemy)) continue;
       const result = enemy.takeHit();
       if (result === 'ignored') continue;
-      if (result === 'killed') this.#defeated++;
-      this.#events.onEnemyHit(enemy.position, result === 'killed');
+      const killed = result === 'killed';
+      this.#events.onEnemyHit(enemy, killed);
+      if (!killed) continue;
+      this.#defeated++;
+      this.#events.onCombo(this.#combo.registerKill());
     }
   }
 

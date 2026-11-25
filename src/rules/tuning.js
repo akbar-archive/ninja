@@ -11,7 +11,12 @@ export const PLAYER = Object.freeze({
   radius: 0.45,
   maxHealth: 5,
   invulnerableSeconds: 1.0,
+  // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
+  dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55 }),
 });
+
+// Kills chained within this many seconds of each other count as one combo.
+export const COMBO_WINDOW_SECONDS = 2;
 
 export const ENEMY_KINDS = Object.freeze({
   soldier: Object.freeze({

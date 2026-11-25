@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Drift } from '../render/Drift.js';
-import { FENCE, HALL, POND, STONE_LANTERNS, TREES } from './layout.js';
+import { BOUNDS, FENCE, HALL, POND, STONE_LANTERNS, TREES } from './layout.js';
+import { Rain } from './Rain.js';
 import { SwayingTree } from './SwayingTree.js';
 
 const COLORS = Object.freeze({
@@ -34,13 +35,14 @@ const WIND = Object.freeze({ strength: 0.55, gustEvery: 7 });
 
 /**
  * Builds the moonlit temple courtyard described by `layout.js` and keeps it alive:
- * trees bend in a gusting wind, leaves fall from them and embers rise from the lanterns.
+ * trees bend in a gusting wind, rain slants with it, leaves fall and embers rise from the lanterns.
  */
 export class Village {
   #scene;
   #materials;
   #trees;
   #drifts;
+  #rain;
   #wind = { x: 0, z: 0 };
   #time = 0;
 
@@ -56,6 +58,7 @@ export class Village {
     this.#trees = TREES.map((spot, i) => new SwayingTree(scene, spot, this.#materials, i * 2.4));
     STONE_LANTERNS.forEach(({ x, z }) => this.#addStoneLantern(x, z));
     this.#drifts = this.#createDrifts();
+    this.#rain = new Rain(scene, BOUNDS);
   }
 
   update(dt) {
@@ -68,6 +71,7 @@ export class Village {
     this.#wind.z = strength * 0.35 * Math.sin(t * 0.4);
     for (const tree of this.#trees) tree.update(dt, t, this.#wind);
     for (const drift of this.#drifts) drift.update(dt);
+    this.#rain.update(dt, this.#wind);
   }
 
   #createDrifts() {

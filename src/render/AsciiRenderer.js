@@ -28,6 +28,7 @@ const fragmentShader = /* glsl */ `
   uniform float detailCellPixels;
   uniform float worldGlyphCount;
   uniform float detailGlyphCount;
+  uniform float time;
 
   // Glyph choice and ink colour are tuned apart: the ground fills with mid-weight glyphs (as in the demo) yet stays dark.
   const float WORLD_EXPOSURE = 2.0;
@@ -35,6 +36,11 @@ const fragmentShader = /* glsl */ `
   const float DETAIL_EXPOSURE = 2.2;
   const float DETAIL_INK_GAIN = 1.8;
   const float INK_FLOOR = 0.02;
+  // World cells flicker between neighbouring glyphs, a few times a second, so a still scene still breathes.
+  const float SHIMMER_AMOUNT = 0.05;
+  const float SHIMMER_PER_SECOND = 5.0;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
   vec3 toDisplay(vec3 linearColor) { return pow(linearColor, vec3(1.0 / 2.2)); }
 
@@ -71,8 +77,11 @@ const fragmentShader = /* glsl */ `
 
     vec2 worldCellCount = detailCellCount / float(${WORLD_CELL_FACTOR});
     vec2 worldCoord = detailCoord / float(${WORLD_CELL_FACTOR});
-    vec3 color = toDisplay(texture2D(worldTexture, (floor(worldCoord) + 0.5) / worldCellCount).rgb);
-    float ink = glyphInk(worldAtlas, worldGlyphCount, luminanceOf(color, WORLD_EXPOSURE), worldCoord);
+    vec2 worldCell = floor(worldCoord);
+    vec3 color = toDisplay(texture2D(worldTexture, (worldCell + 0.5) / worldCellCount).rgb);
+    float shimmer = (hash(worldCell + mod(floor(time * SHIMMER_PER_SECOND), 997.0)) - 0.5) * SHIMMER_AMOUNT;
+    float luminance = clamp(luminanceOf(color, WORLD_EXPOSURE) + shimmer, 0.0, 1.0);
+    float ink = glyphInk(worldAtlas, worldGlyphCount, luminance, worldCoord);
     gl_FragColor = vec4(ink * inkColor(color, WORLD_INK_GAIN), 1.0);
   }
 `;
@@ -109,6 +118,7 @@ export class AsciiRenderer {
         detailCellPixels: { value: 1 },
         worldGlyphCount: { value: [...WORLD_RAMP].length },
         detailGlyphCount: { value: [...DETAIL_RAMP].length },
+        time: { value: 0 },
       },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.#material);
@@ -142,7 +152,9 @@ export class AsciiRenderer {
     this.#useAtlasesFor(Math.round(cellSize * pixelRatio));
   }
 
-  render(scene, camera) {
+  /** @param {number} seconds elapsed time, which drives the glyph shimmer */
+  render(scene, camera, seconds) {
+    this.#material.uniforms.time.value = seconds;
     const renderer = this.#renderer;
     const background = scene.background;
 

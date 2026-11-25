@@ -4,10 +4,13 @@ const KEYS = Object.freeze({
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
   slash: ['Space'],
+  dash: ['ShiftLeft', 'ShiftRight'],
+  mute: ['KeyM'],
   pause: ['Escape', 'KeyP'],
 });
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PRIMARY_BUTTON = 0;
+const SECONDARY_BUTTON = 2;
 
 /** Keyboard and mouse, behind the input source interface (see CombinedInput). */
 export class KeyboardMouseInput {
@@ -21,9 +24,11 @@ export class KeyboardMouseInput {
     target.addEventListener('keyup', (event) => this.#held.delete(event.code));
     target.addEventListener('blur', () => this.#held.clear());
     target.addEventListener('mousedown', (event) => {
-      if (event.button !== PRIMARY_BUTTON) return;
-      this.#pending.add('slash').add('start');
+      if (event.button === PRIMARY_BUTTON) this.#pending.add('slash').add('start');
+      if (event.button === SECONDARY_BUTTON) this.#pending.add('dash');
     });
+    // Right click dashes, so it must not open the browser menu.
+    target.addEventListener('contextmenu', (event) => event.preventDefault());
     target.addEventListener('wheel', (event) => { this.#zoomSteps += Math.sign(event.deltaY); }, { passive: true });
   }
 
@@ -36,6 +41,8 @@ export class KeyboardMouseInput {
   consumeSlash() { return this.#pending.delete('slash'); }
   consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
+  consumeDash() { return this.#pending.delete('dash'); }
+  consumeMute() { return this.#pending.delete('mute'); }
 
   consumeZoom() {
     const steps = this.#zoomSteps;
@@ -50,6 +57,8 @@ export class KeyboardMouseInput {
     this.#pending.add('start');
     if (KEYS.slash.includes(event.code)) this.#pending.add('slash');
     if (KEYS.pause.includes(event.code)) this.#pending.add('pause');
+    if (KEYS.dash.includes(event.code)) this.#pending.add('dash');
+    if (KEYS.mute.includes(event.code)) this.#pending.add('mute');
   }
 
   #direction(negativeKeys, positiveKeys) {

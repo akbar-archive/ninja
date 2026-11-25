@@ -1,4 +1,5 @@
 import { isInSlashArc, angleTowards, turnTowards } from '../rules/geometry.js';
+import { Dash } from '../rules/Dash.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
 import { PLAYER } from '../rules/tuning.js';
@@ -8,11 +9,14 @@ const BLINK_PER_SECOND = 12;
 // Fast enough to feel instant, slow enough that the coat and hat swing through the turn.
 const TURN_RADIANS_PER_SECOND = 14;
 
-/** The samurai: moves by intent, swings one forgiving slash, blinks while invulnerable. */
+/** The samurai: moves by intent, dashes, swings one forgiving slash, blinks while invulnerable. */
 export class Player {
   #model;
   #tuning;
   #health;
+  #dash;
+  #dashX = 0;
+  #dashZ = 1;
   #tracker = new SlashTracker();
   #facing = 0;
   #slashTime = null;
@@ -23,11 +27,14 @@ export class Player {
     this.#model = model;
     this.#tuning = tuning;
     this.#health = new Health(tuning.maxHealth, tuning.invulnerableSeconds);
+    this.#dash = new Dash(tuning.dash);
   }
 
   get position() { return this.#model.root.position; }
   get health() { return this.#health; }
   get isAlive() { return !this.#health.isDead; }
+  get isSlashing() { return this.#slashTime !== null; }
+  get isDashing() { return this.#dash.isActive; }
 
   get isStriking() {
     if (this.#slashTime === null) return false;
@@ -43,23 +50,26 @@ export class Player {
     this.#slashTime = null;
     this.#fallTime = 0;
     this.#health.reset();
+    this.#dash.reset();
     this.#model.setFacing(0);
     this.#model.setVisible(true);
   }
 
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, aimAt:{x:number,z:number}|null}} intent
+   * @param {{moveX:number, moveZ:number, slash:boolean, dash:boolean, aimAt:{x:number,z:number}|null}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
   update(dt, intent, constrain) {
     this.#clock += dt;
     this.#health.update(dt);
+    this.#dash.update(dt);
     if (!this.isAlive) {
       this.#fall(dt);
       return;
     }
-    if (intent.slash) this.#startSlash(intent.aimAt);
-    const speed = this.#move(dt, intent, constrain);
+    if (intent.dash) this.#startDash(intent);
+    if (intent.slash && !this.isDashing) this.#startSlash(intent.aimAt);
+    const speed = this.isDashing ? this.#dashMove(dt, constrain) : this.#move(dt, intent, constrain);
     this.#model.setFacing(this.#facing);
     this.#model.setVisible(!this.#health.isInvulnerable || Math.floor(this.#clock * BLINK_PER_SECOND) % 2 === 0);
     this.#animate(dt, speed);
@@ -75,7 +85,9 @@ export class Player {
     return inArc && this.#tracker.tryHit(enemy);
   }
 
+  /** A dash slips through strikes. Returns false when the hit did not land. */
   receiveHit() {
+    if (this.isDashing) return false;
     return this.#health.hit();
   }
 
@@ -88,6 +100,26 @@ export class Player {
     if (aimAt) this.#facing = angleTowards(this.position, aimAt);
     this.#slashTime = 0;
     this.#tracker.begin();
+  }
+
+  /** Dashes the way the stick points, or straight ahead when it is centred. Not mid-swing. */
+  #startDash({ moveX, moveZ }) {
+    if (this.isSlashing || !this.#dash.tryStart()) return;
+    const moving = moveX !== 0 || moveZ !== 0;
+    this.#dashX = moving ? moveX : Math.sin(this.#facing);
+    this.#dashZ = moving ? moveZ : Math.cos(this.#facing);
+    const length = Math.hypot(this.#dashX, this.#dashZ);
+    this.#dashX /= length;
+    this.#dashZ /= length;
+    this.#facing = Math.atan2(this.#dashX, this.#dashZ);
+  }
+
+  #dashMove(dt, constrain) {
+    const { speed } = this.#tuning.dash;
+    this.position.x += this.#dashX * speed * dt;
+    this.position.z += this.#dashZ * speed * dt;
+    constrain(this.position, this.#tuning.radius);
+    return speed;
   }
 
   #move(dt, { moveX, moveZ }, constrain) {

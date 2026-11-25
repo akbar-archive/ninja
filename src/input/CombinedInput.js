@@ -4,6 +4,8 @@
  *   consumeSlash(): boolean
  *   consumeStart(): boolean
  *   consumePause(): boolean
+ *   consumeDash(): boolean
+ *   consumeMute(): boolean
  *   consumeZoom(): number   wheel steps since the last call
  *
  * CombinedInput merges several sources (keyboard + touch) behind the same interface.
@@ -34,6 +36,8 @@ export class CombinedInput {
   consumeSlash() { return this.#any((source) => source.consumeSlash()); }
   consumeStart() { return this.#any((source) => source.consumeStart()); }
   consumePause() { return this.#any((source) => source.consumePause()); }
+  consumeDash() { return this.#any((source) => source.consumeDash()); }
+  consumeMute() { return this.#any((source) => source.consumeMute()); }
 
   consumeZoom() {
     return this.#sources.reduce((steps, source) => steps + source.consumeZoom(), 0);
@@ -44,6 +48,7 @@ export class CombinedInput {
     this.consumeSlash();
     this.consumeStart();
     this.consumePause();
+    this.consumeDash();
     this.consumeZoom();
   }
 

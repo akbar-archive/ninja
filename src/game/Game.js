@@ -2,7 +2,10 @@ import { chooseQuality } from '../render/quality.js';
 
 const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' });
 const START_POSITION = Object.freeze({ x: 0, z: 2 });
-const HITSTOP_SECONDS = 0.06;
+// Kills freeze the action briefly, longer as a combo builds; taking a hit freezes it too.
+const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, playerHit: 0.1 });
+// Every few chained kills the fight drops into slow motion for a moment.
+const SLOW_MOTION = Object.freeze({ everyCombo: 5, scale: 0.3, seconds: 0.6 });
 const GAME_OVER_DELAY_SECONDS = 1.2;
 const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 });
 const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, aimAt: null });
@@ -21,6 +24,11 @@ export class Game {
   #player;
   #pool;
   #sparks;
+  #gibs;
+  #factory;
+  #audio;
+  #combo;
+  #bestScore;
   #scenery;
   #hud;
   #screens;
@@ -31,6 +39,8 @@ export class Game {
   #state = State.TITLE;
   #battle = null;
   #hitstop = 0;
+  #slowMotionLeft = 0;
+  #clock = 0;
   #gameOverIn = 0;
   #gameOverShown = false;
   #stats = null;
@@ -44,6 +54,11 @@ export class Game {
     this.#player = deps.player;
     this.#pool = deps.pool;
     this.#sparks = deps.sparks;
+    this.#gibs = deps.gibs;
+    this.#factory = deps.factory;
+    this.#audio = deps.audio;
+    this.#combo = deps.combo;
+    this.#bestScore = deps.bestScore;
     this.#scenery = deps.scenery;
     this.#hud = deps.hud;
     this.#screens = deps.screens;
@@ -54,7 +69,7 @@ export class Game {
 
     this.#player.place(START_POSITION.x, START_POSITION.z);
     this.#cameraRig.startIntro();
-    this.#screens.showTitle();
+    this.#screens.showTitle(this.#bestScore.best);
   }
 
   resize({ width, height, devicePixelRatio }) {
@@ -72,8 +87,10 @@ export class Game {
   }
 
   frame(dt) {
+    this.#clock += dt;
     const zoom = this.#input.consumeZoom();
     if (zoom !== 0) this.#cameraRig.zoom(zoom);
+    if (this.#input.consumeMute()) this.#audio.toggleMute();
 
     if (this.#state === State.TITLE) this.#updateTitle(dt);
     else if (this.#state === State.PLAYING) this.#updatePlaying(dt);
@@ -84,7 +101,8 @@ export class Game {
     this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
-    this.#ascii.render(this.#scene, this.#camera);
+    this.#audio.update(dt, this.#state === State.PLAYING ? this.#battle.wave : 0);
+    this.#ascii.render(this.#scene, this.#camera, this.#clock);
   }
 
   #updateTitle(dt) {
@@ -120,20 +138,24 @@ export class Game {
     this.#gameOverShown = true;
     // Presses made while the samurai was falling must not skip the results.
     this.#input.drain();
-    this.#screens.showGameOver(this.#stats, () => {
+    const isNewBest = this.#bestScore.submit(this.#stats);
+    this.#screens.showGameOver(this.#stats, { isNewBest, best: this.#bestScore.best }, () => {
       if (this.#state === State.OVER) this.#startRun();
     });
   }
 
   #simulate(dt) {
     const step = this.#timestep.stepSeconds;
-    for (let steps = this.#timestep.advance(dt); steps > 0; steps--) {
+    this.#slowMotionLeft = Math.max(0, this.#slowMotionLeft - dt);
+    const scaled = this.#slowMotionLeft > 0 ? dt * SLOW_MOTION.scale : dt;
+    for (let steps = this.#timestep.advance(scaled); steps > 0; steps--) {
       if (this.#hitstop > 0) {
         this.#hitstop -= step;
         continue;
       }
       this.#battle.update(step);
       this.#sparks.update(step);
+      this.#gibs.update(step);
     }
   }
 
@@ -143,7 +165,9 @@ export class Game {
     this.#player.place(START_POSITION.x, START_POSITION.z);
     this.#timestep.reset();
     this.#hitstop = 0;
+    this.#slowMotionLeft = 0;
     this.#gameOverShown = false;
+    this.#combo.hide();
     this.#battle = this.#createBattle(this.#battleEvents());
     this.#state = State.PLAYING;
     this.#screens.hide();
@@ -152,17 +176,22 @@ export class Game {
 
   #battleEvents() {
     return {
-      onWaveStart: (wave) => this.#screens.showWaveBanner(wave),
-      onEnemyHit: (position, killed) => {
-        this.#sparks.burst(position);
-        this.#cameraRig.shake(killed ? SHAKE.killEnemy : SHAKE.hurtEnemy);
-        if (killed) this.#hitstop = HITSTOP_SECONDS;
+      onWaveStart: (wave) => {
+        this.#screens.showWaveBanner(wave);
+        this.#audio.waveStart();
       },
+      onSlash: () => this.#audio.slash(),
+      onDash: () => this.#audio.dash(),
+      onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),
+      onCombo: (count) => this.#onCombo(count),
       onPlayerHit: (position) => {
         this.#sparks.burst(position);
         this.#cameraRig.shake(SHAKE.hurtPlayer);
+        this.#hitstop = HITSTOP.playerHit;
+        this.#audio.playerHit();
       },
       onPlayerDefeated: (stats) => {
+        this.#audio.defeat();
         this.#state = State.OVER;
         this.#stats = stats;
         this.#gameOverIn = GAME_OVER_DELAY_SECONDS;
@@ -170,5 +199,30 @@ export class Game {
         this.#input.drain();
       },
     };
+  }
+  #onEnemyHit(enemy, killed) {
+    const { position } = enemy;
+    this.#sparks.burst(position);
+    this.#cameraRig.shake(killed ? SHAKE.killEnemy : SHAKE.hurtEnemy);
+    this.#audio.enemyHit(killed);
+    if (!killed) return;
+    this.#gibs.burst(position, this.#cutDirection(position), this.#factory.chunkColorsOf(enemy.kind));
+  }
+
+  #onCombo(count) {
+    this.#hitstop = HITSTOP.kill + HITSTOP.perCombo * Math.min(count - 1, HITSTOP.maxCombo);
+    this.#combo.show(count);
+    if (count < 2) return;
+    this.#audio.combo(count);
+    if (count % SLOW_MOTION.everyCombo === 0) this.#slowMotionLeft = SLOW_MOTION.seconds;
+  }
+
+  /** The blade travels from the samurai through the enemy; the halves fly that way. */
+  #cutDirection(position) {
+    const from = this.#player.position;
+    const x = position.x - from.x;
+    const z = position.z - from.z;
+    const length = Math.hypot(x, z);
+    return length > 0 ? { x: x / length, z: z / length } : { x: 0, z: 1 };
   }
 }

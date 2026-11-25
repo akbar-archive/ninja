@@ -4,8 +4,8 @@ const COPY = Object.freeze({
   title: 'ASCII SAMURAI',
   start: { touch: 'Tap to start', desktop: 'Press any key' },
   controls: {
-    touch: 'Left thumb moves &middot; SLASH strikes',
-    desktop: 'WASD or arrows move &middot; SPACE or click slashes',
+    touch: 'Left thumb moves &middot; SLASH strikes &middot; DASH dodges',
+    desktop: 'WASD move &middot; SPACE / click slash &middot; SHIFT / right-click dash &middot; M mute',
   },
   resume: { touch: 'Tap to resume', desktop: 'Press any key' },
   rotate: 'Rotate your phone for the best view',
@@ -27,10 +27,12 @@ export class Screens {
     this.#rotateHint.textContent = COPY.rotate;
   }
 
-  showTitle() {
+  /** @param {{wave:number, defeated:number}|null} best */
+  showTitle(best) {
     this.#showPanel(`
       <h1>${COPY.title}</h1>
       <p class="blink">${COPY.start[this.#device]}</p>
+      ${best ? `<p class="hint">Best: ${describe(best)}</p>` : ''}
       <p class="hint">${COPY.controls[this.#device]}</p>`);
   }
 
@@ -38,11 +40,12 @@ export class Screens {
     this.#showPanel(`<h2>PAUSED</h2><p class="blink">${COPY.resume[this.#device]}</p>`);
   }
 
-  showGameOver({ wave, defeated }, onPlayAgain) {
+  showGameOver({ wave, defeated }, { isNewBest, best }, onPlayAgain) {
     this.#showPanel(`
       <h1>FALLEN</h1>
-      <p>Waves survived: ${Math.max(0, wave - 1)}</p>
+      <p>Waves survived: ${wavesSurvived(wave)}</p>
       <p>Foes defeated: ${defeated}</p>
+      ${isNewBest ? '<p class="new-best">NEW BEST</p>' : `<p class="hint">Best: ${describe(best)}</p>`}
       <button type="button" class="play-again">Play again</button>`);
     const button = this.#panel.querySelector('.play-again');
     button.addEventListener('click', onPlayAgain, { once: true });
@@ -77,3 +80,6 @@ export class Screens {
     return element;
   }
 }
+
+const wavesSurvived = (wave) => Math.max(0, wave - 1);
+const describe = ({ wave, defeated }) => `${wavesSurvived(wave)} waves &middot; ${defeated} foes`;

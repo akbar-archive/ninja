@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { Coat } from './Coat.js';
+import { SlashTrail } from './SlashTrail.js';
 
 const STRIDE_PER_UNIT = 2;
 const LEG_SWING = 0.45;
@@ -11,7 +12,6 @@ const FLASH_SECONDS = 0.12;
 const ROBE_GLOW = 0.25;
 const HAT_GLOW = 0.45;
 const RIM_GLOW = 1.0;
-const TRAIL_OPACITY = 0.85;
 const SHOULDER = Object.freeze({ x: 0.3, y: 1.56 });
 const HAND_DROP = 0.62;
 const WAIST_Y = 1.18;
@@ -90,7 +90,7 @@ export class HumanoidModel {
       grip: new THREE.BoxGeometry(0.045, 0.26, 0.045),
       guard: new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10),
       blade: new THREE.BoxGeometry(0.035, 1.05, 0.012),
-      trail: new THREE.RingGeometry(0.8, 2.3, 24, 1, Math.PI + 0.35, Math.PI - 0.7).rotateX(-Math.PI / 2),
+      trail: SlashTrail.createGeometry(),
     };
   }
 
@@ -105,7 +105,7 @@ export class HumanoidModel {
       }),
       rim: new THREE.MeshLambertMaterial({ color: hat, emissive: hat, emissiveIntensity: RIM_GLOW }),
       blade: new THREE.MeshLambertMaterial({ color: blade, emissive: blade, emissiveIntensity: 0.35 }),
-      trail: new THREE.MeshBasicMaterial({ color: blade, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+      trailColor: blade,
     };
   }
 
@@ -123,7 +123,7 @@ export class HumanoidModel {
     this.#swordArm = this.#buildArm(-SHOULDER.x, geometry, materials.trim);
     this.#freeArm = this.#buildArm(SHOULDER.x, geometry, materials.trim);
     this.#sword = this.#buildSword(geometry, materials);
-    this.#trail = this.#buildTrail(geometry, materials);
+    this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
   }
 
   get root() { return this.#root; }
@@ -149,7 +149,7 @@ export class HumanoidModel {
     this.#motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
     const swing = this.#walk(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
-    this.#trail.visible = false;
+    this.#trail.show(action === 'slash' ? progress : null);
     this.#sword.rotation.x = POSE.idleSwordTilt;
     this.#swordArm.rotation.set(POSE.idleArmPitch + swing * 0.15, 0, 0);
 
@@ -199,8 +199,6 @@ export class HumanoidModel {
     this.#swordArm.rotation.set(POSE.slashArmPitch, THREE.MathUtils.lerp(POSE.slashYawFrom, POSE.slashYawTo, eased), 0);
     this.#sword.rotation.x = 0.1;
     this.#body.rotation.y = THREE.MathUtils.lerp(-0.5, 0.5, eased);
-    this.#trail.visible = true;
-    this.#trail.material.opacity = Math.sin(progress * Math.PI) * TRAIL_OPACITY;
   }
 
   #poseWindup(progress) {
@@ -268,14 +266,6 @@ export class HumanoidModel {
     this.#mesh(hand, geometry.guard, materials.trim, 0, -0.14, 0);
     this.#mesh(hand, geometry.blade, materials.blade, 0, -0.67, 0);
     return hand;
-  }
-
-  #buildTrail(geometry, materials) {
-    const trail = new THREE.Mesh(geometry.trail, materials.trail.clone());
-    trail.position.y = 1.2;
-    trail.visible = false;
-    this.#root.add(trail);
-    return trail;
   }
 
   #pivot(parent, x, y, z) {

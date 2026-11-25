@@ -2,9 +2,8 @@ import { EnemyBrain } from '../rules/EnemyBrain.js';
 import { angleTowards, isInSlashArc } from '../rules/geometry.js';
 import { Health } from '../rules/Health.js';
 
-const DEATH_SECONDS = 0.9;
 const BRAIN_ACTIONS = Object.freeze({ approach: 'none', windup: 'windup', strike: 'strike', recover: 'none' });
-const State = Object.freeze({ INACTIVE: 'inactive', ALIVE: 'alive', DYING: 'dying' });
+const State = Object.freeze({ INACTIVE: 'inactive', ALIVE: 'alive' });
 
 /**
  * One soldier or dog. The kind's tuning decides speed, hits and attack shape;
@@ -18,7 +17,6 @@ export class Enemy {
   #health;
   #state = State.INACTIVE;
   #facing = 0;
-  #fallTime = 0;
   #landedStrikeId = 0;
 
   constructor({ kind, tuning, model }) {
@@ -42,7 +40,6 @@ export class Enemy {
     this.#brain.reset();
     this.#health.reset();
     this.#state = State.ALIVE;
-    this.#fallTime = 0;
     this.#landedStrikeId = this.#brain.strikeId;
     this.#model.setVisible(true);
   }
@@ -52,22 +49,21 @@ export class Enemy {
     this.#model.setVisible(false);
   }
 
-  /** @returns {'hurt'|'killed'|'ignored'} */
+  /**
+   * A killing blow removes the body at once; the presentation breaks it into flying chunks.
+   * @returns {'hurt'|'killed'|'ignored'}
+   */
   takeHit() {
     if (!this.isAlive || !this.#health.hit()) return 'ignored';
     this.#model.flash();
     if (!this.#health.isDead) return 'hurt';
-    this.#state = State.DYING;
+    this.deactivate();
     return 'killed';
   }
 
   /** Advances one step. Returns true when this enemy's strike landed on the player. */
   update(dt, player, constrain) {
     if (this.#state === State.INACTIVE) return false;
-    if (this.#state === State.DYING) {
-      this.#fall(dt);
-      return false;
-    }
 
     const distance = Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
     this.#brain.update(dt, player.isAlive ? distance : Infinity);
@@ -101,12 +97,5 @@ export class Enemy {
     if (!inArc) return false;
     this.#landedStrikeId = brain.strikeId;
     return player.receiveHit();
-  }
-
-  #fall(dt) {
-    this.#fallTime += dt;
-    const progress = Math.min(1, this.#fallTime / DEATH_SECONDS);
-    this.#model.animate(dt, 0, 'fall', progress);
-    if (progress >= 1) this.deactivate();
   }
 }

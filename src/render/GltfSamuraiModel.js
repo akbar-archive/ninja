@@ -3,6 +3,7 @@ import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { GaitMixer } from './GaitMixer.js';
 import { greyscaleTexture } from './greyscaleTexture.js';
+import { SlashTrail } from './SlashTrail.js';
 
 // Same height as the procedural figures, so collision, camera and reach stay tuned.
 const TARGET_HEIGHT = 2.1;
@@ -14,8 +15,6 @@ const GLOW = 0.9;
 const COLOR = 0xffffff;
 const FLASH_SECONDS = 0.12;
 const FLASH_GLOW = 2.5;
-const TRAIL_OPACITY = 0.85;
-const TRAIL_HEIGHT = 1.2;
 const BREATH = Object.freeze({ perSecond: 1.6, pitch: 0.025 });
 const MOTION = Object.freeze({ leanPerSpeed: 0.035, rollPerTurnRate: 0.025, maxRoll: 0.12 });
 const LEAN_SPRING = Object.freeze({ stiffness: 45, damping: 7 });
@@ -81,7 +80,7 @@ export class GltfSamuraiModel {
     this.#bones = findBones(rig);
     this.#gait = new GaitMixer(rig, asset.animations, GAIT);
     this.#sword = this.#buildSword(geometry, materials);
-    this.#trail = this.#buildTrail(geometry, materials);
+    this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
   }
 
   get root() { return this.#root; }
@@ -108,7 +107,7 @@ export class GltfSamuraiModel {
     this.#gait.update(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
-    this.#trail.visible = false;
+    this.#trail.show(action === 'slash' ? progress : null);
 
     this.#breathe(moveSpeed);
     if (action === 'slash') this.#poseSlash(progress);
@@ -129,8 +128,6 @@ export class GltfSamuraiModel {
     this.#turnBone(this.#bones.spine, Y_AXIS, THREE.MathUtils.lerp(-SLASH.spineTwist, SLASH.spineTwist, eased));
     // Raise the arm forward, then sweep it across the body: yaw applied after pitch, both in body space.
     this.#turnBone(this.#bones.arm, Y_AXIS, THREE.MathUtils.lerp(SLASH.yawFrom, SLASH.yawTo, eased), X_AXIS, SLASH.armPitch);
-    this.#trail.visible = true;
-    this.#trail.material.opacity = Math.sin(progress * Math.PI) * TRAIL_OPACITY;
   }
 
   #poseFall(progress) {
@@ -212,14 +209,6 @@ export class GltfSamuraiModel {
     }
     this.#body.add(sword);
     return sword;
-  }
-
-  #buildTrail(geometry, materials) {
-    const trail = new THREE.Mesh(geometry.trail, materials.trail.clone());
-    trail.position.y = TRAIL_HEIGHT;
-    trail.visible = false;
-    this.#root.add(trail);
-    return trail;
   }
 }
 

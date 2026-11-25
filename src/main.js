@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { EnemyPool } from './actors/EnemyPool.js';
 import { Player } from './actors/Player.js';
+import { GameAudio } from './audio/GameAudio.js';
+import { Synth } from './audio/Synth.js';
+import { BestScore } from './game/BestScore.js';
 import { Battle } from './game/Battle.js';
 import { Game } from './game/Game.js';
 import { CombinedInput } from './input/CombinedInput.js';
@@ -11,10 +14,12 @@ import { StickTracker } from './input/StickTracker.js';
 import { TouchControls } from './input/TouchControls.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
+import { Gibs } from './render/Gibs.js';
 import { ModelFactory } from './render/ModelFactory.js';
 import { Sparks } from './render/Sparks.js';
 import { FixedTimestep } from './rules/FixedTimestep.js';
 import { createRandom } from './rules/random.js';
+import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { Hud } from './ui/Hud.js';
 import { Screens } from './ui/Screens.js';
@@ -44,6 +49,11 @@ scene.add(samurai.root);
 const player = new Player({ model: samurai });
 const pool = new EnemyPool({ scene, factory });
 const sparks = new Sparks(scene);
+const gibs = new Gibs(scene);
+ascii.addDetail(gibs.root);
+const audio = new GameAudio(new Synth(new AudioContext()));
+// Browsers keep audio silent until the first gesture; the first key or tap starts it.
+for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => audio.unlock(), { capture: true });
 const cameraRig = new CameraRig(camera);
 
 const touch = new TouchControls(byId('touch'), new StickTracker());
@@ -60,6 +70,11 @@ const game = new Game({
   player,
   pool,
   sparks,
+  gibs,
+  factory,
+  audio,
+  combo: new ComboDisplay(byId('screens')),
+  bestScore: new BestScore(window.localStorage),
   scenery: village,
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
   screens: new Screens(byId('screens'), { isTouch }),
