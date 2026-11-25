@@ -13,6 +13,8 @@ const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 
 const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
+// A troll's two-handed smash: a shockwave across the ground and a jolt, felt even far away.
+const SLAM = Object.freeze({ ringStrength: 0.8, ringRadius: 4, shake: 0.3 });
 const STANDING_STILL = Object.freeze({
   moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
 });
@@ -243,6 +245,11 @@ export class Game {
         this.#cameraRig.shake(SHAKE.hurtPlayer);
         this.#hitstop = HITSTOP.playerHit;
         this.#audio.playerHit();
+      },
+      onEnemySlam: (at) => {
+        this.#rings.burst(at, SLAM.ringStrength, SLAM.ringRadius);
+        this.#cameraRig.shake(SLAM.shake);
+        this.#audio.slam();
       },
       onPlayerDefeated: (stats) => {
         this.#audio.defeat();

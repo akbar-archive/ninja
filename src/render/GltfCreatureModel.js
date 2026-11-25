@@ -11,12 +11,14 @@ import { GaitMixer } from './GaitMixer.js';
 const NINJA_HEIGHT = 2.1;
 const NINJA_GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
 const BONES = Object.freeze({ spine: 'Spine01', arm: 'RightArm' });
+const TWO_HANDED_BONES = Object.freeze({ ...BONES, otherArm: 'LeftArm' });
 const FLASH_SECONDS = 0.12;
 // Emissive colour scale during a hit flash (FigureShade owns the intensity).
 const FLASH_LEVEL = 4;
 const MOTION = Object.freeze({ leanPerSpeed: 0.03, rollPerTurnRate: 0.02, maxRoll: 0.1 });
 const LEAN_SPRING = Object.freeze({ stiffness: 40, damping: 7 });
-// The attack: the right arm rises overhead with the torso drawn back, then chops down as the body follows.
+// The attack: the right arm (both arms, two-handed) rises overhead with the torso drawn back,
+// then chops down as the body follows. Pitching about the body's x axis mirrors itself, so both arms share it.
 const ATTACK = Object.freeze({ raisedArmPitch: -2.7, chopArmPitch: -0.5, windupLean: -0.18, strikeLean: 0.3 });
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -24,7 +26,7 @@ const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
  * An enemy as a rigged, animated mesh (goblin, troll): walk and run blended by speed, leaning and banking,
- * and a two-beat overhead attack (wind-up, chop) posed on the arm and spine. Faces +z at rotation 0.
+ * and a two-beat overhead attack (wind-up, chop) posed on the arm (or both arms) and spine. Faces +z at rotation 0.
  * Many can share one loaded asset: each gets its own copy of the bones and its own material.
  */
 export class GltfCreatureModel {
@@ -32,6 +34,7 @@ export class GltfCreatureModel {
   #body = new THREE.Group();
   #gait;
   #bones;
+  #arms;
   #poser;
   #material;
   #shade;
@@ -41,9 +44,10 @@ export class GltfCreatureModel {
 
   /**
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]}} asset a loaded glTF (left untouched)
-   * @param {{name: string, height: number, glow: number}} look how tall it stands and how much it glows in the dark
+   * @param {{name: string, height: number, glow: number, twoHanded?: boolean}} look how tall it stands,
+   *   how much it glows in the dark, and whether it attacks with both arms
    */
-  constructor(asset, { name, height, glow }) {
+  constructor(asset, { name, height, glow, twoHanded = false }) {
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
     this.#root.add(this.#body);
@@ -54,7 +58,8 @@ export class GltfCreatureModel {
     // would collapse to a point and the scale would explode.
     rig.scale.multiplyScalar(height / heightOf(asset.scene));
     this.#body.add(rig);
-    this.#bones = findBones(rig, BONES, name);
+    this.#bones = findBones(rig, twoHanded ? TWO_HANDED_BONES : BONES, name);
+    this.#arms = twoHanded ? [this.#bones.arm, this.#bones.otherArm] : [this.#bones.arm];
     this.#poser = new BonePoser(this.#body, Object.values(this.#bones));
     const stride = height / NINJA_HEIGHT;
     this.#gait = new GaitMixer(rig, asset.animations, {
@@ -97,13 +102,14 @@ export class GltfCreatureModel {
 
   #poseWindup(progress) {
     const eased = easeOutCubic(progress);
-    this.#poser.turn(this.#bones.arm, X_AXIS, ATTACK.raisedArmPitch * eased);
+    for (const arm of this.#arms) this.#poser.turn(arm, X_AXIS, ATTACK.raisedArmPitch * eased);
     this.#poser.turn(this.#bones.spine, X_AXIS, ATTACK.windupLean * eased);
   }
 
   #poseStrike(progress) {
     const eased = easeOutCubic(progress);
-    this.#poser.turn(this.#bones.arm, X_AXIS, THREE.MathUtils.lerp(ATTACK.raisedArmPitch, ATTACK.chopArmPitch, eased));
+    const armPitch = THREE.MathUtils.lerp(ATTACK.raisedArmPitch, ATTACK.chopArmPitch, eased);
+    for (const arm of this.#arms) this.#poser.turn(arm, X_AXIS, armPitch);
     this.#poser.turn(this.#bones.spine, X_AXIS, THREE.MathUtils.lerp(ATTACK.windupLean, ATTACK.strikeLean, eased));
   }
 

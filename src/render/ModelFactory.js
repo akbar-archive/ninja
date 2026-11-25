@@ -10,7 +10,8 @@ const NINJA_PALETTE = Object.freeze({ robe: 0x8c8c8c, trim: 0x161616, hat: 0xd8d
 const ENEMY_LOOKS = Object.freeze({
   // Goblins are small and dark-skinned: a stronger glow keeps them from melting into the ground.
   goblin: Object.freeze({ name: 'Goblin', height: 1.35, glow: 0.6 }),
-  troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3 }),
+  // Trolls smash with both fists overhead.
+  troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3, twoHanded: true }),
 });
 const NINJA_HEIGHT = 2.1;
 // Chunks of a cut body: its average texture colour, plus a darker shade of it.

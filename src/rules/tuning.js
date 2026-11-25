@@ -38,6 +38,8 @@ export const ENEMY_KINDS = Object.freeze({
   troll: Object.freeze({
     hits: 3, speed: 1.9, radius: 0.85, attackRange: 2.4, reach: 2.9, halfAngle: 1.1,
     windupSeconds: 0.95, strikeSeconds: 0.3, recoverSeconds: 1.1, lungeSpeed: 0,
+    // Its two-handed smash shakes the ground where it lands.
+    slams: true,
   }),
 });
 

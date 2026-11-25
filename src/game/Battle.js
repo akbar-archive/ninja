@@ -29,6 +29,7 @@ export class Battle {
   #defeated = 0;
   #defeatReported = false;
   #alive = [];
+  #slamPoint = { x: 0, y: 0, z: 0 };
   #combo = new Combo(COMBO_WINDOW_SECONDS);
   #intent = {
     moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
@@ -41,7 +42,7 @@ export class Battle {
   /**
    * @param {{onWaveStart(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
    *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number),
-   *          onPlayerHit(position), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
+   *          onPlayerHit(position), onEnemySlam(at), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
    */
   constructor({ player, pool, input, cameraRig, random, events }) {
     this.#player = player;
@@ -73,6 +74,7 @@ export class Battle {
 
     for (const enemy of this.#pool.all) {
       if (enemy.update(dt, this.#player, constrainToCourtyard)) this.#events.onPlayerHit(this.#player.position);
+      if (enemy.takeSlam(this.#slamPoint)) this.#events.onEnemySlam(this.#slamPoint);
     }
     this.#separateBodies();
 

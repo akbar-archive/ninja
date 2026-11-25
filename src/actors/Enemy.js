@@ -7,6 +7,8 @@ const State = Object.freeze({ INACTIVE: 'inactive', ALIVE: 'alive' });
 // Routes are re-planned a few times a second (the player keeps moving), or as soon as a waypoint is reached.
 const ROUTE_SECONDS = 0.25;
 const WAYPOINT_REACHED = 0.3;
+// A smash lands this share of the reach in front of the body (the fists, not the tip of the arc).
+const SLAM_REACH_SHARE = 0.6;
 
 /**
  * One goblin or troll. The kind's tuning decides speed, hits and attack shape;
@@ -25,6 +27,7 @@ export class Enemy {
   #facing = 0;
   #speedScale = 1;
   #landedStrikeId = 0;
+  #slammedStrikeId = 0;
   #heldFor = 0;
   // Counts spawns, so something aimed at one life of a pooled enemy never lands on the next.
   #life = 0;
@@ -57,6 +60,7 @@ export class Enemy {
     this.#health.reset();
     this.#state = State.ALIVE;
     this.#landedStrikeId = this.#brain.strikeId;
+    this.#slammedStrikeId = this.#brain.strikeId;
     this.#heldFor = 0;
     this.#life++;
     this.#model.setShade(false);
@@ -95,6 +99,20 @@ export class Enemy {
     if (!this.#health.isDead) return 'hurt';
     this.deactivate();
     return 'killed';
+  }
+
+  /**
+   * True once as each smash of a slamming kind (the troll) comes down; `out` gets where it hits the ground,
+   * a little short of its reach in front of it.
+   */
+  takeSlam(out) {
+    const brain = this.#brain;
+    if (!this.#tuning.slams || !this.isAlive || !brain.isStriking || brain.strikeId === this.#slammedStrikeId) return false;
+    this.#slammedStrikeId = brain.strikeId;
+    const ahead = this.#tuning.reach * SLAM_REACH_SHARE;
+    out.x = this.position.x + Math.sin(this.#facing) * ahead;
+    out.z = this.position.z + Math.cos(this.#facing) * ahead;
+    return true;
   }
 
   /** Advances one step. Returns true when this enemy's strike landed on the player. */

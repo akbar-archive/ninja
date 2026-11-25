@@ -59,6 +59,12 @@ export class GameAudio {
     this.#synth.tone({ type: 'triangle', from: 1900, to: 1400, gain: 0.1, duration: 0.3 });
   }
 
+  /** A troll's smash hits the ground: a deep, rolling thud. */
+  slam() {
+    this.#synth.tone({ type: 'sine', from: 75, to: 26, gain: 0.85, duration: 0.5 });
+    this.#synth.noise({ filter: 'lowpass', from: 700, to: 70, gain: 0.5, duration: 0.32 });
+  }
+
   playerHit() {
     this.#synth.tone({ type: 'square', from: 220, to: 70, gain: 0.16, duration: 0.35 });
     this.#synth.noise({ filter: 'lowpass', from: 900, to: 120, gain: 0.4, duration: 0.25 });
