@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CombinedInput } from '../src/input/CombinedInput.js';
+
+const fake = (axis, overrides = {}) => ({
+  moveAxis: () => axis,
+  consumeSlash: () => false,
+  consumeStart: () => false,
+  consumePause: () => false,
+  consumeZoom: () => 0,
+  ...overrides,
+});
+
+test('move axes sum and clamp to unit length', () => {
+  const combined = new CombinedInput([fake({ x: 1, y: 0 }), fake({ x: 0, y: 1 })]);
+  const axis = combined.moveAxis();
+  assert.ok(Math.abs(Math.hypot(axis.x, axis.y) - 1) < 1e-9);
+});
+
+test('consume drains every source', () => {
+  let drained = 0;
+  const source = () => fake({ x: 0, y: 0 }, { consumeSlash: () => { drained++; return true; } });
+  assert.equal(new CombinedInput([source(), source()]).consumeSlash(), true);
+  assert.equal(drained, 2);
+});
