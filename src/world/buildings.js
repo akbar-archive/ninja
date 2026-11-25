@@ -8,19 +8,22 @@ import { createRoofGeometry, place } from './place.js';
 const HALL_ROOF_OVERHANG = 1.2;
 const FLAT = Object.freeze({ castShadow: false });
 
-/** The temple hall: walls, roof, glowing arched windows, a door and a pillared porch. */
+/** The temple hall: walls, roof, glowing arched windows, a door and a pillared porch. Returns its group. */
 export function buildHall(scene, materials) {
   const { wall, roof, door } = materials;
-  place(scene, new THREE.BoxGeometry(HALL.width, HALL.wallHeight, HALL.depth), wall,
+  const hall = new THREE.Group();
+  place(hall, new THREE.BoxGeometry(HALL.width, HALL.wallHeight, HALL.depth), wall,
     [0, HALL.wallHeight / 2, HALL.centerZ], { receiveShadow: true });
   const roofGeometry = createRoofGeometry(
     HALL.width + HALL_ROOF_OVERHANG * 2, HALL.depth + HALL_ROOF_OVERHANG * 2, HALL.roofHeight);
-  place(scene, roofGeometry, roof, [0, HALL.wallHeight, HALL.centerZ]);
+  place(hall, roofGeometry, roof, [0, HALL.wallHeight, HALL.centerZ]);
 
   const frontZ = HALL.centerZ + HALL.depth / 2 + 0.02;
-  for (const x of HALL.windowXs) addArchedWindow(scene, materials, x, frontZ);
-  place(scene, new THREE.PlaneGeometry(2.4, 3.6), door, [0, 1.8, frontZ], FLAT);
-  addPorch(scene, materials, frontZ);
+  for (const x of HALL.windowXs) addArchedWindow(hall, materials, x, frontZ);
+  place(hall, new THREE.PlaneGeometry(2.4, 3.6), door, [0, 1.8, frontZ], FLAT);
+  addPorch(hall, materials, frontZ);
+  scene.add(hall);
+  return hall;
 }
 
 function addArchedWindow(scene, { glass, mullion }, x, z) {
@@ -41,7 +44,7 @@ function addPorch(scene, { porch, pillar, roof }, frontZ) {
   place(scene, new THREE.BoxGeometry(width + 0.6, 0.35, 0.4), roof, [0, wallHeight - 0.1, postZ]);
 }
 
-/** A village house: plain walls, a pitched roof, a door and two warm windows on the front. */
+/** A village house: plain walls, a pitched roof, a door and two warm windows on the front. Returns its group. */
 export function buildHouse(scene, materials, { x, z, width, depth, facing }) {
   const { wallHeight, roofHeight, roofOverhang } = HOUSE_STYLE;
   const house = new THREE.Group();
@@ -56,6 +59,7 @@ export function buildHouse(scene, materials, { x, z, width, depth, facing }) {
   const pane = new THREE.PlaneGeometry(1, 0.8);
   for (const side of [-1, 1]) place(house, pane, materials.glass, [side * width * 0.3, 1.7, front], FLAT);
   scene.add(house);
+  return house;
 }
 
 /** The plaza well: a stone ring under a small roof on two posts. */
@@ -69,14 +73,17 @@ export function buildWell(scene, { stone, wood, roof, water }) {
   place(scene, createRoofGeometry(radius * 2.6, 1.6, 0.7), roof, [x, 2.2, z]);
 }
 
-/** The torii at the south entrance: two red pillars, a tie beam and a wide double lintel. */
+/** The torii at the south entrance: two red pillars, a tie beam and a wide double lintel. Returns its group. */
 export function buildTorii(scene, { torii, roof }) {
   const { x, z, halfSpan, height } = TORII;
+  const gate = new THREE.Group();
   const pillar = new THREE.CylinderGeometry(0.22, 0.26, height, 10);
-  for (const side of [-1, 1]) place(scene, pillar, torii, [x + side * halfSpan, height / 2, z]);
-  place(scene, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.22, 0.3), torii, [x, height - 0.9, z]);
-  place(scene, new THREE.BoxGeometry(halfSpan * 2 + 1.8, 0.3, 0.45), torii, [x, height, z]);
-  place(scene, new THREE.BoxGeometry(halfSpan * 2 + 2.2, 0.14, 0.55), roof, [x, height + 0.2, z]);
+  for (const side of [-1, 1]) place(gate, pillar, torii, [x + side * halfSpan, height / 2, z]);
+  place(gate, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.22, 0.3), torii, [x, height - 0.9, z]);
+  place(gate, new THREE.BoxGeometry(halfSpan * 2 + 1.8, 0.3, 0.45), torii, [x, height, z]);
+  place(gate, new THREE.BoxGeometry(halfSpan * 2 + 2.2, 0.14, 0.55), roof, [x, height + 0.2, z]);
+  scene.add(gate);
+  return gate;
 }
 
 /** Wooden bridges over the stream, with posts along both rails. */

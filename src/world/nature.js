@@ -64,29 +64,33 @@ function scatter(scene, geometry, material, count, startZ, heightJitter) {
   scene.add(mesh);
 }
 
-/** Dense bamboo in the north corners: tall thin stalks, one instanced draw call for all of them. */
+/**
+ * Dense bamboo in the north corners: tall thin stalks, one instanced draw call per grove
+ * (separate, so each grove can turn see-through on its own). Returns the groves.
+ */
 export function buildBamboo(scene, materials) {
-  const count = BAMBOO.stalksPerGrove * BAMBOO_GROVES.length;
-  const stalks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(BAMBOO.radius, BAMBOO.radius * 1.2, 1, 6).translate(0, 0.5, 0), materials.bamboo, count);
+  const stalk = new THREE.CylinderGeometry(BAMBOO.radius, BAMBOO.radius * 1.2, 1, 6).translate(0, 0.5, 0);
+  return BAMBOO_GROVES.map((grove) => buildGrove(scene, stalk, materials.bamboo, grove));
+}
+
+function buildGrove(scene, geometry, material, [x, z, halfX, halfZ]) {
+  const stalks = new THREE.InstancedMesh(geometry, material, BAMBOO.stalksPerGrove);
   const matrix = new THREE.Matrix4();
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const position = new THREE.Vector3();
   const lean = new THREE.Euler();
-  let i = 0;
-  for (const [x, z, halfX, halfZ] of BAMBOO_GROVES) {
-    for (let n = 0; n < BAMBOO.stalksPerGrove; n++) {
-      position.set(x + (Math.random() * 2 - 1) * halfX, 0, z + (Math.random() * 2 - 1) * halfZ);
-      // Stalks lean a little, never all the same way.
-      rotation.setFromEuler(lean.set((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12));
-      const height = BAMBOO.minHeight + Math.random() * (BAMBOO.maxHeight - BAMBOO.minHeight);
-      scale.set(1, height, 1);
-      stalks.setMatrixAt(i++, matrix.compose(position, rotation, scale));
-    }
+  for (let i = 0; i < BAMBOO.stalksPerGrove; i++) {
+    position.set(x + (Math.random() * 2 - 1) * halfX, 0, z + (Math.random() * 2 - 1) * halfZ);
+    // Stalks lean a little, never all the same way.
+    rotation.setFromEuler(lean.set((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12));
+    const height = BAMBOO.minHeight + Math.random() * (BAMBOO.maxHeight - BAMBOO.minHeight);
+    scale.set(1, height, 1);
+    stalks.setMatrixAt(i, matrix.compose(position, rotation, scale));
   }
   stalks.castShadow = true;
   scene.add(stalks);
+  return stalks;
 }
 
 /** A low wooden fence on the east, west and north edges marks where the village ends. */

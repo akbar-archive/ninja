@@ -18,20 +18,6 @@ export function isInSlashArc({ origin, facingAngle, target, reach, halfAngle }) 
   return Math.abs(wrappedOffset) <= halfAngle;
 }
 
-/** The candidate whose `position` is closest to `origin` within `reach`, or null. */
-export function nearestWithin(origin, candidates, reach) {
-  let nearest = null;
-  let nearestDistance = reach;
-  for (const candidate of candidates) {
-    const distance = Math.hypot(candidate.position.x - origin.x, candidate.position.z - origin.z);
-    if (distance <= nearestDistance) {
-      nearest = candidate;
-      nearestDistance = distance;
-    }
-  }
-  return nearest;
-}
-
 /** Rotates `current` toward `target` by at most `maxStep` radians, the short way round. */
 export function turnTowards(current, target, maxStep) {
   const offset = Math.atan2(Math.sin(target - current), Math.cos(target - current));

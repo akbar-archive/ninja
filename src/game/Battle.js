@@ -1,6 +1,5 @@
 import { constrainCircle } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
-import { nearestWithin } from '../rules/geometry.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
 import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
@@ -24,7 +23,7 @@ export class Battle {
   #defeatReported = false;
   #alive = [];
   #combo = new Combo(COMBO_WINDOW_SECONDS);
-  #intent = { moveX: 0, moveZ: 0, slash: false, dash: false, aimAt: null };
+  #intent = { moveX: 0, moveZ: 0, slash: false, dash: false };
 
   /**
    * @param {{onWaveStart(wave:number), onSlash(), onDash(), onEnemyHit(enemy, killed:boolean),
@@ -95,10 +94,8 @@ export class Battle {
     intent.moveX = forward.x * axis.y + right.x * axis.x;
     intent.moveZ = forward.z * axis.y + right.z * axis.x;
     intent.slash = this.#input.consumeSlash();
+    // No aim assist: the slash goes where the samurai faces, so turning to meet a threat is the player's job.
     intent.dash = this.#input.consumeDash();
-    intent.aimAt = intent.slash
-      ? nearestWithin(this.#player.position, this.#alive, PLAYER.aimAssistReach)?.position ?? null
-      : null;
     return intent;
   }
 

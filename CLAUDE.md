@@ -40,7 +40,9 @@ Reference look: `ninja-game.mp4` (720x1280, 17 s). **Never delete or move it** (
 - Class-based, small single-purpose classes, dependencies injected, named constants (no magic numbers), comments explain why.
 - Put new pure logic in `rules/` with a test; keep Three.js out of it.
 - Enemies route with `rules/Navigator.js`. Waypoints are generated at obstacle corners and the visibility graph is built once; Enemy re-plans every 0.25 s. If you add an obstacle in layout.js, the routes follow automatically. A test checks that the stream is only crossed at bridges.
-- The player is drawn on top (`ascii.keepOnTop`, HERO_LAYER) so buildings never hide it. Enemies hide behind walls (the depth pre-pass).
+- See-through scenery: `render/SeeThrough.js` fades any occluder (Village.occluders: hall, houses, torii, each bamboo grove, trees) that stands between the camera and the samurai or an enemy, to 45% opacity. Faded objects move to `SEE_THROUGH_LAYER`, which the depth pre-pass skips, so enemies behind them show. Each occluder gets its own material copies. A new tall building must be returned by its builder and added to `occluders`.
+- The player is also drawn on top (`ascii.keepOnTop`, HERO_LAYER) as a fallback, so nothing ever hides it.
+- No aim assist: the slash goes where the samurai faces. Auto-turning toward the nearest enemy was tried and rejected as too easy.
 - Performance: pool objects, no allocation per frame, Lambert materials, ≤3 point lights, shadows only on non-touch.
 
 ## Visual rules (from user feedback)

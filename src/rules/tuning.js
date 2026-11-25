@@ -7,7 +7,6 @@ export const PLAYER = Object.freeze({
   strikeWindow: Object.freeze([0.2, 0.7]),
   reach: 2.6,
   halfAngle: 1.75,
-  aimAssistReach: 3.6,
   radius: 0.45,
   maxHealth: 5,
   invulnerableSeconds: 1.0,

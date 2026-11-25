@@ -17,6 +17,7 @@ import { CameraRig } from './render/CameraRig.js';
 import { Gibs } from './render/Gibs.js';
 import { ImpactRings } from './render/ImpactRings.js';
 import { ModelFactory } from './render/ModelFactory.js';
+import { SeeThrough } from './render/SeeThrough.js';
 import { Sparks } from './render/Sparks.js';
 import { Stains } from './render/Stains.js';
 import { FixedTimestep } from './rules/FixedTimestep.js';
@@ -85,6 +86,7 @@ const game = new Game({
   gibs,
   rings: new ImpactRings(scene),
   stains: new Stains(scene),
+  seeThrough: new SeeThrough(camera, village.occluders),
   miniMap: new MiniMap(byId('minimap'), { terrain: miniMapTerrain(), cellOf: miniMapCellOf }),
   factory,
   audio,

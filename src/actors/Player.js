@@ -1,4 +1,4 @@
-import { isInSlashArc, angleTowards, turnTowards } from '../rules/geometry.js';
+import { isInSlashArc, turnTowards } from '../rules/geometry.js';
 import { Dash } from '../rules/Dash.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
@@ -58,7 +58,7 @@ export class Player {
   }
 
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, dash:boolean, aimAt:{x:number,z:number}|null}} intent
+   * @param {{moveX:number, moveZ:number, slash:boolean, dash:boolean}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
   update(dt, intent, constrain) {
@@ -70,7 +70,7 @@ export class Player {
       return;
     }
     if (intent.dash) this.#startDash(intent);
-    if (intent.slash && !this.isDashing) this.#startSlash(intent.aimAt);
+    if (intent.slash && !this.isDashing) this.#startSlash();
     const speed = this.isDashing ? this.#dashMove(dt, constrain) : this.#move(dt, intent, constrain);
     this.#model.setFacing(this.#facing);
     this.#model.setVisible(!this.#health.isInvulnerable || Math.floor(this.#clock * BLINK_PER_SECOND) % 2 === 0);
@@ -97,9 +97,8 @@ export class Player {
     this.#health.heal(amount);
   }
 
-  #startSlash(aimAt) {
+  #startSlash() {
     if (this.#slashTime !== null) return;
-    if (aimAt) this.#facing = angleTowards(this.position, aimAt);
     this.#slashTime = 0;
     this.#tracker.begin();
   }

@@ -22,6 +22,7 @@ export class Village {
   #trees;
   #drifts;
   #wind = { x: 0, z: 0 };
+  #occluders;
   #time = 0;
 
   constructor(scene, { shadows }) {
@@ -33,20 +34,24 @@ export class Village {
     buildGround(scene, materials);
     buildStream(scene, materials);
     buildGrassField(scene, materials);
-    buildBamboo(scene, materials);
+    const groves = buildBamboo(scene, materials);
     buildBoundaryFence(scene, materials);
-    buildHall(scene, materials);
-    for (const house of HOUSES) buildHouse(scene, materials, house);
+    const hall = buildHall(scene, materials);
+    const houses = HOUSES.map((house) => buildHouse(scene, materials, house));
     buildWell(scene, materials);
     buildBridges(scene, materials);
-    buildTorii(scene, materials);
+    const torii = buildTorii(scene, materials);
     for (const lantern of STONE_LANTERNS) buildStoneLantern(scene, materials, lantern);
 
     this.#trees = TREES.map((spot, i) => new SwayingTree(scene, spot, {
       trunk: materials.trunk, foliage: materials[spot.kind],
     }, i * 2.4));
     this.#drifts = this.#createDrifts();
+    this.#occluders = [hall, ...houses, torii, ...groves, ...this.#trees.map((tree) => tree.root)];
   }
+
+  /** Everything tall enough to hide a figure, so it can turn see-through (render/SeeThrough.js). */
+  get occluders() { return this.#occluders; }
 
   update(dt) {
     this.#time += dt;

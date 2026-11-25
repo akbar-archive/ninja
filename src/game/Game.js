@@ -12,7 +12,7 @@ const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 
 const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
-const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, aimAt: null });
+const STANDING_STILL = Object.freeze({ moveX: 0, moveZ: 0, slash: false, dash: false });
 const NO_CONSTRAINT = () => {};
 
 /**
@@ -32,6 +32,7 @@ export class Game {
   #rings;
   #stains;
   #miniMap;
+  #seeThrough;
   #factory;
   #audio;
   #combo;
@@ -65,6 +66,7 @@ export class Game {
     this.#rings = deps.rings;
     this.#stains = deps.stains;
     this.#miniMap = deps.miniMap;
+    this.#seeThrough = deps.seeThrough;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
     this.#combo = deps.combo;
@@ -110,6 +112,7 @@ export class Game {
     // The world keeps moving on every screen, paused included: wind does not wait.
     this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
+    this.#seeThrough.update(dt, this.#player, this.#pool.all);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
     this.#ascii.render(this.#scene, this.#camera, this.#clock);
   }

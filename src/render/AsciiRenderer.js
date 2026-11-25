@@ -5,6 +5,8 @@ import { createGlyphAtlas } from './glyphAtlas.js';
 export const DETAIL_LAYER = 1;
 // The player's own figure: drawn last, over everything, so buildings between it and the camera never hide it.
 const HERO_LAYER = 2;
+/** Scenery faded to see-through: drawn in the world, but left out of the depth pass so figures behind it show. */
+export const SEE_THROUGH_LAYER = 3;
 
 // Glyph ramps ordered from sparse to dense ink: brighter cells get heavier characters.
 // The world reads as big punctuation, as in the demo; figures read as tight letters.
@@ -187,6 +189,7 @@ export class AsciiRenderer {
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     scene.overrideMaterial = this.#depthOnly;
+    camera.layers.disable(SEE_THROUGH_LAYER);
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
     camera.layers.set(DETAIL_LAYER);

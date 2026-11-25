@@ -46,6 +46,8 @@ export class SwayingTree {
     }
   }
 
+  get root() { return this.#trunk; }
+
   /** @param {{x:number, z:number}} wind current wind push, roughly -1..1 per axis */
   update(dt, time, wind) {
     const bendX = this.#bendX.update(dt, wind.z);
