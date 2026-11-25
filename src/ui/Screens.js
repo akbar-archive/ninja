@@ -16,8 +16,8 @@ const COPY = Object.freeze({
       desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
     },
     whirl: {
-      touch: 'Hold DASH and press SLASH to spin and cut all around you.',
-      desktop: 'Hold Shift and click to spin and cut all around you.',
+      touch: 'Strike while you move, then stop: a spin that cuts all around you.',
+      desktop: 'Strike while you move, then stop: a spin that cuts all around you.',
     },
   },
   rotate: 'Turn your phone sideways',

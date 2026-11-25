@@ -22,10 +22,10 @@ export const PLAYER = Object.freeze({
   drawCut: Object.freeze({
     chargeSeconds: 0.35, cooldownSeconds: 4, distance: 7, halfWidth: 1.1, splitDelaySeconds: 0.35, step: 0.25,
   }),
-  // Whirlwind: attack while holding dash (walking, running or still), or up to a second after letting it go or after
-  // a dash ends, to spin once and cut everything around; survivors are thrown back.
+  // Whirlwind: strike while walking or running, then stop within `stopWindowSeconds`: the samurai plants his feet
+  // and spins once, cutting everything around; survivors are thrown back. Keep moving and it never comes.
   whirl: Object.freeze({
-    afterDashGraceSeconds: 1, seconds: 0.38, cooldownSeconds: 3, reach: 3.2, strikeWindow: Object.freeze([0.1, 0.85]), knockback: 2.2,
+    stopWindowSeconds: 1, seconds: 0.38, cooldownSeconds: 3, reach: 3.2, strikeWindow: Object.freeze([0.1, 0.85]), knockback: 2.2,
   }),
 });
 

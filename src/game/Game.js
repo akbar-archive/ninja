@@ -14,7 +14,7 @@ const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
 const STANDING_STILL = Object.freeze({
-  moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, dashHeld: false, run: false, aim: null,
+  moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
 });
 // The world slows while the samurai holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;

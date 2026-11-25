@@ -19,8 +19,8 @@ const BLOCKED_STEP_SHARE = 0.5;
 
 /**
  * The samurai: moves (or runs) by intent, dashes, and fights with three moves:
- * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (attack with dash held, or right
- * after a dash).
+ * a quick slash (tap), the iai draw-cut (hold, then let go) and the whirlwind (strike while moving, then stop
+ * within a second).
  * Attacks point at the aim (the mouse cursor) when there is one, otherwise the way he walks;
  * he keeps turning through a swing or a stance.
  */
@@ -40,8 +40,8 @@ export class Player {
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
   #slashHits = true;
   #whirlTime = null;
-  // Seconds since dash was last held, so a whirl still comes out just after letting go of it.
-  #sinceDashHeld = Infinity;
+  // Seconds left in which stopping turns the last moving strike into a whirl (0 when none is pending).
+  #whirlWindow = 0;
   #drawCut = null;
   #fallTime = 0;
   #clock = 0;
@@ -74,7 +74,7 @@ export class Player {
     this.#facing = 0;
     this.#slashTime = null;
     this.#whirlTime = null;
-    this.#sinceDashHeld = Infinity;
+    this.#whirlWindow = 0;
     this.#drawCut = null;
     this.#fallTime = 0;
     this.#health.reset();
@@ -92,7 +92,7 @@ export class Player {
   }
 
   /**
-   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, dashHeld:boolean, run:boolean,
+   * @param {{moveX:number, moveZ:number, slash:boolean, slashHeld:boolean, dash:boolean, run:boolean,
    *          aim:{x:number, z:number}|null}} intent
    * @param {(point, radius) => void} constrain keeps the samurai on walkable ground
    */
@@ -152,11 +152,18 @@ export class Player {
 
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
-    this.#sinceDashHeld = intent.dashHeld ? 0 : this.#sinceDashHeld + dt;
-    const grace = this.#tuning.whirl.afterDashGraceSeconds;
-    const whirls = this.#sinceDashHeld <= grace || this.#dash.isRecent(grace);
-    if (intent.slash && whirls && this.#whirlCooldown.isReady) this.#startWhirl();
-    else if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
+    const moving = intent.moveX !== 0 || intent.moveZ !== 0;
+    if (intent.slash && !this.isCharging) {
+      this.#startSlash(true, intent.aim);
+      // A strike on the move arms the whirl: stopping soon after unleashes it.
+      this.#whirlWindow = moving ? this.#tuning.whirl.stopWindowSeconds : 0;
+    } else if (this.#whirlWindow > 0) {
+      this.#whirlWindow = Math.max(0, this.#whirlWindow - dt);
+      if (!moving && !this.isDashing) {
+        this.#whirlWindow = 0;
+        this.#startWhirl();
+      }
+    }
 
     const canCharge = !this.isSlashing && !this.isDashing && !this.isWhirling && this.#drawCutCooldown.isReady;
     if (this.#charge.update(dt, intent.slashHeld, canCharge)) this.#releaseDrawCut(constrain);
