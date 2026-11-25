@@ -1,4 +1,4 @@
-import { constrainCircle } from '../rules/collision.js';
+import { constrainCircle, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
@@ -6,6 +6,9 @@ import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
+// Enemies share an overlap equally. Against the ninja they hold their ground: he stops against a body
+// instead of shoving it (walking or dashing into a troll used to send it sliding back).
+const ENEMY_SHARE = Object.freeze({ withEnemy: 0.5, withNinja: 0 });
 // Caught by a draw-cut: frozen until the split (with margin), never acting in between.
 const DOOMED_HOLD_MARGIN_SECONDS = 1;
 
@@ -160,30 +163,17 @@ export class Battle {
     this.#events.onCombo(this.#combo.registerKill());
   }
 
-  /** Nudges overlapping enemies apart and off the ninja, so crowds spread instead of stacking. */
+  /** Nudges overlapping enemies apart so crowds spread instead of stacking, and keeps the ninja out of their bodies. */
   #separateBodies() {
     const alive = this.#alive;
     for (let i = 0; i < alive.length; i++) {
       if (!alive[i].isAlive) continue;
       for (let j = i + 1; j < alive.length; j++) {
-        if (alive[j].isAlive) pushApart(alive[i].position, alive[j].position, alive[i].radius + alive[j].radius, 0.5);
+        if (alive[j].isAlive) pushApart(alive[i].position, alive[j].position, alive[i].radius + alive[j].radius, ENEMY_SHARE.withEnemy);
       }
-      pushApart(this.#player.position, alive[i].position, PLAYER.radius + alive[i].radius, 1);
+      pushApart(this.#player.position, alive[i].position, PLAYER.radius + alive[i].radius, ENEMY_SHARE.withNinja);
     }
+    // Giving way must not put him inside a wall.
+    constrainToCourtyard(this.#player.position, PLAYER.radius);
   }
-}
-
-/** Moves `b` (and `a` by the remaining share) so the two centres are at least `minDistance` apart. */
-function pushApart(a, b, minDistance, shareForB) {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance >= minDistance || distance === 0) return;
-  const overlap = minDistance - distance;
-  const nx = dx / distance;
-  const nz = dz / distance;
-  b.x += nx * overlap * shareForB;
-  b.z += nz * overlap * shareForB;
-  a.x -= nx * overlap * (1 - shareForB);
-  a.z -= nz * overlap * (1 - shareForB);
 }

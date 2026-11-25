@@ -38,3 +38,21 @@ function exitThroughNearestFace(point, radius, box) {
   else if (smallest === toMinZ) point.z = box.minZ - radius;
   else point.z = box.maxZ + radius;
 }
+
+/**
+ * Moves `b` by `shareForB` of the overlap (and `a` by the rest) so the two centres end at least `minDistance` apart.
+ * Mutates both points; circles that do not overlap, or sit exactly on top of each other, are left alone.
+ */
+export function pushApart(a, b, minDistance, shareForB) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= minDistance || distance === 0) return;
+  const overlap = minDistance - distance;
+  const nx = dx / distance;
+  const nz = dz / distance;
+  b.x += nx * overlap * shareForB;
+  b.z += nz * overlap * shareForB;
+  a.x -= nx * overlap * (1 - shareForB);
+  a.z -= nz * overlap * (1 - shareForB);
+}

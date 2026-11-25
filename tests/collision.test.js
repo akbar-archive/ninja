@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { constrainCircle } from '../src/rules/collision.js';
+import { constrainCircle, pushApart } from '../src/rules/collision.js';
 
 const bounds = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
 const box = { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
@@ -28,4 +28,28 @@ test('leaves a free point untouched', () => {
   const p = { x: 5, z: 5 };
   constrainCircle(p, 0.5, bounds, [box]);
   assert.deepEqual(p, { x: 5, z: 5 });
+});
+
+test('pushApart moves only the second circle when it takes the whole share', () => {
+  const a = { x: 0, z: 0 };
+  const b = { x: 1, z: 0 };
+  pushApart(a, b, 1.5, 1);
+  assert.deepEqual(a, { x: 0, z: 0 });
+  assert.ok(Math.abs(b.x - 1.5) < 1e-9);
+});
+
+test('pushApart with no share for the second circle moves only the first', () => {
+  // The ninja walking or dashing into a troll must stop against it, not shove it away.
+  const ninja = { x: 0, z: 0 };
+  const troll = { x: 1, z: 0 };
+  pushApart(ninja, troll, 1.3, 0);
+  assert.deepEqual(troll, { x: 1, z: 0 });
+  assert.ok(Math.abs(ninja.x - -0.3) < 1e-9);
+});
+
+test('pushApart leaves circles that do not overlap', () => {
+  const a = { x: 0, z: 0 };
+  const b = { x: 2, z: 0 };
+  pushApart(a, b, 1.5, 0.5);
+  assert.deepEqual([a, b], [{ x: 0, z: 0 }, { x: 2, z: 0 }]);
 });
