@@ -13,6 +13,7 @@ import { CombinedInput } from './input/CombinedInput.js';
 import { KeyboardMouseInput } from './input/KeyboardMouseInput.js';
 import { StickTracker } from './input/StickTracker.js';
 import { TouchControls } from './input/TouchControls.js';
+import { Afterimages } from './render/Afterimages.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
 import { ChargeAura } from './render/ChargeAura.js';
@@ -64,6 +65,7 @@ const factory = new ModelFactory((root) => ascii.addDetail(root), assets);
 const ninja = factory.createNinja();
 scene.add(ninja.root);
 ascii.keepOnTop(ninja.root);
+const afterimages = new Afterimages(scene, ninja.root, (root) => ascii.addDetail(root));
 
 const player = new Player({ model: ninja });
 // One route planner per enemy kind, sized for its body: trolls must not plan through gaps only a goblin fits.
@@ -102,6 +104,7 @@ const game = new Game({
   seeThrough: new SeeThrough(camera, village.occluders),
   drawCutLine,
   chargeAura,
+  afterimages,
   miniMap: new MiniMap(byId('minimap'), { terrain: miniMapTerrain(), cellOf: miniMapCellOf }),
   factory,
   audio,

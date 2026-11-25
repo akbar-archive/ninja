@@ -44,6 +44,7 @@ export class Game {
   #seeThrough;
   #drawCutLine;
   #chargeAura;
+  #afterimages;
   #sparkAt = { x: 0, y: 0, z: 0 };
   #sideways = { x: 0, z: 0 };
   #factory;
@@ -83,6 +84,7 @@ export class Game {
     this.#seeThrough = deps.seeThrough;
     this.#drawCutLine = deps.drawCutLine;
     this.#chargeAura = deps.chargeAura;
+    this.#afterimages = deps.afterimages;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
     this.#combo = deps.combo;
@@ -127,6 +129,8 @@ export class Game {
     else this.#updateOver(dt);
 
     this.#updateStance(dt);
+    // A dash leaves fading copies of the ninja along its path.
+    this.#afterimages.update(dt, this.#state === State.PLAYING && this.#player.isDashing);
     // The world keeps moving on every screen, paused included: wind does not wait.
     this.#scenery.update(dt);
     this.#cameraRig.update(dt, this.#player.position);
