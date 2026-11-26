@@ -2,20 +2,23 @@
 
 Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed locally (not pushed) after each step.
 
-## 1. Performance first
+Stages: ✅ done · 🚧 in progress · ⏳ not started.
+
+## ✅ 1. Performance first
 - [x] Debug FPS counter: F toggles it, `?fps` in the URL shows it on phones. Shows fps, frame time, worst frame,
       CPU time (frame far above CPU = the graphics chip is the bottleneck), draw calls, triangles and quality level.
 - [x] Measured (2026-11-26). Galaxy S22+: 108-112 fps on its 120 Hz screen, cpu 4.4-4.8 ms, worst frame 17-25 ms,
       300-370 draws, quality 1/4 (never dropped). PC (Ryzen 7 5700U, integrated Radeon): 60 fps (screen cap), cpu 8.6 ms,
       411 draws. Triangles read 530-800k because every pass counts (world, depth, figures, shadows).
-- [ ] Find what lags behind trees and bamboo, if it still does (SeeThrough + OccluderShape per-frame test, the
-      two-step faded fine pass in AsciiRenderer), by measuring, not guessing.
+- [x] Find what lags behind trees and bamboo, if it still does (SeeThrough + OccluderShape per-frame test, the
+      two-step faded fine pass in AsciiRenderer), by measuring, not guessing. The user found no lag there (2026-11-26).
 - [x] Auto quality: a run averaging under 45 fps for 3 s steps down one level (quality.js QUALITY_LEVELS: fewer
       rows, then no shadows, then half and a quarter of the grass). It never steps back up.
 
-## 2. Powers (upgrade cards)
+## 🚧 2. Powers (upgrade cards)
 Every run starts with no powers. After each wave, the game pauses and shows 3 random cards from the pool; the player
-picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has 3 levels (Iron Will and Execution: 2).
+picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has a base (no card) and levels
+I-III; Iron Will is the exception with I-II (hearts 3, max 5). Design: docs/superpowers/specs/2026-11-26-power-cards-design.md.
 - [ ] Only offer cards that can still level up: a maxed power never shows (e.g. Iron Will is gone once the player
       has 5 hearts). If fewer than 3 are left, show fewer; if none, skip the pick.
 - [ ] A card shows the name, the next level and one plain line, e.g. "Shadow Step II: dash 30% more often".
@@ -27,10 +30,9 @@ The pool (the user wants all of them). Batch A (number changes, build first):
 - [ ] Long Reach: the slash reaches further each level.
 - [ ] Shadow Step: shorter dash cooldown; level 3 adds a second dash charge.
 - [ ] Swift Draw: shorter draw-cut cooldown and faster charge.
-- [ ] Long Cut: draw-cut blinks further (7 -> 9 -> 11 units).
+- [ ] Long Cut: draw-cut blinks further (base 5 -> 7 -> 9 -> 11 units).
 - [ ] Iron Will: +1 max heart (and fills it). Hearts start at 3, max 5, so 2 levels; never offered at 5 hearts.
 - [ ] Blood Edge: a chance per kill to heal a heart, higher each level.
-- [ ] Execution: trolls need fewer hits (3 -> 2 -> 1), so 2 levels.
 - [ ] Focus: slow motion lasts longer; higher levels also trigger it on big combos.
 
 Batch B (new effects):
@@ -42,12 +44,12 @@ Batch B (new effects):
 Also:
 - [ ] Run summary on death: kills, best combo, biggest draw-cut, time, and the powers taken with their levels.
 
-## 3. Archer enemy
+## ⏳ 3. Archer enemy
 - [ ] Keeps its distance, draws a bow with a visible wind-up, fires a slow, glowing arrow that the ninja can dash
       through or slash out of the air.
 - [ ] Reuse goblin.glb: a bow built in code, its own tint, a draw-and-shoot pose (BonePoser).
 
-## 4. Boss every 5 waves
+## ⏳ 4. Boss every 5 waves
 - [ ] Model: Azure Oni (CC BY 4.0, zgreenwood; assets/source/bosses/README.md lists all five downloads and why the
       others cannot ship). It is unrigged: the user auto-rigs it in Meshy (humanoid, walk + run), which gives the same
       24-bone rig as goblin.glb and troll.glb, then it is slimmed to assets/characters/oni.glb.
@@ -59,7 +61,7 @@ Also:
       line, summoning a few goblins. A draw-cut through it does big damage.
 - [ ] Fallback if no good model: troll.glb, bigger, crimson, with code-built horns and a club.
 
-## Later
+## ⏳ Later
 - [ ] Every enemy attack gets a clear warning glow (trolls have one, goblins don't).
 - [ ] Perfect dodge: dashing through an attack at the last moment slows time briefly or recharges the draw-cut.
 - [ ] Music: a quiet generated drone (Synth, no audio files) that grows tenser with the waves.
