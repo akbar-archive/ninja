@@ -155,8 +155,10 @@ html, body {
 .screen-panel h1 { font-size: clamp(40px, 6vw, 76px); font-weight: 600; line-height: 1.05; white-space: nowrap; }
 .prompt { font-size: clamp(22px, 2.2vw, 30px); }
 .note { font-size: 18px; color: var(--ash); }
-.credit { font-size: 12px; color: var(--ash); opacity: 0.6; margin-top: 24px; }
+.credit { font-size: 12px; color: rgba(141, 138, 132, 0.6); margin-top: 24px; }
 
+/* Faint text is dimmed by its colour, never by opacity: the slide-in animation ends at opacity 1, so an opacity
+   below 1 snapped in at the end and the small lines flickered. */
 /* The menus (title, pause, game over, settings), PlayStation style: a column of big rows. The selected one is bright,
    with a bone bar on its left and a soft lit strip behind it, nudged right; the others are dim. Settings rows end in
    < value > buttons. A deeper page slides in from the right (menu-forward); going back, from the left. */
@@ -176,7 +178,8 @@ html, body {
   font: 600 clamp(22px, 2.3vw, 30px) var(--serif);
   text-align: left;
   cursor: pointer;
-  transition: color 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out;
+  /* The selected row's nudge is padding, not a transform: a transform fought the slide-in animation and jumped at its end. */
+  transition: color 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, padding-left 160ms ease-out;
 }
 .menu-row:hover { color: var(--bone); }
 .menu-row:focus-visible { outline: none; }
@@ -184,7 +187,7 @@ html, body {
   color: var(--bone);
   border-left-color: var(--bone);
   background: linear-gradient(90deg, rgba(233, 229, 220, 0.16), rgba(233, 229, 220, 0.03) 75%, transparent);
-  transform: translateX(6px);
+  padding-left: 24px;
 }
 .menu-label { flex: 1; }
 .menu-step {
@@ -197,11 +200,14 @@ html, body {
   color: inherit;
   font: 600 22px var(--font);
   cursor: pointer;
-  opacity: 0.75;
+  touch-action: none;
 }
-.menu-step:hover { background: var(--bone); color: #000; opacity: 1; }
+.menu-step:hover, .menu-step:active { background: var(--bone); color: #000; }
 .menu-value { min-width: 8em; text-align: center; font: 600 19px var(--font); letter-spacing: 1px; }
-.menu-keys { font: 15px var(--font); color: var(--ash); opacity: 0.8; white-space: pre; }
+.menu-keys { font: 15px var(--font); color: rgba(141, 138, 132, 0.85); white-space: pre; }
+.enemy-line { display: flex; gap: 14px; align-items: baseline; font-size: 18px; color: var(--ash); }
+.enemy-line b { color: var(--bone); font-weight: 600; margin-right: 6px; }
+.enemy-mark { flex: none; width: 1.2em; font: 700 26px var(--font); text-align: center; }
 .menu-rows > * { animation: panel-line-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .menu-rows > :nth-child(1) { animation-delay: 90ms; }
 .menu-rows > :nth-child(2) { animation-delay: 140ms; }

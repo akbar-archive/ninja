@@ -114,7 +114,12 @@ export class KeyboardMouseInput {
 
   #onKeyDown(event) {
     if (SCROLL_KEYS.has(event.code)) event.preventDefault();
-    if (event.repeat) return;
+    if (event.repeat) {
+      // Holding left or right keeps changing a menu setting (the volume runs up or down).
+      if (KEYS.right.includes(event.code)) this.#menuValue++;
+      if (KEYS.left.includes(event.code)) this.#menuValue--;
+      return;
+    }
     this.#held.add(event.code);
     if (KEYS.slash.includes(event.code)) {
       this.#pending.add('slash');

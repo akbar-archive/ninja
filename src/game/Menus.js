@@ -2,17 +2,19 @@ import { VOLUME_STEPS } from './Settings.js';
 
 /**
  * Every menu page and its rows, top to bottom. A row is an action Game answers (play, resume, quit, playAgain,
- * title), a page to open (settings, howTo), `back`, or a setting changed with left/right (volume, quality).
+ * title), a page to open (settings, guide, howTo, enemies), `back`, or a setting changed with left/right (volume, quality).
  * `onBack` is what Esc does on a page that has nothing to go back to (pause: resume).
  */
 const PAGES = Object.freeze({
-  title: Object.freeze({ rows: Object.freeze(['play', 'settings']) }),
-  pause: Object.freeze({ rows: Object.freeze(['resume', 'settings', 'quit']), onBack: 'resume' }),
+  title: Object.freeze({ rows: Object.freeze(['play', 'guide', 'settings']) }),
+  pause: Object.freeze({ rows: Object.freeze(['resume', 'guide', 'settings', 'quit']), onBack: 'resume' }),
   over: Object.freeze({ rows: Object.freeze(['playAgain', 'title']) }),
-  settings: Object.freeze({ rows: Object.freeze(['volume', 'quality', 'howTo', 'back']) }),
+  settings: Object.freeze({ rows: Object.freeze(['volume', 'quality', 'back']) }),
+  guide: Object.freeze({ rows: Object.freeze(['howTo', 'enemies', 'back']) }),
   howTo: Object.freeze({ rows: Object.freeze(['back']) }),
+  enemies: Object.freeze({ rows: Object.freeze(['back']) }),
 });
-const SUBPAGES = new Set(['settings', 'howTo']);
+const SUBPAGES = new Set(['settings', 'guide', 'howTo', 'enemies']);
 
 /**
  * The menus, PlayStation style: a stack of pages (title, pause or game over at the root; Settings and How to play

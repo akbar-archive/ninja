@@ -1,4 +1,7 @@
 const BANNER_SECONDS = 1.4;
+// Holding a < > button keeps stepping: the first repeat after HOLD_DELAY_MS, then one every HOLD_REPEAT_MS.
+const HOLD_DELAY_MS = 350;
+const HOLD_REPEAT_MS = 80;
 const HINT_SECONDS = 6;
 
 // Kept deliberately plain: a child or a grandparent should get it at a glance.
@@ -25,10 +28,20 @@ const COPY = Object.freeze({
       desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
     },
   },
-  headings: { pause: 'Paused', over: 'You fell', settings: 'Settings', howTo: 'How to play' },
+  headings: {
+    pause: 'Paused', over: 'You fell', settings: 'Settings', guide: 'Guide', howTo: 'How to play', enemies: 'Enemies',
+  },
+  // The Enemies page: each foe's map letter (in its mini map colour), name and one plain line on how to beat it.
+  enemies: [
+    { mark: 'g', look: 'mm-goblin', name: 'Goblin', line: 'Small and quick. One cut fells it.' },
+    { mark: 'T', look: 'mm-troll', name: 'Troll', line: 'Huge and slow, three cuts. When it glows red, step away from its smash.' },
+    { mark: 'a', look: 'mm-archer', name: 'Archer', line: 'Keeps away and shoots glowing arrows. Slash them or dash through.' },
+    { mark: 'O', look: 'mm-boss', name: 'Orc Warlord', line: 'Every 5th wave. Swipes, smashes the ground, charges and calls goblins. Draw-cuts bite deep.' },
+  ],
   rows: {
     play: 'Play', settings: 'Settings', resume: 'Resume', quit: 'Quit to title', playAgain: 'Play again',
-    title: 'Back to title', howTo: 'How to play', back: 'Back', volume: 'Volume', quality: 'Quality',
+    title: 'Back to title', guide: 'Guide', howTo: 'How to play', enemies: 'Enemies', back: 'Back', volume: 'Volume',
+    quality: 'Quality',
   },
   // The key line under each page; phones tap the rows instead, so they get none.
   keys: {
@@ -36,7 +49,9 @@ const COPY = Object.freeze({
     pause: '↑↓ choose   Enter select   Esc resume',
     over: '↑↓ choose   Enter select',
     settings: '↑↓ choose   ←→ change   Esc back',
+    guide: '↑↓ choose   Enter select   Esc back',
     howTo: 'Esc back',
+    enemies: 'Esc back',
   },
   rotate: 'Turn your phone sideways',
   // Required by the models' CC BY 4.0 licences (assets/katana/LICENSE.txt, assets/trees/LICENSE.txt).
@@ -87,10 +102,8 @@ export class Screens {
       });
     }
     for (const button of this.#panel.querySelectorAll('.menu-step')) {
-      button.addEventListener('click', () => {
-        button.blur();
-        onStep(button.closest('.menu-row').dataset.row, Number(button.dataset.step));
-      });
+      const row = button.closest('.menu-row').dataset.row;
+      repeatWhileHeld(button, () => onStep(row, Number(button.dataset.step)));
     }
     this.#play(MOTION_CLASSES[motion]);
   }
@@ -144,6 +157,7 @@ export class Screens {
   #pageBottom(page, info) {
     const keys = this.#device === 'desktop' ? `<p class="menu-keys">${COPY.keys[page]}</p>` : '';
     if (page === 'howTo') return `${COPY.controls[this.#device].map((line) => `<p class="note">${line}</p>`).join('')}${keys}`;
+    if (page === 'enemies') return `${COPY.enemies.map(enemyLine).join('')}${keys}`;
     if (page !== 'title') return keys;
     const best = info?.best ? `<p class="note">Best: ${describe(info.best)}</p>` : '';
     return `${best}${keys}<p class="credit">${COPY.credit}</p>`;
@@ -166,6 +180,29 @@ export class Screens {
     return element;
   }
 }
+
+/** Steps once on press, then keeps stepping while the button is held (a mouse button or a finger). */
+function repeatWhileHeld(button, step) {
+  let timer = null;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  const repeat = (delay) => {
+    step();
+    timer = setTimeout(() => repeat(HOLD_REPEAT_MS), delay);
+  };
+  button.addEventListener('pointerdown', (event) => {
+    // No focus (Space and Enter stay the menu's) and no emulated mouse click after a touch.
+    event.preventDefault();
+    stop();
+    repeat(HOLD_DELAY_MS);
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
+}
+
+const enemyLine = ({ mark, look, name, line }) => `
+  <p class="enemy-line"><span class="enemy-mark ${look}">${mark}</span><span><b>${name}</b> ${line}</span></p>`;
 
 /** A row that does something when chosen: one big button. */
 const actionRow = (row) => `
