@@ -3,10 +3,11 @@ import * as THREE from 'three';
 // One bounding box was too rough: a sakura's box spans its whole canopy down to the ground, so a figure merely near
 // the tree (even in front of it) counted as hidden, and a bamboo grove's box covered the gaps between its clumps.
 // Instead the shape is the set of small cubes the object's surfaces actually pass through.
-const CELL = 1;
+// Half a unit: whole-unit cubes reached up to a unit past a surface, in front of figures standing close behind it.
+const CELL = 0.5;
 // Cell indices are packed into one number (no string keys: thousands of triangles are sampled per object).
-const OFFSET = 256;
-const SPAN = 512;
+const OFFSET = 512;
+const SPAN = 1024;
 
 const corner = new THREE.Vector3();
 const a = new THREE.Vector3();

@@ -10,6 +10,9 @@ const SETTLED = 0.01;
 const WORLD_LAYER = 0;
 // Aim at the chest, not the feet, so a low wall in front does not count as hiding someone.
 const AIM_HEIGHT = 1;
+// Scenery counts as in front only if the line of sight enters it at least this far before the figure. Shape cells
+// overhang the real surfaces a little, so without it a trunk just behind the ninja dimmed him as if he stood behind it.
+const IN_FRONT_BY = 0.8;
 
 /**
  * Fades any building, tree or gate standing between the camera and the ninja or an enemy,
@@ -57,7 +60,7 @@ export class SeeThrough {
     this.#ray.set(eye, target.sub(eye).normalize());
     let hidden = 0;
     for (const entry of this.#entries) {
-      if (entry.shape.distanceAlong(this.#ray) >= distance) continue;
+      if (entry.shape.distanceAlong(this.#ray) > distance - IN_FRONT_BY) continue;
       entry.hiding = true;
       hidden = Math.max(hidden, (1 - entry.opacity) / (1 - FADED_OPACITY));
     }
