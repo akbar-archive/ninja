@@ -59,10 +59,12 @@ export class Screens {
       <p class="prompt">${COPY.play[this.#device]}</p>`);
   }
 
-  showGameOver({ wave, defeated }, { isNewBest, best }, onPlayAgain) {
+  /** @param {{wave:number, defeated:number, summary:string[]}} stats summary: the run's bests and powers (RunStats) */
+  showGameOver({ wave, defeated, summary }, { isNewBest, best }, onPlayAgain) {
     this.#showPanel(`
       <h1>You fell</h1>
       <p class="prompt">${describe({ wave, defeated })}</p>
+      ${summary.map((line) => `<p class="note">${line}</p>`).join('')}
       <p class="note">${isNewBest ? 'Your best ever!' : `Best: ${describe(best)}`}</p>
       <button type="button" class="play-again">Play again</button>`);
     const button = this.#panel.querySelector('.play-again');

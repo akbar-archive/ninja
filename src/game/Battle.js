@@ -2,6 +2,7 @@ import { constrainCircle, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
 import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
+import { RunStats, summaryLines } from '../rules/RunStats.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
 import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
@@ -33,6 +34,7 @@ export class Battle {
   #alive = [];
   #slamPoint = { x: 0, y: 0, z: 0 };
   #combo = new Combo(COMBO_WINDOW_SECONDS);
+  #runStats = new RunStats();
   #intent = {
     moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
   };
@@ -45,7 +47,8 @@ export class Battle {
    * @param {import('../rules/Powers.js').Powers} powers the run's powers (Blood Edge heals on kills)
    * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
    *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
-   *          onPlayerHit(position), onEnemySlam(at), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
+   *          onPlayerHit(position), onEnemySlam(at),
+   *          onPlayerDefeated(stats:{wave:number, defeated:number, summary:string[]})}} events
    */
   constructor({ player, pool, input, cameraRig, random, powers, events }) {
     this.#player = player;
@@ -73,6 +76,7 @@ export class Battle {
     this.#collectAlive();
     this.#director.update(dt, this.#alive.length);
     this.#combo.update(dt);
+    if (this.#player.isAlive) this.#runStats.update(dt);
     this.#updatePlayer(dt);
     this.#resolvePlayerStrikes();
     this.#resolveSplit(dt);
@@ -85,7 +89,9 @@ export class Battle {
 
     if (!this.#player.isAlive && !this.#defeatReported) {
       this.#defeatReported = true;
-      this.#events.onPlayerDefeated({ wave: this.wave, defeated: this.#defeated });
+      this.#events.onPlayerDefeated({
+        wave: this.wave, defeated: this.#defeated, summary: summaryLines(this.#runStats.best, this.#powers.taken),
+      });
     }
   }
 
@@ -126,6 +132,7 @@ export class Battle {
     }
     this.#doomed.length = 0;
     this.#events.onDrawCutSplit(fallen);
+    this.#runStats.recordDrawCut(fallen);
     if (drawCutEarnsHeart(fallen)) this.#earnHeart();
   }
 
@@ -169,6 +176,7 @@ export class Battle {
     this.#events.onEnemyHit(enemy, true);
     this.#defeated++;
     const chain = this.#combo.registerKill();
+    this.#runStats.recordCombo(chain);
     this.#events.onCombo(chain);
     if (comboEarnsHeart(chain) || killEarnsHeart(this.#random(), this.#powers.healChance)) this.#earnHeart();
   }

@@ -1,4 +1,10 @@
 const NO_LEVEL = 0;
+const LEVEL_NUMERALS = Object.freeze(['I', 'II', 'III']);
+
+/** How a level reads on a card and on the death screen: I, II, III. */
+export function levelNumeral(level) {
+  return LEVEL_NUMERALS[level - 1];
+}
 
 /**
  * The powers of one run, picked from cards after each wave (catalog: tuning.js POWERS).

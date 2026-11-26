@@ -1,4 +1,5 @@
-const LEVEL_NUMERALS = Object.freeze(['I', 'II', 'III']);
+import { levelNumeral } from '../rules/Powers.js';
+
 // The chosen card stays lit this long after the others have gone, so the player sees what they took
 // (game/PowerPick.js waits for its fade before play goes on).
 const CHOSEN_HOLD_SECONDS = 0.6;
@@ -58,7 +59,7 @@ export class PowerCards {
     const heading = document.createElement('span');
     heading.className = 'power-card-name';
     if (this.#showKeys) heading.append(span('power-card-key', `${index + 1}`));
-    heading.append(name, span('power-card-level', LEVEL_NUMERALS[level - 1]));
+    heading.append(name, span('power-card-level', levelNumeral(level)));
     button.append(heading, span('power-card-line', line));
     button.addEventListener('click', () => onPick(index), { once: true });
     return button;
