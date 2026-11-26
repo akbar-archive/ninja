@@ -42,15 +42,14 @@ export class OccluderShape {
     }
   }
 
-  /** How far along the ray it first enters the shape, or Infinity if it misses. */
-  distanceAlong(ray) {
-    if (ray.intersectBox(this.#bounds, this.#hit) === null) return Infinity;
-    let nearest = Infinity;
+  /** Whether the ray enters the shape closer than `limit` to its origin (stops at the first such cell: cheap). */
+  isEnteredBefore(ray, limit) {
+    if (ray.intersectBox(this.#bounds, this.#hit) === null) return false;
+    if (this.#hit.distanceTo(ray.origin) >= limit) return false;
     for (const cell of this.#cells) {
-      if (ray.intersectBox(cell, this.#hit) === null) continue;
-      nearest = Math.min(nearest, this.#hit.distanceTo(ray.origin));
+      if (ray.intersectBox(cell, this.#hit) !== null && this.#hit.distanceTo(ray.origin) < limit) return true;
     }
-    return nearest;
+    return false;
   }
 }
 
