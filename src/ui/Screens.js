@@ -16,6 +16,8 @@ const COPY = Object.freeze({
       desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
     },
   },
+  // The pause menu's one line of help; phones tap the buttons instead.
+  pauseHelp: { touch: '', desktop: 'Arrows to choose and change. Esc to play on.' },
   rotate: 'Turn your phone sideways',
   // Required by the models' CC BY 4.0 licences (assets/katana/LICENSE.txt, assets/trees/LICENSE.txt).
   credit: 'Models (CC BY 4.0): katana by AtaTan; cherry trees by Jagobo',
@@ -53,10 +55,38 @@ export class Screens {
       <p class="credit">${COPY.credit}</p>`);
   }
 
-  showPause() {
+  /**
+   * The pause menu (game/PauseMenu.js decides; this only draws and reports clicks and taps).
+   * @param {{onResume(), onStep(row: string, delta: number)}} handlers
+   */
+  showPause({ onResume, onStep }) {
+    const help = COPY.pauseHelp[this.#device];
     this.#showPanel(`
       <h1>Paused</h1>
-      <p class="prompt">${COPY.play[this.#device]}</p>`);
+      <button type="button" class="menu-row menu-resume" data-row="resume">Resume</button>
+      ${menuRow('volume', 'Volume', 'Quieter', 'Louder')}
+      ${menuRow('quality', 'Quality', 'Previous', 'Next')}
+      ${help ? `<p class="note">${help}</p>` : ''}`);
+    const panel = this.#panel;
+    panel.querySelector('.menu-resume').addEventListener('click', onResume);
+    for (const button of panel.querySelectorAll('.menu-step')) {
+      button.addEventListener('click', () => {
+        // Off the button again, so Space or Enter afterwards goes to the menu, not to this button.
+        button.blur();
+        onStep(button.closest('.menu-row').dataset.row, Number(button.dataset.step));
+      });
+    }
+  }
+
+  /** @param {{selected:string, volume:number, volumeSteps:number, quality:string}} state */
+  renderPause({ selected, volume, volumeSteps, quality }) {
+    for (const row of this.#panel.querySelectorAll('.menu-row')) {
+      row.classList.toggle('selected', row.dataset.row === selected);
+    }
+    // An ASCII bar, like the boss's: one # per step of volume.
+    this.#panel.querySelector('[data-row="volume"] .menu-value').textContent =
+      `[${'#'.repeat(volume)}${'-'.repeat(volumeSteps - volume)}]`;
+    this.#panel.querySelector('[data-row="quality"] .menu-value').textContent = quality;
   }
 
   /** @param {{wave:number, defeated:number, summary:string[]}} stats summary: the run's bests and powers (RunStats) */
@@ -109,6 +139,15 @@ export class Screens {
     return element;
   }
 }
+
+/** A settings row: its name, then < value > buttons. */
+const menuRow = (row, label, lessLabel, moreLabel) => `
+  <div class="menu-row" data-row="${row}">
+    <span class="menu-label">${label}</span>
+    <button type="button" class="menu-step" data-step="-1" aria-label="${lessLabel}">&lt;</button>
+    <span class="menu-value"></span>
+    <button type="button" class="menu-step" data-step="1" aria-label="${moreLabel}">&gt;</button>
+  </div>`;
 
 const wavesSurvived = (wave) => Math.max(0, wave - 1);
 const describe = ({ wave, defeated }) => `${wavesSurvived(wave)} waves, ${defeated} enemies`;

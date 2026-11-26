@@ -6,6 +6,8 @@ import { Player } from './actors/Player.js';
 import { GameAudio } from './audio/GameAudio.js';
 import { Synth } from './audio/Synth.js';
 import { BestScore } from './game/BestScore.js';
+import { PauseMenu } from './game/PauseMenu.js';
+import { Settings } from './game/Settings.js';
 import { Hints } from './game/Hints.js';
 import { PowerPick } from './game/PowerPick.js';
 import { Battle } from './game/Battle.js';
@@ -152,6 +154,8 @@ const autoQuality = new AutoQuality({ levelCount: QUALITY_LEVEL_COUNT, ...AUTO_Q
 const seeThrough = new SeeThrough(camera, village.occluders, village.fineScenery);
 for (const root of village.fineScenery) ascii.addFineScenery(root);
 
+const settings = new Settings(window.localStorage);
+const screens = new Screens(byId('screens'), { isTouch });
 const game = new Game({
   ascii,
   scene,
@@ -177,13 +181,16 @@ const game = new Game({
   hints: new Hints(window.localStorage),
   scenery: village,
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
-  screens: new Screens(byId('screens'), { isTouch }),
+  screens,
   arrows: new EdgeArrows(byId('arrows'), camera),
   arrowMeshes: new ArrowMeshes(scene, ARROW.capacity, (root) => ascii.addDetail(root)),
   bossBar: new BossBar(byId('boss-bar'), 'ORC WARLORD'),
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   autoQuality,
+  settings,
+  // The pause menu; Game hands it what to do when a setting changes.
+  createPauseMenu: (onChange) => new PauseMenu({ settings, input, view: screens, onChange }),
   powers,
   // The pick after each wave; Game hands it how the moment looks and sounds.
   createPowerPick: (effects) => new PowerPick({
@@ -216,7 +223,7 @@ const showFrame = (frameSeconds, cpuSeconds) => {
   const timing = frameStats.add(frameSeconds, cpuSeconds);
   if (!timing || !fpsMeter.visible) return;
   const { calls, triangles } = renderer.info.render;
-  fpsMeter.show(timing, { draws: calls, triangles, level: autoQuality.level, levelCount: QUALITY_LEVEL_COUNT });
+  fpsMeter.show(timing, { draws: calls, triangles, level: game.qualityLevel, levelCount: QUALITY_LEVEL_COUNT });
 };
 // The loader leaves once the village has been drawn twice (the first frame compiles the shaders and can stall).
 const FRAMES_BEFORE_REVEAL = 2;

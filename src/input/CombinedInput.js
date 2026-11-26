@@ -12,7 +12,9 @@
  *   consumeZoom(): number   wheel steps since the last call
  *   consumeCardPick(): number   0..2 for a power card chosen by key since the last call, -1 for none
  *   consumeCardStep(): number   net moves of the card selection since the last call (+1 next, -1 previous)
- *   consumeCardConfirm(): boolean   take the selected card
+ *   consumeCardConfirm(): boolean   take the selected card (or, in the pause menu, the selected row)
+ *   consumeMenuRow(): number   net moves of the pause menu's row since the last call (+1 down, -1 up)
+ *   consumeMenuValue(): number   net changes of the selected row's value since the last call (+1 right, -1 left)
  *
  * CombinedInput merges several sources (keyboard + touch) behind the same interface.
  */
@@ -77,6 +79,14 @@ export class CombinedInput {
 
   consumeCardConfirm() { return this.#any((source) => source.consumeCardConfirm()); }
 
+  consumeMenuRow() {
+    return this.#sources.reduce((steps, source) => steps + source.consumeMenuRow(), 0);
+  }
+
+  consumeMenuValue() {
+    return this.#sources.reduce((steps, source) => steps + source.consumeMenuValue(), 0);
+  }
+
   /** Drains every pending press so nothing buffered leaks into the next game state. */
   drain() {
     this.consumeSlash();
@@ -87,6 +97,8 @@ export class CombinedInput {
     this.consumeCardPick();
     this.consumeCardStep();
     this.consumeCardConfirm();
+    this.consumeMenuRow();
+    this.consumeMenuValue();
   }
 
   // Asks every source (no short-circuit) so each one's queued press is consumed.

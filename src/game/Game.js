@@ -89,6 +89,8 @@ export class Game {
   #createBattle;
   #isTouch;
   #autoQuality;
+  #settings;
+  #pauseMenu;
   #powers;
   #powerPick;
   #pickGloom = 0;
@@ -135,6 +137,9 @@ export class Game {
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
     this.#autoQuality = deps.autoQuality;
+    this.#settings = deps.settings;
+    this.#audio.setVolume(this.#settings.volumeShare);
+    this.#pauseMenu = deps.createPauseMenu((row) => this.#onSettingChanged(row));
     this.#powers = deps.powers;
     this.#powerPick = deps.createPowerPick({
       begin: () => this.#beginPick(),
@@ -156,9 +161,19 @@ export class Game {
 
   #applyQuality() {
     const { width, height } = this.#screenSize;
-    const quality = chooseQuality({ ...this.#screenSize, isTouch: this.#isTouch, level: this.#autoQuality.level });
+    const quality = chooseQuality({ ...this.#screenSize, isTouch: this.#isTouch, level: this.qualityLevel });
     this.#ascii.configure(quality, width, height);
     this.#scenery.setDetail(quality);
+  }
+
+  /** The render quality level in use: the one chosen in the pause menu, or AutoQuality's on Auto. */
+  get qualityLevel() {
+    return this.#settings.quality.level ?? this.#autoQuality.level;
+  }
+
+  #onSettingChanged(row) {
+    if (row === 'volume') this.#audio.setVolume(this.#settings.volumeShare);
+    else this.#applyQuality();
   }
 
   pause() {
@@ -168,7 +183,7 @@ export class Game {
     this.#audio.setPaused(true);
     this.#input.drain();
     this.#arrows.hideAll();
-    this.#screens.showPause();
+    this.#pauseMenu.open();
   }
 
   frame(dt) {
@@ -215,7 +230,8 @@ export class Game {
       return;
     }
     // Judged only mid-run: the title and pause screens are calmer than a fight.
-    if (this.#autoQuality.observe(dt)) this.#applyQuality();
+    // A quality chosen in the pause menu holds; only Auto steps down by itself.
+    if (this.#settings.quality.level === null && this.#autoQuality.observe(dt)) this.#applyQuality();
     this.#simulate(dt);
     this.#arrows.update(this.#pool.all);
     this.#miniMap.update(dt, this.#player, this.#pool.all);
@@ -257,7 +273,9 @@ export class Game {
   }
 
   #updatePaused() {
-    if (!this.#input.consumeStart()) return;
+    // Esc or P closes the menu as it opened it; any other key belongs to the menu now.
+    const resume = this.#pauseMenu.update();
+    if (!this.#input.consumePause() && !resume) return;
     this.#input.drain();
     this.#cameraRig.setPaused(false);
     this.#audio.setPaused(false);

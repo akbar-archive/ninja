@@ -69,6 +69,9 @@ export class TouchControls {
   consumeCardPick() { return -1; }
   consumeCardStep() { return 0; }
   consumeCardConfirm() { return false; }
+  // Taps use the pause menu's own buttons (Screens.showPause).
+  consumeMenuRow() { return 0; }
+  consumeMenuValue() { return 0; }
 
   #onStickDown(event) {
     // preventDefault stops the browser from also firing a mouse click (which would slash twice).

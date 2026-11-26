@@ -15,6 +15,7 @@ const NO_CARD = -1;
 // The card selection: down/right (S, D) is next, up/left (W, A) previous; Space or Enter takes the selected card.
 const CARD_NEXT_KEYS = Object.freeze([...KEYS.down, ...KEYS.right]);
 const CARD_PREVIOUS_KEYS = Object.freeze([...KEYS.up, ...KEYS.left]);
+// The pause menu: up/down (W, S) picks a row, left/right (A, D) changes it.
 const CARD_CONFIRM_KEYS = Object.freeze([...KEYS.slash, 'Enter', 'NumpadEnter']);
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PRIMARY_BUTTON = 0;
@@ -28,6 +29,8 @@ export class KeyboardMouseInput {
   #zoomSteps = 0;
   #cardPick = NO_CARD;
   #cardStep = 0;
+  #menuRow = 0;
+  #menuValue = 0;
   #mouseHeld = false;
   // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
   #pointer = null;
@@ -92,6 +95,18 @@ export class KeyboardMouseInput {
 
   consumeCardConfirm() { return this.#pending.delete('cardConfirm'); }
 
+  consumeMenuRow() {
+    const step = this.#menuRow;
+    this.#menuRow = 0;
+    return step;
+  }
+
+  consumeMenuValue() {
+    const step = this.#menuValue;
+    this.#menuValue = 0;
+    return step;
+  }
+
   consumeZoom() {
     const steps = this.#zoomSteps;
     this.#zoomSteps = 0;
@@ -114,6 +129,10 @@ export class KeyboardMouseInput {
     if (card !== NO_CARD) this.#cardPick = card;
     if (CARD_NEXT_KEYS.includes(event.code)) this.#cardStep++;
     if (CARD_PREVIOUS_KEYS.includes(event.code)) this.#cardStep--;
+    if (KEYS.down.includes(event.code)) this.#menuRow++;
+    if (KEYS.up.includes(event.code)) this.#menuRow--;
+    if (KEYS.right.includes(event.code)) this.#menuValue++;
+    if (KEYS.left.includes(event.code)) this.#menuValue--;
     if (CARD_CONFIRM_KEYS.includes(event.code)) this.#pending.add('cardConfirm');
   }
 

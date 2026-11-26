@@ -9,6 +9,7 @@ export class GameAudio {
   #synth;
   #muted = false;
   #paused = false;
+  #volume = 1;
   #ambienceStarted = false;
 
   /** @param {import('./Synth.js').Synth} synth */
@@ -29,6 +30,12 @@ export class GameAudio {
     this.#applyMute();
   }
 
+  /** @param {number} share 0 (silent) to 1 (full): the pause menu's volume */
+  setVolume(share) {
+    this.#volume = share;
+    this.#applyMute();
+  }
+
   /** A paused game is silent, the wind too; resuming brings back whatever M left on. */
   setPaused(paused) {
     this.#paused = paused;
@@ -36,7 +43,7 @@ export class GameAudio {
   }
 
   #applyMute() {
-    this.#synth.setMuted(this.#muted || this.#paused);
+    this.#synth.setLevel(this.#muted || this.#paused ? 0 : this.#volume);
   }
 
   slash() {

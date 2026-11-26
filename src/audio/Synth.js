@@ -4,7 +4,7 @@ const SILENT = 0.0001;
 
 /**
  * Sound building blocks on Web Audio: shaped noise bursts, pitch-swept tones and looping
- * filtered noise. Everything goes through one master gain, so muting is a single switch.
+ * filtered noise. Everything goes through one master gain, so volume and muting are a single switch.
  */
 export class Synth {
   #context;
@@ -26,8 +26,9 @@ export class Synth {
     if (this.#context.state === 'suspended') this.#context.resume();
   }
 
-  setMuted(muted) {
-    this.#master.gain.setTargetAtTime(muted ? 0 : 1, this.now, 0.02);
+  /** @param {number} level 0 (silent) to 1 (full) */
+  setLevel(level) {
+    this.#master.gain.setTargetAtTime(level, this.now, 0.02);
   }
 
   /** A filtered noise burst whose filter frequency sweeps from `from` to `to` (swishes, thuds). */

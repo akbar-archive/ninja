@@ -16,6 +16,8 @@ const fake = (axis, overrides = {}) => ({
   consumeCardPick: () => -1,
   consumeCardStep: () => 0,
   consumeCardConfirm: () => false,
+  consumeMenuRow: () => 0,
+  consumeMenuValue: () => 0,
   ...overrides,
 });
 
@@ -84,4 +86,10 @@ test('drain clears card steps and confirms', () => {
   combined.drain();
   assert.equal(combined.consumeCardStep(), 0);
   assert.equal(combined.consumeCardConfirm(), false);
+});
+
+test('pause menu moves add up across sources', () => {
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }, { consumeMenuRow: () => 1 }), fake({ x: 0, y: 0 }, { consumeMenuValue: () => -1 })]);
+  assert.equal(combined.consumeMenuRow(), 1);
+  assert.equal(combined.consumeMenuValue(), -1);
 });
