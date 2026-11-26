@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// Enough for a troll (about 1,400 dots) and a few smaller kills at once; the oldest dots are reused beyond that.
-const MAX_DOTS = 3600;
+// Enough for two trolls cut in one draw-cut (about 2,300 dots each, now that the halves cover the whole body) and a
+// few smaller kills at once; the oldest dots are reused beyond that.
+const MAX_DOTS = 6000;
 const SIZE = 0.07;
 const LIFETIME = Object.freeze({ min: 0.7, range: 0.6 });
 // How much of the piece's flight the dots keep, how fast they spread on their own, and how they drift.

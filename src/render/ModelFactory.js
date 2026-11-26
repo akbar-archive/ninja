@@ -42,7 +42,9 @@ export class ModelFactory {
       if (!asset) throw new Error(`The ${kind} model is required`);
       const main = averageColorOf(asset.scene);
       this.#bodies[kind] = Object.freeze({
-        colors: Object.freeze([main, darker(main, CHUNK_SHADE)]), scale: ENEMY_LOOKS[kind].height / NINJA_HEIGHT,
+        colors: Object.freeze([main, darker(main, CHUNK_SHADE)]),
+        scale: ENEMY_LOOKS[kind].height / NINJA_HEIGHT,
+        height: ENEMY_LOOKS[kind].height,
       });
     }
   }
