@@ -1,7 +1,4 @@
 node_modules/
-.superpowers/
 # Reference demo clip: kept locally, too heavy for the repo.
 *.mp4
 Model+*.glb
-# Original downloads (full detail). The game loads the slimmed copies in assets/characters/ (scripts/decimate-glb.mjs).
-assets/source/
