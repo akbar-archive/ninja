@@ -109,7 +109,7 @@ The look began from a reference clip (`ninja-game.mp4`), since deleted at the us
 - Shell is Windows (PowerShell 5.1 and Git Bash). PowerShell 5.1 has no `utf8NoBOM`. Files use LF (`.gitattributes`).
 
 ## Character models (assets/characters/)
-- Every original download is kept in `assets/source/` (binaries in Git LFS: the user wants everything on GitHub, so a fresh clone on another PC has it all; run `git lfs install` there first). Boss candidates are in `assets/source/bosses/` with a README of links, authors and licenses: only Azure Oni (CC BY) may ship.
+- Every original download is kept in `assets/source/` (binaries in Git LFS: the user wants everything on GitHub, so a fresh clone on another PC has it all; run `git lfs install` there first). The boss model download is in `assets/source/bosses/` (README: link, author, license): Azure Oni (CC BY), the only boss model that may ship; the others were deleted.
 - `ninja.glb`, `goblin.glb`, `troll.glb`. All three use the same 24-bone rig names and `walk`/`run` clips, so the same posing code drives them.
 - `ninja-ghost.glb` (6k triangles, made with `--no-texture`) is only the dash afterimages' body. It must come from the same source as ninja.glb, so the skeleton matches.
 - All three are slimmed copies (ninja 45k triangles at 1.9 MB, goblin 12k and troll 16k at about 1 MB each) made by `node scripts/decimate-glb.mjs <in> <out> <triangles>` (vertex clustering; keeps skin and animations, drops normal and metal maps). The full-detail downloads live in `assets/source/` (in Git LFS, see .gitattributes): ninja-rigged (300k), goblin-rigged, troll-rigged, and ninja-light, an unused unrigged statue of the ninja. Re-run the script there to retune detail.
