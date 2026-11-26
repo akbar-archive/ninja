@@ -1,6 +1,1 @@
 node_modules/
-# Reference demo clip: kept locally, too heavy for the repo.
-*.mp4
-Model+*.glb
-# The working list of next features: local only, the user deletes it once everything is done.
-TODO.md
