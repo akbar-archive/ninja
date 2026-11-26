@@ -91,7 +91,7 @@ export class Game {
   #isTouch;
   #autoQuality;
   #settings;
-  #pauseMenu;
+  #menus;
   #powers;
   #powerPick;
   #pickGloom = 0;
@@ -140,7 +140,7 @@ export class Game {
     this.#autoQuality = deps.autoQuality;
     this.#settings = deps.settings;
     this.#audio.setVolume(this.#settings.volumeShare);
-    this.#pauseMenu = deps.createPauseMenu((row) => this.#onSettingChanged(row));
+    this.#menus = deps.createMenus((row) => this.#onSettingChanged(row));
     this.#powers = deps.powers;
     this.#powerPick = deps.createPowerPick({
       begin: () => this.#beginPick(),
@@ -150,7 +150,7 @@ export class Game {
 
     this.#player.place(START.x, START.z);
     this.#cameraRig.startIntro();
-    this.#screens.showTitle(this.#bestScore.best);
+    this.#menus.open('title', { best: this.#bestScore.best });
   }
 
   resize({ width, height, devicePixelRatio }) {
@@ -184,7 +184,7 @@ export class Game {
     this.#audio.setPaused(true);
     this.#input.drain();
     this.#arrows.hideAll();
-    this.#pauseMenu.open();
+    this.#menus.open('pause');
   }
 
   frame(dt) {
@@ -222,7 +222,7 @@ export class Game {
 
   #updateTitle(dt) {
     this.#player.update(dt, STANDING_STILL, NO_CONSTRAINT);
-    if (this.#input.consumeStart()) this.#startRun();
+    if (this.#menus.update() === 'play') this.#startRun();
   }
 
   #updatePlaying(dt) {
@@ -274,9 +274,9 @@ export class Game {
   }
 
   #updatePaused() {
-    // Esc or P closes the menu as it opened it; any other key belongs to the menu now.
-    const resume = this.#pauseMenu.update();
-    if (!this.#input.consumePause() && !resume) return;
+    const action = this.#menus.update();
+    if (action === 'quit') this.#goToTitle();
+    if (action !== 'resume') return;
     this.#input.drain();
     this.#cameraRig.setPaused(false);
     this.#audio.setPaused(false);
@@ -284,10 +284,32 @@ export class Game {
     this.#screens.hide();
   }
 
+  /** Ends the run (Quit from pause, or Back to title after a fall): the village is calm again and the title is up. */
+  #goToTitle() {
+    this.#input.drain();
+    this.#pool.releaseAll();
+    this.#battle = null;
+    this.#arrowMeshes.hideAll();
+    this.#arrows.hideAll();
+    this.#combo.hide();
+    this.#bossBar.hide();
+    this.#stains.clear();
+    this.#miniMap.show(false);
+    this.#hud.show(false);
+    this.#player.place(START.x, START.z);
+    this.#cameraRig.setPaused(false);
+    this.#audio.setPaused(false);
+    this.#cameraRig.startIntro();
+    this.#state = State.TITLE;
+    this.#menus.open('title', { best: this.#bestScore.best });
+  }
+
   #updateOver(dt) {
     this.#simulate(dt);
     if (this.#gameOverShown) {
-      if (this.#input.consumeStart()) this.#startRun();
+      const action = this.#menus.update();
+      if (action === 'playAgain') this.#startRun();
+      else if (action === 'title') this.#goToTitle();
       return;
     }
     this.#gameOverIn -= dt;
@@ -296,9 +318,7 @@ export class Game {
     // Presses made while the ninja was falling must not skip the results.
     this.#input.drain();
     const isNewBest = this.#bestScore.submit(this.#stats);
-    this.#screens.showGameOver(this.#stats, { isNewBest, best: this.#bestScore.best }, () => {
-      if (this.#state === State.OVER) this.#startRun();
-    });
+    this.#menus.open('over', { stats: this.#stats, isNewBest, best: this.#bestScore.best });
   }
 
   #simulate(dt) {

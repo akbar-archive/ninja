@@ -8,7 +8,6 @@ const fake = (axis, overrides = {}) => ({
   isSlashHeld: () => false,
   isRunHeld: () => false,
   aimScreen: () => null,
-  consumeStart: () => false,
   consumePause: () => false,
   consumeDash: () => false,
   consumeMute: () => false,

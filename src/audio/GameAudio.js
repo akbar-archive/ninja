@@ -46,6 +46,17 @@ export class GameAudio {
     this.#synth.setLevel(this.#muted || this.#paused ? 0 : this.#volume);
   }
 
+  /** The menu selection moves: a soft wooden tick. */
+  menuMove() {
+    this.#synth.tone({ type: 'triangle', from: 1400, to: 1100, gain: 0.05, duration: 0.05 });
+  }
+
+  /** A menu row is chosen: a deeper, rounder click. */
+  menuSelect() {
+    this.#synth.tone({ type: 'sine', from: 520, to: 330, gain: 0.14, duration: 0.14 });
+    this.#synth.noise({ filter: 'bandpass', from: 2400, to: 900, q: 1.2, gain: 0.06, duration: 0.05 });
+  }
+
   slash() {
     this.#synth.noise({ filter: 'bandpass', from: 3200, to: 600, q: 1.4, gain: 0.32, attack: 0.02, duration: 0.2 });
   }

@@ -6,7 +6,7 @@ import { Player } from './actors/Player.js';
 import { GameAudio } from './audio/GameAudio.js';
 import { Synth } from './audio/Synth.js';
 import { BestScore } from './game/BestScore.js';
-import { PauseMenu } from './game/PauseMenu.js';
+import { Menus } from './game/Menus.js';
 import { Settings } from './game/Settings.js';
 import { Hints } from './game/Hints.js';
 import { PowerPick } from './game/PowerPick.js';
@@ -189,8 +189,10 @@ const game = new Game({
   isTouch,
   autoQuality,
   settings,
-  // The pause menu; Game hands it what to do when a setting changes.
-  createPauseMenu: (onChange) => new PauseMenu({ settings, input, view: screens, onChange }),
+  // The title, pause, game over and settings menus; Game hands them what to do when a setting changes.
+  createMenus: (onSettingChanged) => new Menus({
+    settings, input, view: screens, sound: { move: () => audio.menuMove(), select: () => audio.menuSelect() }, onSettingChanged,
+  }),
   powers,
   // The pick after each wave; Game hands it how the moment looks and sounds.
   createPowerPick: (effects) => new PowerPick({

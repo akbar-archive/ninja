@@ -59,7 +59,6 @@ export class TouchControls {
   isRunHeld() { return Math.hypot(this.#stick.vector.x, this.#stick.vector.y) >= RUN_TILT; }
   // Thumbs aim with the stick: the ninja faces the way he moves.
   aimScreen() { return null; }
-  consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
   // Phones have hardware volume; there is no mute button.
@@ -69,14 +68,13 @@ export class TouchControls {
   consumeCardPick() { return -1; }
   consumeCardStep() { return 0; }
   consumeCardConfirm() { return false; }
-  // Taps use the pause menu's own buttons (Screens.showPause).
+  // Taps use the menus' own buttons (Screens.showMenu).
   consumeMenuRow() { return 0; }
   consumeMenuValue() { return 0; }
 
   #onStickDown(event) {
     // preventDefault stops the browser from also firing a mouse click (which would slash twice).
     event.preventDefault();
-    this.#pending.add('start');
     if (event.clientX > this.#root.clientWidth / 2) return;
     if (!this.#stick.press(event.pointerId, event.clientX, event.clientY)) return;
     this.#root.setPointerCapture(event.pointerId);
@@ -111,7 +109,7 @@ export class TouchControls {
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.#pending.add(action).add('start');
+      this.#pending.add(action);
       if (action === 'slash') this.#slashHeld = true;
     });
     if (action !== 'slash') return;

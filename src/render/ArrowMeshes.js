@@ -39,6 +39,11 @@ export class ArrowMeshes {
   }
 
   /** @param {{x:number, z:number, dirX:number, dirZ:number, isFlying:boolean}[]} arrows FlyingArrows.all */
+  /** No arrows in the air (the run ended). */
+  hideAll() {
+    for (const group of this.#groups) group.visible = false;
+  }
+
   show(arrows) {
     arrows.forEach((arrow, i) => {
       const group = this.#groups[i];

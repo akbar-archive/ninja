@@ -1,0 +1,136 @@
+import { VOLUME_STEPS } from './Settings.js';
+
+/**
+ * Every menu page and its rows, top to bottom. A row is an action Game answers (play, resume, quit, playAgain,
+ * title), a page to open (settings, howTo), `back`, or a setting changed with left/right (volume, quality).
+ * `onBack` is what Esc does on a page that has nothing to go back to (pause: resume).
+ */
+const PAGES = Object.freeze({
+  title: Object.freeze({ rows: Object.freeze(['play', 'settings']) }),
+  pause: Object.freeze({ rows: Object.freeze(['resume', 'settings', 'quit']), onBack: 'resume' }),
+  over: Object.freeze({ rows: Object.freeze(['playAgain', 'title']) }),
+  settings: Object.freeze({ rows: Object.freeze(['volume', 'quality', 'howTo', 'back']) }),
+  howTo: Object.freeze({ rows: Object.freeze(['back']) }),
+});
+const SUBPAGES = new Set(['settings', 'howTo']);
+
+/**
+ * The menus, PlayStation style: a stack of pages (title, pause or game over at the root; Settings and How to play
+ * slide in over them). Up/down picks a row, left/right changes a setting, Space/Enter chooses, Esc goes back a page.
+ * Clicks and taps choose rows and step settings through the view. Settings are saved as they change and reported
+ * through `onSettingChanged(row)`; actions are returned from update() for Game to carry out.
+ */
+export class Menus {
+  #settings;
+  #input;
+  #view;
+  #sound;
+  #onSettingChanged;
+  // {page, selected, info} from the root page to the one shown.
+  #stack = [];
+  #action = null;
+
+  /**
+   * @param {{settings: import('./Settings.js').Settings,
+   *          input: {consumeMenuRow(): number, consumeMenuValue(): number, consumeCardConfirm(): boolean,
+   *                  consumePause(): boolean},
+   *          view: {showMenu(page: {page: string, info: object|null, rows: string[], motion: 'open'|'forward'|'back'},
+   *                          handlers: {onChoose(row: string), onStep(row: string, delta: number)}), renderMenu(state)},
+   *          sound: {move(), select()},
+   *          onSettingChanged: (row: 'volume'|'quality') => void}} deps
+   */
+  constructor({ settings, input, view, sound, onSettingChanged }) {
+    this.#settings = settings;
+    this.#input = input;
+    this.#view = view;
+    this.#sound = sound;
+    this.#onSettingChanged = onSettingChanged;
+  }
+
+  /** Shows a root page afresh. @param {object} info what the page shows beside its rows (best score, results) */
+  open(page, info = null) {
+    this.#stack = [{ page, selected: 0, info }];
+    this.#action = null;
+    this.#show('open');
+  }
+
+  /** @returns {string|null} the action chosen since the last call, if any */
+  update() {
+    const input = this.#input;
+    const rows = input.consumeMenuRow();
+    if (rows !== 0) this.#moveSelection(rows);
+    const values = input.consumeMenuValue();
+    if (values !== 0) this.#step(this.#selectedRow, values);
+    if (input.consumeCardConfirm()) this.#choose(this.#selectedRow);
+    if (input.consumePause()) this.#back();
+
+    const action = this.#action;
+    this.#action = null;
+    return action;
+  }
+
+  get #top() { return this.#stack.at(-1); }
+  get #selectedRow() { return PAGES[this.#top.page].rows[this.#top.selected]; }
+
+  #moveSelection(delta) {
+    const count = PAGES[this.#top.page].rows.length;
+    this.#top.selected = (((this.#top.selected + delta) % count) + count) % count;
+    this.#sound.move();
+    this.#render();
+  }
+
+  #choose(row) {
+    const top = this.#top;
+    top.selected = PAGES[top.page].rows.indexOf(row);
+    // Enter on Quality steps it, so the keyboard alone can change it; Enter on Volume does nothing.
+    if (row === 'quality') return this.#step(row, 1);
+    if (row === 'volume') return;
+    this.#sound.select();
+    if (row === 'back') return this.#back();
+    if (SUBPAGES.has(row)) {
+      this.#stack.push({ page: row, selected: 0, info: null });
+      return this.#show('forward');
+    }
+    this.#action = row;
+  }
+
+  #back() {
+    if (this.#stack.length > 1) {
+      this.#stack.pop();
+      return this.#show('back');
+    }
+    this.#action = PAGES[this.#top.page].onBack ?? null;
+  }
+
+  #step(row, delta) {
+    if (row === 'volume') this.#settings.stepVolume(delta);
+    else if (row === 'quality') this.#settings.stepQuality(delta);
+    else return;
+    this.#sound.move();
+    this.#render();
+    this.#onSettingChanged(row);
+  }
+
+  #show(motion) {
+    const { page, info } = this.#top;
+    this.#view.showMenu({ page, info, rows: PAGES[page].rows, motion }, {
+      onChoose: (row) => this.#choose(row),
+      onStep: (row, delta) => this.#step(row, delta),
+    });
+    this.#render();
+  }
+
+  #render() {
+    const { page, selected, info } = this.#top;
+    const rows = PAGES[page].rows;
+    this.#view.renderMenu({
+      page,
+      rows,
+      selected: rows[selected],
+      info,
+      volume: this.#settings.volume,
+      volumeSteps: VOLUME_STEPS,
+      quality: this.#settings.quality.name,
+    });
+  }
+}

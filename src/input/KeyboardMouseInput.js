@@ -15,7 +15,7 @@ const NO_CARD = -1;
 // The card selection: down/right (S, D) is next, up/left (W, A) previous; Space or Enter takes the selected card.
 const CARD_NEXT_KEYS = Object.freeze([...KEYS.down, ...KEYS.right]);
 const CARD_PREVIOUS_KEYS = Object.freeze([...KEYS.up, ...KEYS.left]);
-// The pause menu: up/down (W, S) picks a row, left/right (A, D) changes it.
+// The menus: up/down (W, S) picks a row, left/right (A, D) changes a setting.
 const CARD_CONFIRM_KEYS = Object.freeze([...KEYS.slash, 'Enter', 'NumpadEnter']);
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PRIMARY_BUTTON = 0;
@@ -46,7 +46,7 @@ export class KeyboardMouseInput {
     });
     target.addEventListener('mousedown', (event) => {
       if (event.button !== PRIMARY_BUTTON) return;
-      this.#pending.add('slash').add('start');
+      this.#pending.add('slash');
       this.#mouseHeld = true;
       this.#aimWithMouse = true;
     });
@@ -76,7 +76,6 @@ export class KeyboardMouseInput {
   isSlashHeld() { return this.#mouseHeld || this.#isHeld(KEYS.slash); }
   isRunHeld() { return this.#isHeld(KEYS.dash); }
   aimScreen() { return this.#aimWithMouse ? this.#pointer : null; }
-  consumeStart() { return this.#pending.delete('start'); }
   consumePause() { return this.#pending.delete('pause'); }
   consumeDash() { return this.#pending.delete('dash'); }
   consumeMute() { return this.#pending.delete('mute'); }
@@ -117,7 +116,6 @@ export class KeyboardMouseInput {
     if (SCROLL_KEYS.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     this.#held.add(event.code);
-    this.#pending.add('start');
     if (KEYS.slash.includes(event.code)) {
       this.#pending.add('slash');
       this.#aimWithMouse = false;
