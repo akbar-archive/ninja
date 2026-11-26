@@ -9,11 +9,13 @@ const NINJA_PALETTE = Object.freeze({ robe: 0x8c8c8c, trim: 0x161616, hat: 0xd8d
 // How tall each enemy stands (the ninja is 2.1) and how much it glows in the dark.
 const ENEMY_LOOKS = Object.freeze({
   // Goblins are small and dark-skinned: a stronger glow keeps them from melting into the ground.
-  goblin: Object.freeze({ name: 'Goblin', height: 1.35, glow: 0.6 }),
+  goblin: Object.freeze({ name: 'Goblin', height: 1.35, glow: 0.6, pose: 'chop' }),
   // Trolls smash with both fists overhead.
-  troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3, twoHanded: true }),
+  troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3, pose: 'chop', twoHanded: true }),
   // The goblin model, a head taller, tinted cold blue-grey and holding a bow built in code.
-  archer: Object.freeze({ name: 'Archer', height: 1.45, glow: 0.45, tint: 0x9fb8d6, bow: true }),
+  archer: Object.freeze({ name: 'Archer', height: 1.45, glow: 0.45, tint: 0x9fb8d6, pose: 'archer' }),
+  // Until the rigged Azure Oni arrives: the troll model at 5 tall, crimson, with horns and a club built in code.
+  boss: Object.freeze({ name: 'Oni', height: 5, glow: 0.4, tint: 0xd05048, pose: 'boss' }),
 });
 const NINJA_HEIGHT = 2.1;
 // Chunks of a cut body: its average texture colour, plus a darker shade of it.
@@ -39,7 +41,7 @@ export class ModelFactory {
     this.#register = register;
     this.#ninjaAsset = ninja;
     this.#katanaAsset = katana;
-    this.#enemyAssets = { goblin, troll, archer: goblin };
+    this.#enemyAssets = { goblin, troll, archer: goblin, boss: troll };
     this.#bodies = {};
     for (const [kind, asset] of Object.entries(this.#enemyAssets)) {
       if (!asset) throw new Error(`The ${kind} model is required`);
@@ -62,7 +64,7 @@ export class ModelFactory {
     return this.#registered(model);
   }
 
-  /** @param {'goblin'|'troll'|'archer'} kind */
+  /** @param {'goblin'|'troll'|'archer'|'boss'} kind */
   createEnemy(kind) {
     const asset = this.#enemyAssets[kind];
     if (!asset) throw new Error(`Unknown enemy kind: ${kind}`);

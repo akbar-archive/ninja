@@ -1,5 +1,6 @@
 import { ARROW_FLIGHT_HEIGHT } from '../render/ArrowMeshes.js';
 import { chooseQuality } from '../render/quality.js';
+import { isBossWave } from '../rules/difficulty.js';
 import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
 
@@ -33,6 +34,18 @@ const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, rin
 // The power pick after a wave: the village sinks into the stance's red gloom and crimson sparks gather into the
 // blade; the pick tears a big ring across the ground with sparks all round and punches the camera in.
 const PICK_EFFECT = Object.freeze({ gloom: 0.75, ringRadius: 7, sparkBursts: 8, punch: 0.2, shake: 0.35 });
+// The boss: it arrives roaring with a ring and a jolt; its steps shake the ground the nearer they fall; its smash
+// sends a red shockwave; its charge is shown as a red line of mist; every hit on it freezes the action a moment; and
+// its fall is the biggest moment of all: slow motion, the widest ring, a long shake and a deep boom.
+const BOSS_EFFECT = Object.freeze({
+  arrivalRing: 8, arrivalShake: 0.5,
+  stepShake: 0.12, stepFeltWithin: 22,
+  smashRing: 3, smashShake: 0.45,
+  chargeMistHeight: 0.5, chargeMistColor: 0xff2010, chargeMistDotsPerUnit: 30, chargeShake: 0.3,
+  summonRing: 4,
+  hitstop: 0.06,
+  fallRing: 11, fallShake: 0.9, fallPunch: 0.25, fallSlowMotionSeconds: 1.4,
+});
 const NO_CONSTRAINT = () => {};
 
 /**
@@ -69,6 +82,7 @@ export class Game {
   #screens;
   #arrows;
   #arrowMeshes;
+  #bossBar;
   #subSteps;
   #createBattle;
   #isTouch;
@@ -114,6 +128,7 @@ export class Game {
     this.#screens = deps.screens;
     this.#arrows = deps.arrows;
     this.#arrowMeshes = deps.arrowMeshes;
+    this.#bossBar = deps.bossBar;
     this.#subSteps = deps.subSteps;
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
@@ -201,6 +216,7 @@ export class Game {
     this.#simulate(dt);
     this.#arrows.update(this.#pool.all);
     this.#miniMap.update(dt, this.#player, this.#pool.all);
+    this.#bossBar.update(dt, this.#pool.all);
   }
 
   #updatePicking(dt) {
@@ -293,6 +309,7 @@ export class Game {
     this.#slowMotionLeft = 0;
     this.#gameOverShown = false;
     this.#combo.hide();
+    this.#bossBar.hide();
     this.#stains.clear();
     this.#miniMap.show(true);
     this.#battle = this.#createBattle(this.#battleEvents());
@@ -306,7 +323,7 @@ export class Game {
       // A wave can still clear after he fell (a draw-cut line falling late): no cards over a dead ninja.
       onWaveCleared: () => { if (this.#state === State.PLAYING && this.#powerPick.begin()) this.#state = State.PICKING; },
       onWaveStart: (wave) => {
-        this.#screens.showWaveBanner(wave);
+        this.#screens.showWaveBanner(wave, isBossWave(wave));
         this.#audio.waveStart();
         const hint = this.#hints.forWave(wave);
         if (hint) this.#screens.showHint(hint);
@@ -336,6 +353,36 @@ export class Game {
         this.#audio.arrowCut();
       },
       onArrowBroke: (arrow) => this.#sparks.burst(this.#arrowPoint(arrow)),
+      onBossArrived: (at) => {
+        this.#rings.burst(at, 1, BOSS_EFFECT.arrivalRing);
+        this.#cameraRig.shake(BOSS_EFFECT.arrivalShake);
+        this.#audio.bossRoar();
+      },
+      onBossStep: (at) => {
+        const near = Math.max(0, 1 - Math.hypot(at.x - this.#player.position.x, at.z - this.#player.position.z) / BOSS_EFFECT.stepFeltWithin);
+        if (near === 0) return;
+        this.#cameraRig.shake(BOSS_EFFECT.stepShake * near);
+        this.#audio.bossStep(near);
+      },
+      onBossSmash: (at, radius, seconds) => {
+        this.#rings.wave(at, radius, seconds);
+        this.#rings.burst(at, 1, BOSS_EFFECT.smashRing);
+        this.#cameraRig.shake(BOSS_EFFECT.smashShake);
+        this.#audio.slam();
+      },
+      onBossChargeAim: (from, to) => {
+        const dots = Math.round(Math.hypot(to.x - from.x, to.z - from.z) * BOSS_EFFECT.chargeMistDotsPerUnit);
+        this.#dust.mistAlong(from, to, BOSS_EFFECT.chargeMistHeight, BOSS_EFFECT.chargeMistColor, dots);
+        this.#audio.bossChargeAim();
+      },
+      onBossCharge: () => {
+        this.#cameraRig.shake(BOSS_EFFECT.chargeShake);
+        this.#audio.bossRoar();
+      },
+      onBossSummon: (at) => {
+        this.#rings.burst(at, 1, BOSS_EFFECT.summonRing);
+        this.#audio.bossRoar();
+      },
       onEnemySlam: (at) => {
         this.#rings.burst(at, SLAM.ringStrength, SLAM.ringRadius);
         this.#cameraRig.shake(SLAM.shake);
@@ -365,9 +412,21 @@ export class Game {
     this.#rings.burst(position, killed ? RING_STRENGTH.kill : RING_STRENGTH.hurt);
     if (!killed) this.#cameraRig.shake(SHAKE.hurtEnemy);
     this.#audio.enemyHit(killed);
+    if (enemy.kind === 'boss') this.#onBossHit(position, killed);
     if (!killed) return;
     this.#gibs.burst(position, cut, this.#factory.bodyOf(enemy.kind));
     this.#stains.mark(position, cut);
+  }
+
+  /** Every blow on the boss lands with weight; its fall stops time. */
+  #onBossHit(position, killed) {
+    this.#hitstop = Math.max(this.#hitstop, BOSS_EFFECT.hitstop);
+    if (!killed) return;
+    this.#rings.burst(position, 1, BOSS_EFFECT.fallRing);
+    this.#cameraRig.shake(BOSS_EFFECT.fallShake);
+    this.#cameraRig.punch(BOSS_EFFECT.fallPunch);
+    this.#slowMotionLeft = Math.max(this.#slowMotionLeft, BOSS_EFFECT.fallSlowMotionSeconds);
+    this.#audio.bossFall();
   }
 
   #onDrawCut(cut) {

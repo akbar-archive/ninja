@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
-import { BonePoser, findBones } from './BonePoser.js';
-import { Bow } from './Bow.js';
 import { cloneRig } from './cloneRig.js';
+import { createPose } from './creaturePoses.js';
 import { FigureShade, HIDDEN_LEVEL } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
 
@@ -11,54 +10,38 @@ import { GaitMixer } from './GaitMixer.js';
 // A creature's stride scales with its height, so a troll's slow steps still cover a lot of ground.
 const NINJA_HEIGHT = 2.1;
 const NINJA_GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
-const BONES = Object.freeze({ spine: 'Spine01', arm: 'RightArm' });
-const TWO_HANDED_BONES = Object.freeze({ ...BONES, otherArm: 'LeftArm' });
-const ARCHER_BONES = Object.freeze({ ...TWO_HANDED_BONES, bowHand: 'LeftHand' });
 const FLASH_SECONDS = 0.12;
 // Emissive colour scale during a hit flash (FigureShade owns the intensity).
 const FLASH_LEVEL = 4;
+// A wind-up's warning: the glow turns hot red as the blow nears (emissive colour per channel at full warning).
+const WARNING = Object.freeze({ r: 4, g: 0.35, b: 0.25 });
 const MOTION = Object.freeze({ leanPerSpeed: 0.03, rollPerTurnRate: 0.02, maxRoll: 0.1 });
 const LEAN_SPRING = Object.freeze({ stiffness: 40, damping: 7 });
-// The attack: the right arm (both arms, two-handed) rises overhead with the torso drawn back,
-// then chops down as the body follows. Pitching about the body's x axis mirrors itself, so both arms share it.
-const ATTACK = Object.freeze({ raisedArmPitch: -2.7, chopArmPitch: -0.5, windupLean: -0.18, strikeLean: 0.3 });
-
-// An archer's draw: the bow arm (left) rises straight at the target, the string arm (right) comes up beside it, and
-// the torso turns side-on. The loose holds the pose while the string snaps back.
-const DRAW = Object.freeze({ bowArmPitch: -1.5, stringArmPitch: -1.3, spineTurn: 0.35 });
-
-const X_AXIS = new THREE.Vector3(1, 0, 0);
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
-const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
- * An enemy as a rigged, animated mesh (goblin, troll): walk and run blended by speed, leaning and banking,
- * and a two-beat overhead attack (wind-up, chop) posed on the arm (or both arms) and spine; an archer instead draws
- * and looses a code-built bow held in its left hand. Faces +z at rotation 0.
- * Many can share one loaded asset: each gets its own copy of the bones and its own material.
+ * An enemy as a rigged, animated mesh (goblin, troll, archer, boss): walk and run blended by speed, leaning and
+ * banking, with its attacks posed on top by its kind of pose (creaturePoses.js: an overhead chop, a bow draw, the
+ * boss's four). Faces +z at rotation 0. Many can share one loaded asset: each gets its own bones and material.
  */
 export class GltfCreatureModel {
   #root = new THREE.Group();
   #body = new THREE.Group();
   #gait;
-  #bones;
-  #arms;
-  #poser;
+  #pose;
   #material;
   #shade;
   #flashLeft = 0;
+  #warning = 0;
   #sensor = new MotionSensor();
   #lean = new Spring(LEAN_SPRING);
-  #bow = null;
-  #bowAt = new THREE.Vector3();
 
   /**
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]}} asset a loaded glTF (left untouched)
-   * @param {{name: string, height: number, glow: number, twoHanded?: boolean, tint?: number, bow?: boolean}} look how
-   *   tall it stands, how much it glows in the dark, whether it attacks with both arms, the colour its texture is
-   *   tinted by, and whether it shoots a bow
+   * @param {{name: string, height: number, glow: number, pose: 'chop'|'archer'|'boss', twoHanded?: boolean,
+   *          tint?: number}} look how tall it stands, how much it glows in the dark, how it attacks (two-handed: a
+   *   chop with both arms) and the colour its texture is tinted by
    */
-  constructor(asset, { name, height, glow, twoHanded = false, tint = 0xffffff, bow = false }) {
+  constructor(asset, { name, height, glow, pose, twoHanded = false, tint = 0xffffff }) {
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
     this.#root.add(this.#body);
@@ -69,18 +52,12 @@ export class GltfCreatureModel {
     // would collapse to a point and the scale would explode.
     rig.scale.multiplyScalar(height / heightOf(asset.scene));
     this.#body.add(rig);
-    this.#bones = findBones(rig, bow ? ARCHER_BONES : twoHanded ? TWO_HANDED_BONES : BONES, name);
-    this.#arms = twoHanded ? [this.#bones.arm, this.#bones.otherArm] : [this.#bones.arm];
-    this.#poser = new BonePoser(this.#body, Object.values(this.#bones));
+    this.#pose = createPose(pose, { rig, body: this.#body, name, twoHanded });
     const stride = height / NINJA_HEIGHT;
     this.#gait = new GaitMixer(rig, asset.animations, {
       walkSpeed: NINJA_GAIT.walkSpeed * stride, runSpeed: NINJA_GAIT.runSpeed * stride,
     });
-    if (bow) {
-      this.#bow = new Bow();
-      this.#body.add(this.#bow.root);
-    }
-    // Last, so it dims the bow too.
+    // Last, so it dims the pose's gear (a bow, a club) too.
     this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.enemy);
   }
 
@@ -98,51 +75,36 @@ export class GltfCreatureModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
+  /** @param {number} amount 0..1 how close a telegraphed blow is: the glow turns red */
+  setWarning(amount) {
+    this.#warning = amount;
+  }
+
   /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
   setShade(amount) {
     this.#shade.setHidden(amount);
   }
 
-  /** @param {'none'|'windup'|'strike'} action  @param {number} progress 0..1 within the action */
+  /** @param {string} action what its pose shows ('none', or the pose's own actions)  @param {number} progress 0..1 */
   animate(dt, moveSpeed, action, progress) {
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
-    this.#material.emissive.setScalar(this.#flashLeft > 0 ? FLASH_LEVEL : 1);
+    this.#glow();
 
     const motion = this.#sensor.update(dt, this.#root.position, this.#root.rotation.y);
-    this.#poser.beforeAnimation();
+    this.#pose.poser.beforeAnimation();
     this.#gait.update(dt, moveSpeed);
-    this.#poser.afterAnimation();
+    this.#pose.poser.afterAnimation();
     this.#sway(dt, motion);
-    if (this.#bow) this.#poseArcher(action, progress);
-    else if (action === 'windup') this.#poseWindup(progress);
-    else if (action === 'strike') this.#poseStrike(progress);
+    this.#pose.pose(action, progress);
   }
 
-  /** Draw (wind-up) and loose (strike), then the bow held in the hand, upright and facing forward. */
-  #poseArcher(action, progress) {
-    const aiming = action === 'windup' ? easeOutCubic(progress) : action === 'strike' ? 1 : 0;
-    if (aiming > 0) {
-      this.#poser.turn(this.#bones.otherArm, X_AXIS, DRAW.bowArmPitch * aiming);
-      this.#poser.turn(this.#bones.arm, X_AXIS, DRAW.stringArmPitch * aiming);
-      this.#poser.turn(this.#bones.spine, Y_AXIS, DRAW.spineTurn * aiming);
+  #glow() {
+    const emissive = this.#material.emissive;
+    if (this.#flashLeft > 0) emissive.setScalar(FLASH_LEVEL);
+    else {
+      const w = this.#warning;
+      emissive.setRGB(1 + (WARNING.r - 1) * w, 1 + (WARNING.g - 1) * w, 1 + (WARNING.b - 1) * w);
     }
-    const hand = this.#bones.bowHand;
-    hand.updateWorldMatrix(true, false);
-    this.#bow.root.position.copy(this.#body.worldToLocal(hand.getWorldPosition(this.#bowAt)));
-    this.#bow.setDraw(action === 'windup' ? aiming : 0);
-  }
-
-  #poseWindup(progress) {
-    const eased = easeOutCubic(progress);
-    for (const arm of this.#arms) this.#poser.turn(arm, X_AXIS, ATTACK.raisedArmPitch * eased);
-    this.#poser.turn(this.#bones.spine, X_AXIS, ATTACK.windupLean * eased);
-  }
-
-  #poseStrike(progress) {
-    const eased = easeOutCubic(progress);
-    const armPitch = THREE.MathUtils.lerp(ATTACK.raisedArmPitch, ATTACK.chopArmPitch, eased);
-    for (const arm of this.#arms) this.#poser.turn(arm, X_AXIS, armPitch);
-    this.#poser.turn(this.#bones.spine, X_AXIS, THREE.MathUtils.lerp(ATTACK.windupLean, ATTACK.strikeLean, eased));
   }
 
   /** Leans into the stride, rocks back on stopping and banks into turns. */

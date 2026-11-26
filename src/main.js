@@ -35,6 +35,7 @@ import { FrameStats } from './rules/FrameStats.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
 import { ARROW, ENEMY_KINDS, POWERS } from './rules/tuning.js';
+import { BossBar } from './ui/BossBar.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { FpsMeter } from './ui/FpsMeter.js';
@@ -177,6 +178,7 @@ const game = new Game({
   screens: new Screens(byId('screens'), { isTouch }),
   arrows: new EdgeArrows(byId('arrows'), camera),
   arrowMeshes: new ArrowMeshes(scene, ARROW.capacity, (root) => ascii.addDetail(root)),
+  bossBar: new BossBar(byId('boss-bar'), 'ONI'),
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   autoQuality,

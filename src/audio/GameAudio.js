@@ -91,6 +91,31 @@ export class GameAudio {
     this.#synth.tone({ type: 'sine', from: 3520, gain: 0.04, duration: 1.2 });
   }
 
+  /** The boss arrives or roars to summon: a long, low growl under a rush of breath. */
+  bossRoar() {
+    this.#synth.tone({ type: 'sawtooth', from: 95, to: 55, gain: 0.3, attack: 0.08, duration: 1.1 });
+    this.#synth.tone({ type: 'square', from: 140, to: 70, gain: 0.08, attack: 0.08, duration: 0.9 });
+    this.#synth.noise({ filter: 'lowpass', from: 900, to: 200, gain: 0.35, attack: 0.1, duration: 1.0 });
+  }
+
+  /** A heavy footfall, felt more than heard; nearer steps are louder. @param {number} loudness 0..1 */
+  bossStep(loudness) {
+    this.#synth.tone({ type: 'sine', from: 60, to: 28, gain: 0.55 * loudness, duration: 0.25 });
+    this.#synth.noise({ filter: 'lowpass', from: 400, to: 60, gain: 0.25 * loudness, duration: 0.15 });
+  }
+
+  /** The charge is aimed: a rumble that rises. */
+  bossChargeAim() {
+    this.#synth.noise({ filter: 'bandpass', from: 150, to: 700, q: 1.2, gain: 0.3, attack: 0.3, duration: 1.0 });
+  }
+
+  /** The boss falls: a long, deep boom and a ring of steel that hangs. */
+  bossFall() {
+    this.#synth.tone({ type: 'sine', from: 90, to: 22, gain: 1, duration: 1.6 });
+    this.#synth.noise({ filter: 'lowpass', from: 2000, to: 80, gain: 0.6, duration: 1.0 });
+    this.#synth.tone({ type: 'triangle', from: 1760, to: 1660, gain: 0.12, duration: 2.2 });
+  }
+
   /** An archer looses: a low twang of the string and the hiss of the arrow leaving. */
   arrowLoosed() {
     this.#synth.tone({ type: 'triangle', from: 190, to: 120, gain: 0.22, duration: 0.18 });

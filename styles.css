@@ -43,6 +43,23 @@ html, body {
 }
 #hud-hearts { display: flex; gap: 6px; }
 
+/* The boss's name and ASCII health bar, top centre: big plain words, red health, a pale trail where a hit bit. */
+#boss-bar {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  pointer-events: none;
+  text-align: center;
+  color: var(--ash);
+  font: 700 14px monospace;
+  line-height: 1.5;
+}
+#boss-bar .boss-name { color: var(--bone); font: 600 22px var(--serif); letter-spacing: 0.2em; }
+#boss-bar .boss-health { color: #e0302a; }
+#boss-bar .boss-lost { color: #f0d8c8; }
+
 /* Debug frame meter (F, or ?fps on phones): plain small text, out of the way at the bottom. */
 #fps {
   position: fixed;
@@ -83,6 +100,7 @@ html, body {
 .mm-goblin { color: #d0383e; font-weight: 700; }
 .mm-troll { color: #e08a3c; font-weight: 700; }
 .mm-archer { color: #7fe8ff; font-weight: 700; }
+.mm-boss { color: #ff3a2a; font-weight: 700; }
 /* Phones: smaller, in the top-right corner, with the pause button beside it. */
 @media (pointer: coarse) {
   #minimap { top: calc(12px + var(--safe-top)); right: calc(12px + var(--safe-right)); font-size: 4.5px; }
