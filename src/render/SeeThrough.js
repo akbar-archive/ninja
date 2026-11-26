@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SEE_THROUGH_LAYER } from './AsciiRenderer.js';
+import { DETAIL_LAYER, FADED_FINE_LAYER, SEE_THROUGH_LAYER } from './AsciiRenderer.js';
+import { OccluderShape } from './OccluderShape.js';
 
 // Faded scenery keeps a little more than half its strength: you see through it, yet it is still there.
 const FADED_OPACITY = 0.28;
@@ -20,14 +21,13 @@ export class SeeThrough {
   #entries;
   #ray = new THREE.Ray();
   #target = new THREE.Vector3();
-  #hit = new THREE.Vector3();
 
   /** @param {THREE.Object3D[]} occluders static scenery, already placed in the scene */
   constructor(camera, occluders) {
     this.#camera = camera;
     this.#entries = occluders.map((root) => ({
       root,
-      box: new THREE.Box3().setFromObject(root),
+      shape: new OccluderShape(root),
       materials: ownMaterials(root),
       opacity: 1,
       hiding: false,
@@ -57,8 +57,7 @@ export class SeeThrough {
     this.#ray.set(eye, target.sub(eye).normalize());
     let hidden = 0;
     for (const entry of this.#entries) {
-      const hit = this.#ray.intersectBox(entry.box, this.#hit);
-      if (hit === null || eye.distanceTo(hit) >= distance) continue;
+      if (entry.shape.distanceAlong(this.#ray) >= distance) continue;
       entry.hiding = true;
       hidden = Math.max(hidden, (1 - entry.opacity) / (1 - FADED_OPACITY));
     }
@@ -93,30 +92,45 @@ function copyMaterial(material) {
   const copy = material.clone();
   copy.onBeforeCompile = material.onBeforeCompile;
   copy.customProgramCacheKey = material.customProgramCacheKey;
+  if (material.userData.fineScenery) copy.userData.fineScenery = true;
   return copy;
 }
 
-// Alpha carries the glyph style, not opacity, so faded scenery blends by a constant (material.blendAlpha)
-// and writes its style into alpha unblended.
-const FADE_BLENDING = Object.freeze({
+// World materials write the glyph style into alpha unblended (alpha carries the style code, not opacity).
+const WORLD_FADE_BLENDING = Object.freeze({
   blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
   blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor,
 });
 
+// Fine scenery (trees, bamboo) renders into the detail target where alpha represents presence.
+// In the detail pass, alpha must blend by the constant too: over empty cells (alpha 0) it yields
+// alpha = opacity; over figures already drawn (alpha ~1) alpha stays ~1 and colours mix.
+const FINE_SCENERY_FADE_BLENDING = Object.freeze({
+  blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
+  blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusConstantAlphaFactor,
+});
+
 function setSeeThrough({ root, materials }, seeThrough) {
+  const isFineScenery = materials.some((m) => m.userData.fineScenery);
+  const blending = isFineScenery ? FINE_SCENERY_FADE_BLENDING : WORLD_FADE_BLENDING;
   for (const material of materials) {
     material.transparent = seeThrough;
     material.blending = seeThrough ? THREE.CustomBlending : THREE.NormalBlending;
-    Object.assign(material, FADE_BLENDING);
+    Object.assign(material, blending);
     // Changing transparency switches shader programs.
     material.needsUpdate = true;
   }
   root.traverse((object) => {
-    // Leaves the world layer (so the depth pass skips it) but keeps any other: faded trees stay in fine letters.
+    // Leaves the world layer (so the depth pass skips it) but keeps any other.
+    // Faded fine scenery moves from DETAIL_LAYER to FADED_FINE_LAYER so its canopy blends once (front-most surface only).
     if (seeThrough) {
       object.userData.solidLayers = object.layers.mask;
       object.layers.disable(WORLD_LAYER);
       object.layers.enable(SEE_THROUGH_LAYER);
+      if (isFineScenery) {
+        object.layers.disable(DETAIL_LAYER);
+        object.layers.enable(FADED_FINE_LAYER);
+      }
     } else {
       object.layers.mask = object.userData.solidLayers;
     }

@@ -10,6 +10,8 @@ const HERO_LAYER = 2;
 export const SEE_THROUGH_LAYER = 3;
 /** Low ground cover (grass): drawn in the world pass only. It cannot hide a figure, so the depth pass skips it. */
 export const GROUND_COVER_LAYER = 4;
+/** Faded fine scenery (trees, bamboo): drawn in a two-step depth/blend pass so overlapping canopy cards blend once. */
+export const FADED_FINE_LAYER = 5;
 const WORLD_LAYER = 0;
 
 // Glyph ramp ordered from sparse to dense ink: brighter cells get heavier characters.
@@ -52,6 +54,8 @@ const fragmentShader = /* glsl */ `
   const float INK_FLOOR = 0.02;
   // The brightest ink stops short of white, which is gentler on the eyes.
   const float INK_CEILING = 0.9;
+  // Detail alpha at or below this is ignored as transparent background.
+  const float FINE_ALPHA_THRESHOLD = 0.01;
   // Dark world cells stay empty instead of filling the screen with a regular lattice of dots
   // (the even grid everywhere tired players' eyes). Glyphs fade in between these display luminances.
   const float WORLD_BLANK_BELOW = 0.14;
@@ -150,7 +154,19 @@ const fragmentShader = /* glsl */ `
     float ink = presence * (length(gradient) > EDGE_JUMP
       ? atlasInk(edgeRect, edgeGlyph(gradient), styleCoord)
       : styledInk(rect, luminanceOf(color, WORLD_EXPOSURE), styleCoord));
-    gl_FragColor = vec4(soften(ink, inkColor(color, WORLD_INK_GAIN)), 1.0);
+    vec3 worldFrag = soften(ink, inkColor(color, WORLD_INK_GAIN));
+
+    // Partial fine cells (faded scenery with nothing solid behind it in the detail target):
+    // lay the fine glyph faintly over the world cell beneath.
+    if (figure.a > FINE_ALPHA_THRESHOLD) {
+      vec3 fineColor = toDisplay(figure.rgb / figure.a);
+      float fineInk = figure.a * glyphInk(detailAtlas, detailGlyphCount, luminanceOf(fineColor, DETAIL_EXPOSURE), detailCoord);
+      vec3 fineFrag = soften(fineInk, inkColor(fineColor, DETAIL_INK_GAIN));
+      gl_FragColor = vec4(min(worldFrag + fineFrag, vec3(INK_CEILING)), 1.0);
+      return;
+    }
+
+    gl_FragColor = vec4(worldFrag, 1.0);
   }
 `;
 
@@ -216,6 +232,7 @@ export class AsciiRenderer {
     root.traverse((object) => {
       if (!object.isMesh) return;
       object.layers.enable(DETAIL_LAYER);
+      object.material.userData.fineScenery = true;
       this.#fineSceneryMaterials.add(object.material);
     });
   }
@@ -272,6 +289,33 @@ export class AsciiRenderer {
     scene.overrideMaterial = null;
     camera.layers.set(DETAIL_LAYER);
     renderer.render(scene, camera);
+
+    // Faded fine scenery (trees, bamboo): canopies have multiple overlapping leaf cards/culms.
+    // If blended naively as transparent, alpha accumulates (1 - 0.72^n > 0.5) and becomes solid.
+    // Two steps ensure each pixel blends once using only the front-most surface:
+    // a) Write front-most depth of faded fine scenery (colorWrite false).
+    camera.layers.set(FADED_FINE_LAYER);
+    for (const material of this.#fineSceneryMaterials) {
+      material.colorWrite = false;
+      material.depthWrite = true;
+      material.depthFunc = THREE.LessEqualDepth;
+    }
+    renderer.render(scene, camera);
+
+    // b) Blend once using EqualDepth so only the front-most surface draws.
+    for (const material of this.#fineSceneryMaterials) {
+      material.colorWrite = true;
+      material.depthWrite = false;
+      material.depthFunc = THREE.EqualDepth;
+    }
+    renderer.render(scene, camera);
+
+    // c) Restore depthFunc and depthWrite.
+    for (const material of this.#fineSceneryMaterials) {
+      material.depthFunc = THREE.LessEqualDepth;
+      material.depthWrite = !material.transparent;
+    }
+
     renderer.clearDepth();
     camera.layers.set(HERO_LAYER);
     renderer.render(scene, camera);

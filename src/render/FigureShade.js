@@ -1,6 +1,7 @@
 // How bright a figure stays while scenery stands between it and the camera: dimmer, but never gone.
-// The ninja stays brighter than the enemies: the player must always find him, even deep in bamboo.
-export const HIDDEN_LEVEL = Object.freeze({ enemy: 0.4, player: 0.85 });
+// The ninja stays brighter than the enemies: the player must always find him, even deep in bamboo (he is drawn on
+// top of everything, so this dim is the only sign he is behind something; 0.85 was too faint to notice).
+export const HIDDEN_LEVEL = Object.freeze({ enemy: 0.4, player: 0.6 });
 
 /**
  * Dims a figure (its colour and glow) while it is hidden behind scenery.
