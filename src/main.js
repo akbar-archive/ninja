@@ -5,8 +5,6 @@ import { EnemyPool } from './actors/EnemyPool.js';
 import { Player } from './actors/Player.js';
 import { GameAudio } from './audio/GameAudio.js';
 import { Synth } from './audio/Synth.js';
-import { Music } from './audio/Music.js';
-import { MusicScore } from './rules/MusicScore.js';
 import { BestScore } from './game/BestScore.js';
 import { Menus } from './game/Menus.js';
 import { Settings } from './game/Settings.js';
@@ -143,13 +141,10 @@ const drawCutLine = new DrawCutLine(scene);
 ascii.addDetail(drawCutLine.root);
 const chargeAura = new ChargeAura(scene);
 ascii.addDetail(chargeAura.root);
-const synth = new Synth(new AudioContext());
-const audio = new GameAudio(synth);
+const audio = new GameAudio(new Synth(new AudioContext()));
 // Sound starts at once on the title. Browsers usually keep a page silent until its first click, tap or key
 // (autoplay rules no page can lift); then the wind, already playing, is heard from that gesture on.
 audio.unlock();
-const music = new Music(synth, new MusicScore(createRandom((Math.random() * 2 ** 32) >>> 0)));
-music.start();
 for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => audio.unlock(), { capture: true });
 const cameraRig = new CameraRig(camera);
 
@@ -191,7 +186,6 @@ const game = new Game({
   miniMap: new MiniMap(byId('minimap'), { terrain: miniMapTerrain(), cellOf: miniMapCellOf }),
   factory,
   audio,
-  music,
   combo: new ComboDisplay(byId('screens')),
   bestScore: new BestScore(window.localStorage),
   hints: new Hints(window.localStorage),

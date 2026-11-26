@@ -106,8 +106,6 @@ export class Game {
   #gameOverIn = 0;
   #gameOverShown = false;
   #stats = null;
-  #music;
-  #musicMood = { wave: 0, boss: false, stance: false };
 
   constructor(deps) {
     this.#ascii = deps.ascii;
@@ -129,7 +127,6 @@ export class Game {
     this.#afterimages = deps.afterimages;
     this.#factory = deps.factory;
     this.#audio = deps.audio;
-    this.#music = deps.music;
     this.#combo = deps.combo;
     this.#bestScore = deps.bestScore;
     this.#hints = deps.hints;
@@ -212,7 +209,6 @@ export class Game {
     const browsing = this.#state === State.TITLE || this.#state === State.PAUSED;
     this.#showcase.update(dt, browsing ? this.#menus.showcase : null, this.#player.position);
     this.#updateStance(dt);
-    this.#music.update(dt, this.#readMusicMood());
     // A dash leaves fading copies of the ninja along its path.
     this.#afterimages.update(dt, this.#state === State.PLAYING && this.#player.isDashing);
     // The world keeps moving on every screen, paused included: wind does not wait.
@@ -221,16 +217,6 @@ export class Game {
     this.#seeThrough.update(dt, this.#player, this.#pool.all);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
     this.#ascii.render(this.#scene, this.#camera);
-  }
-
-  /** The title and the end of a run are calm; a run plays its wave's tension, a boss's unease and the stance's hush. */
-  #readMusicMood() {
-    const mood = this.#musicMood;
-    const fighting = this.#battle !== null && this.#state !== State.TITLE && this.#state !== State.OVER;
-    mood.wave = fighting ? this.#battle.wave : 0;
-    mood.boss = fighting && this.#pool.all.some((enemy) => enemy.isAlive && enemy.kind === 'boss');
-    mood.stance = this.#state === State.PLAYING && this.#player.isCharging;
-    return mood;
   }
 
   /** While the iai charges, the night darkens and a line of light shows where the cut will go. */
