@@ -8,6 +8,7 @@ const COMBO_PITCH = Object.freeze({ base: 520, stepRatio: 1.06, maxSteps: 12 });
 export class GameAudio {
   #synth;
   #muted = false;
+  #paused = false;
   #ambienceStarted = false;
 
   /** @param {import('./Synth.js').Synth} synth */
@@ -25,7 +26,17 @@ export class GameAudio {
 
   toggleMute() {
     this.#muted = !this.#muted;
-    this.#synth.setMuted(this.#muted);
+    this.#applyMute();
+  }
+
+  /** A paused game is silent, the wind too; resuming brings back whatever M left on. */
+  setPaused(paused) {
+    this.#paused = paused;
+    this.#applyMute();
+  }
+
+  #applyMute() {
+    this.#synth.setMuted(this.#muted || this.#paused);
   }
 
   slash() {

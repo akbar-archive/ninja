@@ -163,6 +163,7 @@ export class Game {
     if (this.#state !== State.PLAYING) return;
     this.#state = State.PAUSED;
     this.#cameraRig.setPaused(true);
+    this.#audio.setPaused(true);
     this.#input.drain();
     this.#arrows.hideAll();
     this.#screens.showPause();
@@ -257,6 +258,7 @@ export class Game {
     if (!this.#input.consumeStart()) return;
     this.#input.drain();
     this.#cameraRig.setPaused(false);
+    this.#audio.setPaused(false);
     this.#state = State.PLAYING;
     this.#screens.hide();
   }
