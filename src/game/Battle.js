@@ -6,8 +6,9 @@ import { GhostTrail } from '../rules/GhostTrail.js';
 import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { RunStats, summaryLines } from '../rules/RunStats.js';
+import { Shockwave } from '../rules/Shockwave.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
-import { ARROW, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
+import { ARROW, BOSS, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, ENEMY_KINDS, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
@@ -21,6 +22,13 @@ const constrainToCourtyard = (point, radius) => constrainCircle(point, radius, B
 const arrowBlocked = (point) => isBlocked(point, BOUNDS, OBSTACLES);
 // An arrow strikes him when it comes this close to his centre.
 const ARROW_HITS_WITHIN = PLAYER.radius + ARROW.radius;
+// Shockwaves that can be racing at once (two bosses, each smashing every few seconds).
+const SHOCKWAVES = 4;
+// A boss's summons stop while this many enemies are alive (the wave's own spawning cap).
+const SUMMON_CAP = 12;
+const SHOCKWAVE_SHAPE = Object.freeze({
+  speed: BOSS.smash.waveSpeed, radius: BOSS.smash.waveRadius, band: BOSS.smash.waveBand,
+});
 
 /**
  * One run of the game: the waves, the ninja's intent, and who hits whom.
@@ -38,10 +46,16 @@ export class Battle {
   #defeated = 0;
   #defeatReported = false;
   #alive = [];
-  #slamPoint = { x: 0, y: 0, z: 0 };
   // Filled by each enemy's takeMoment.
   #moment = { x: 0, z: 0, toX: 0, toZ: 0, dirX: 0, dirZ: 0, count: 0 };
   #arrows = new FlyingArrows(ARROW);
+  #shockwaves = Array.from({ length: SHOCKWAVES }, () => new Shockwave());
+  #nextShockwave = 0;
+  // The pace of the wave being fought: summoned goblins move like the rest of it.
+  #pace = null;
+  #from = { x: 0, y: 0, z: 0 };
+  #to = { x: 0, y: 0, z: 0 };
+  #summonPoint = { x: 0, z: 0 };
   #combo = new Combo(COMBO_WINDOW_SECONDS);
   #runStats = new RunStats();
   #ghostTrail = new GhostTrail(GHOST_TRAIL);
@@ -63,6 +77,8 @@ export class Battle {
    *          onDrawCutSplit(count:number), onGhostBurst(at, radius:number), onCrimsonWave(from, to), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at),
    *          onArrowLoosed(at), onArrowCut(at), onArrowBroke(at),
+   *          onBossArrived(at), onBossStep(at), onBossSmash(at, radius:number, seconds:number),
+   *          onBossChargeAim(from, to), onBossCharge(at), onBossSummon(at),
    *          onPlayerDefeated(stats:{wave:number, defeated:number, summary:string[]})}} events
    */
   constructor({ player, pool, input, cameraRig, random, powers, events }) {
@@ -106,6 +122,7 @@ export class Battle {
       for (let name = enemy.takeMoment(moment); name; name = enemy.takeMoment(moment)) this.#onMoment(name, moment);
     }
     this.#resolveArrows(dt);
+    this.#resolveShockwaves(dt);
     this.#separateBodies();
 
     if (!this.#player.isAlive && !this.#defeatReported) {
@@ -189,14 +206,53 @@ export class Battle {
 
   /** Something an enemy did that the battle or the presentation must answer. */
   #onMoment(name, moment) {
-    if (name === 'shot') this.#loose(moment);
-    else if (name === 'slam') this.#events.onEnemySlam(this.#groundPoint(moment));
+    const at = this.#groundPoint(this.#from, moment.x, moment.z);
+    switch (name) {
+      case 'shot': this.#loose(moment); break;
+      case 'slam': this.#events.onEnemySlam(at); break;
+      case 'roar': this.#events.onBossArrived(at); break;
+      case 'step': this.#events.onBossStep(at); break;
+      case 'shockwave': this.#startShockwave(at); break;
+      case 'chargeAim': this.#events.onBossChargeAim(at, this.#groundPoint(this.#to, moment.toX, moment.toZ)); break;
+      case 'charge': this.#events.onBossCharge(at); break;
+      case 'summon': this.#summon(at, moment.count); break;
+      default: throw new Error(`Unknown enemy moment: ${name}`);
+    }
   }
 
-  #groundPoint({ x, z }) {
-    this.#slamPoint.x = x;
-    this.#slamPoint.z = z;
-    return this.#slamPoint;
+  #groundPoint(point, x, z) {
+    point.x = x;
+    point.z = z;
+    return point;
+  }
+
+  #startShockwave(at) {
+    this.#shockwaves[this.#nextShockwave].start(at, SHOCKWAVE_SHAPE);
+    this.#nextShockwave = (this.#nextShockwave + 1) % SHOCKWAVES;
+    this.#events.onBossSmash(at, SHOCKWAVE_SHAPE.radius, SHOCKWAVE_SHAPE.radius / SHOCKWAVE_SHAPE.speed);
+  }
+
+  /** The ring of force strikes him once as it passes, unless he is dashing through it. */
+  #resolveShockwaves(dt) {
+    const player = this.#player;
+    for (const wave of this.#shockwaves) {
+      wave.update(dt);
+      if (player.isAlive && wave.strikes(player.position) && player.receiveHit()) this.#events.onPlayerHit(player.position);
+    }
+  }
+
+  /** Goblins burst from the ground in a ring round the boss, while the field is not full. */
+  #summon(at, count) {
+    this.#collectAlive();
+    const room = Math.min(count, SUMMON_CAP - this.#alive.length);
+    const { radius } = BOSS.summon;
+    for (let i = 0; i < room; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const point = this.#groundPoint(this.#summonPoint, at.x + Math.sin(angle) * radius, at.z + Math.cos(angle) * radius);
+      constrainToCourtyard(point, ENEMY_KINDS.goblin.radius);
+      this.#pool.acquire('goblin').spawn(point, this.#pace);
+    }
+    this.#events.onBossSummon(at);
   }
 
   #loose(shot) {
@@ -227,7 +283,11 @@ export class Battle {
     if (this.#splitIn > 0) return;
     let fallen = 0;
     for (const { enemy, life } of this.#doomed) {
-      if (enemy.life !== life || enemy.cutDown() !== 'killed') continue;
+      if (enemy.life !== life) continue;
+      const result = enemy.cutDown();
+      // A boss survives it, wounded.
+      if (result === 'hurt') this.#events.onEnemyHit(enemy, false);
+      if (result !== 'killed') continue;
       fallen++;
       this.#reportKill(enemy);
     }
@@ -238,6 +298,7 @@ export class Battle {
   }
 
   #spawn(kind, difficulty) {
+    this.#pace = difficulty;
     const point = pickSpawnPoint({ random: this.#random, bounds: BOUNDS, avoid: this.#player.position, ...SPAWN });
     this.#pool.acquire(kind).spawn(point, difficulty);
   }

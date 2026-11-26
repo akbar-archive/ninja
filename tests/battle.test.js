@@ -21,7 +21,7 @@ function fakeModel() {
 function scriptedInput() {
   return {
     dash: false, slash: false,
-    moveAxis: () => ({ x: 0, y: 0 }), consumeSlash() { const slash = this.slash; this.slash = false; return slash; }, isSlashHeld: () => false, isRunHeld: () => false,
+    moveAxis: () => ({ x: 0, y: 0 }), consumeSlash() { const slash = this.slash; this.slash = false; return slash; }, held: false, isSlashHeld() { return this.held; }, isRunHeld: () => false,
     aimScreen: () => null, consumeDash() { const dash = this.dash; this.dash = false; return dash; },
   };
 }
@@ -43,13 +43,14 @@ function setup(...powerIds) {
   const enemies = [];
   const pool = { all: enemies, acquire: () => { throw new Error('no spawns in these tests'); } };
   const input = scriptedInput();
-  const seen = { ghostBursts: 0, kills: 0, playerHits: 0, arrowCuts: 0 };
+  const seen = { ghostBursts: 0, kills: 0, playerHits: 0, arrowCuts: 0, wounds: 0 };
   const events = new Proxy({}, {
     get: (_, name) => (...args) => {
       if (name === 'onGhostBurst') seen.ghostBursts++;
       if (name === 'onPlayerHit') seen.playerHits++;
       if (name === 'onArrowCut') seen.arrowCuts++;
       if (name === 'onEnemyHit' && args[1]) seen.kills++;
+      if (name === 'onEnemyHit' && !args[1]) seen.wounds++;
     },
   });
   const battle = new Battle({ player, pool, input, cameraRig: flatCamera, random: createRandom(1), powers, events });
@@ -116,4 +117,51 @@ test('a slash cuts an arrow out of the air', () => {
   assert.equal(world.player.isAlive, true);
   assert.equal(arrow.isFlying, false);
   assert.equal(world.seen.arrowCuts, 1);
+});
+
+/** A boss standing still that smashes the ground once at (x, z) and takes every cut as a wound. */
+function smashingBoss(x, z) {
+  let smashed = false;
+  return {
+    kind: 'boss', position: { x, z }, radius: 1.4, isAlive: true, life: 1, wounds: 0,
+    update: () => false, hold() {},
+    takeMoment(out) {
+      if (smashed) return null;
+      smashed = true;
+      Object.assign(out, { x, z });
+      return 'shockwave';
+    },
+    takeHit() { this.wounds++; return 'hurt'; },
+    cutDown() { this.wounds++; return 'hurt'; },
+  };
+}
+
+test('the boss smash sends a shockwave that costs him a heart as it passes', () => {
+  const world = setup();
+  world.enemies.push(smashingBoss(world.player.position.x + 6, world.player.position.z + 6));
+  run(world.battle, 1.5);
+  assert.equal(world.player.isAlive, false);
+  assert.equal(world.seen.playerHits, 1);
+});
+
+test('dashing through the shockwave front escapes it', () => {
+  const world = setup();
+  world.enemies.push(smashingBoss(world.player.position.x, world.player.position.z + 6));
+  world.input.dash = true;
+  run(world.battle, 1.5);
+  assert.equal(world.player.isAlive, true);
+});
+
+test('a draw-cut through the boss wounds it instead of felling it', () => {
+  const world = setup();
+  const boss = smashingBoss(world.player.position.x, world.player.position.z + 3);
+  boss.takeMoment = () => null;
+  world.enemies.push(boss);
+  world.input.slash = true;
+  world.input.held = true;
+  run(world.battle, PLAYER.slashSeconds + PLAYER.drawCut.chargeSeconds + 0.2);
+  world.input.held = false;
+  run(world.battle, 1);
+  assert.equal(boss.wounds, 1);
+  assert.equal(world.seen.wounds, 1);
 });
