@@ -174,13 +174,15 @@ html, body {
   cursor: pointer;
   transition: opacity 350ms ease-out, border-color 150ms, background-color 150ms;
 }
-.power-card:hover, .power-card:focus-visible { border-left-color: var(--bone); background: rgba(233, 229, 220, 0.06); outline: none; }
+.power-card:hover, .power-card:focus-visible, .power-card.selected {
+  border-left-color: var(--bone); background: rgba(233, 229, 220, 0.06); outline: none;
+}
 .power-card:disabled { cursor: default; }
 .power-card-name { font-size: clamp(24px, 2.8vw, 36px); font-weight: 600; }
 .power-card-key { margin-right: 0.6em; color: var(--ash); font-size: 0.7em; }
 .power-card-level { margin-left: 0.35em; color: var(--heart); }
 .power-card-line { font-size: 18px; color: var(--ash); }
-.power-card.chosen { animation: card-chosen 600ms ease-out forwards; }
+.power-card.chosen { animation: card-chosen 250ms ease-out forwards; }
 .power-card.fading { opacity: 0; }
 /* The chosen card flares red-white once, then settles lit and pushed forward. */
 @keyframes card-chosen {

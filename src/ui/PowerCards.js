@@ -2,21 +2,21 @@ import { levelNumeral } from '../rules/Powers.js';
 
 // The chosen card stays lit this long after the others have gone, so the player sees what they took
 // (game/PowerPick.js waits for its fade before play goes on).
-const CHOSEN_HOLD_SECONDS = 0.6;
+const CHOSEN_HOLD_SECONDS = 0.25;
 const TITLE = 'Choose a power';
 
 /**
  * The power cards after a wave: a big plain title and up to three cards on the left, like the other panels.
- * A card is a button (click or tap picks it); on desktop it also shows its key, 1-3.
+ * A card is a button (click or tap picks it); on desktop it also shows its key, 1-3, and the selected one is lit.
  */
 export class PowerCards {
   #panel;
-  #showKeys;
+  #keyboard;
   #buttons = [];
   #holdTimer = null;
 
   constructor(root, { isTouch }) {
-    this.#showKeys = !isTouch;
+    this.#keyboard = !isTouch;
     this.#panel = document.createElement('div');
     this.#panel.className = 'screen-panel power-pick';
     this.#panel.hidden = true;
@@ -34,6 +34,13 @@ export class PowerCards {
     this.#panel.replaceChildren(title, ...this.#buttons);
     this.#panel.classList.remove('picked');
     this.#panel.hidden = false;
+  }
+
+  /** Lights the card the keyboard would take. Not DOM focus: a focused button would also take Space itself. */
+  select(index) {
+    // Phones have no keys to move it: there a lit card would only look already taken.
+    if (!this.#keyboard) return;
+    this.#buttons.forEach((button, i) => button.classList.toggle('selected', i === index));
   }
 
   /** The others fade at once; the chosen card flashes and holds, then fades too. */
@@ -58,7 +65,7 @@ export class PowerCards {
     button.className = 'power-card';
     const heading = document.createElement('span');
     heading.className = 'power-card-name';
-    if (this.#showKeys) heading.append(span('power-card-key', `${index + 1}`));
+    if (this.#keyboard) heading.append(span('power-card-key', `${index + 1}`));
     heading.append(name, span('power-card-level', levelNumeral(level)));
     button.append(heading, span('power-card-line', line));
     button.addEventListener('click', () => onPick(index), { once: true });

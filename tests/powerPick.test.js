@@ -11,15 +11,22 @@ const OUTRO_LIMIT_SECONDS = 3;
 /** Records what the pick asked of the card screen; `click(i)` stands in for a tap on a card. */
 function fakeCards() {
   return {
-    shown: null, chosen: [], hidden: false, onPick: null,
+    shown: null, chosen: [], hidden: false, onPick: null, selected: null,
     show(cards, onPick) { this.shown = cards; this.onPick = onPick; },
+    select(index) { this.selected = index; },
     choose(index) { this.chosen.push(index); },
     hide() { this.hidden = true; },
     click(index) { this.onPick(index); },
   };
 }
 function fakeInput() {
-  return { key: -1, drains: 0, consumeCardPick() { const key = this.key; this.key = -1; return key; }, drain() { this.drains++; } };
+  return {
+    key: -1, step: 0, confirm: false, drains: 0,
+    consumeCardPick() { const key = this.key; this.key = -1; return key; },
+    consumeCardStep() { const step = this.step; this.step = 0; return step; },
+    consumeCardConfirm() { const confirm = this.confirm; this.confirm = false; return confirm; },
+    drain() { this.drains++; },
+  };
 }
 function setup(powers = new Powers(POWERS)) {
   const cards = fakeCards();
@@ -115,4 +122,49 @@ test('after the choice the cards linger, then the moment ends and input is clear
   assert.equal(cards.hidden, true);
   assert.deepEqual(effects.log, ['begin', 'chosen', 'end']);
   assert.equal(input.drains, 2);
+});
+
+test('the first card starts selected', () => {
+  const { pick, cards } = setup();
+  pick.begin();
+  assert.equal(cards.selected, 0);
+});
+
+test('next and previous move the selection and wrap around', () => {
+  const { pick, cards, input } = setup();
+  pick.begin();
+  const seen = [];
+  for (const step of [1, 1, 1, -1, -1]) {
+    input.step = step;
+    pick.update(FRAME);
+    seen.push(cards.selected);
+  }
+  assert.deepEqual(seen, [1, 2, 0, 2, 1]);
+});
+
+test('confirm picks the selected card', () => {
+  const { pick, powers, cards, input } = setup();
+  pick.begin();
+  input.step = -1;
+  pick.update(FRAME);
+  input.confirm = true;
+  pick.update(FRAME);
+  assert.deepEqual(cards.chosen, [2]);
+  assert.equal(powers.level(cards.shown[2].id), 1);
+});
+
+test('the selection does not move after the choice', () => {
+  const { pick, cards, input } = setup();
+  pick.begin();
+  cards.click(1);
+  input.step = 1;
+  pick.update(FRAME);
+  assert.equal(cards.selected, 0);
+});
+
+test('play comes back quickly after the choice', () => {
+  const { pick, cards } = setup();
+  pick.begin();
+  cards.click(0);
+  assert.ok(finish(pick) <= 0.65);
 });

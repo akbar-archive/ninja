@@ -67,6 +67,8 @@ export class TouchControls {
   consumeZoom() { return 0; }
   // Taps pick a card through its button (ui/PowerCards.js).
   consumeCardPick() { return -1; }
+  consumeCardStep() { return 0; }
+  consumeCardConfirm() { return false; }
 
   #onStickDown(event) {
     // preventDefault stops the browser from also firing a mouse click (which would slash twice).

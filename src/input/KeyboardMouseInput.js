@@ -12,6 +12,10 @@ const KEYS = Object.freeze({
 // Keys 1-3 (top row or numpad) pick the power card in that place.
 const CARD_KEYS = Object.freeze([['Digit1', 'Numpad1'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3']]);
 const NO_CARD = -1;
+// The card selection: down/right (S, D) is next, up/left (W, A) previous; Space or Enter takes the selected card.
+const CARD_NEXT_KEYS = Object.freeze([...KEYS.down, ...KEYS.right]);
+const CARD_PREVIOUS_KEYS = Object.freeze([...KEYS.up, ...KEYS.left]);
+const CARD_CONFIRM_KEYS = Object.freeze([...KEYS.slash, 'Enter', 'NumpadEnter']);
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PRIMARY_BUTTON = 0;
 const SECONDARY_BUTTON = 2;
@@ -23,6 +27,7 @@ export class KeyboardMouseInput {
   #axis = { x: 0, y: 0 };
   #zoomSteps = 0;
   #cardPick = NO_CARD;
+  #cardStep = 0;
   #mouseHeld = false;
   // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
   #pointer = null;
@@ -79,6 +84,14 @@ export class KeyboardMouseInput {
     return pick;
   }
 
+  consumeCardStep() {
+    const step = this.#cardStep;
+    this.#cardStep = 0;
+    return step;
+  }
+
+  consumeCardConfirm() { return this.#pending.delete('cardConfirm'); }
+
   consumeZoom() {
     const steps = this.#zoomSteps;
     this.#zoomSteps = 0;
@@ -99,6 +112,9 @@ export class KeyboardMouseInput {
     if (KEYS.mute.includes(event.code)) this.#pending.add('mute');
     const card = CARD_KEYS.findIndex((codes) => codes.includes(event.code));
     if (card !== NO_CARD) this.#cardPick = card;
+    if (CARD_NEXT_KEYS.includes(event.code)) this.#cardStep++;
+    if (CARD_PREVIOUS_KEYS.includes(event.code)) this.#cardStep--;
+    if (CARD_CONFIRM_KEYS.includes(event.code)) this.#pending.add('cardConfirm');
   }
 
   #direction(negativeKeys, positiveKeys) {

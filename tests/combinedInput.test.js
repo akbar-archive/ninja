@@ -14,6 +14,8 @@ const fake = (axis, overrides = {}) => ({
   consumeMute: () => false,
   consumeZoom: () => 0,
   consumeCardPick: () => -1,
+  consumeCardStep: () => 0,
+  consumeCardConfirm: () => false,
   ...overrides,
 });
 
@@ -59,4 +61,27 @@ test('drain clears a pending card pick', () => {
   const combined = new CombinedInput([source]);
   combined.drain();
   assert.equal(combined.consumeCardPick(), -1);
+});
+
+test('card steps from every source add up', () => {
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }, { consumeCardStep: () => 1 }), fake({ x: 0, y: 0 }, { consumeCardStep: () => 1 })]);
+  assert.equal(combined.consumeCardStep(), 2);
+});
+
+test('a card confirm from any source counts', () => {
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }), fake({ x: 0, y: 0 }, { consumeCardConfirm: () => true })]);
+  assert.equal(combined.consumeCardConfirm(), true);
+});
+
+test('drain clears card steps and confirms', () => {
+  let step = 1;
+  let confirm = true;
+  const source = fake({ x: 0, y: 0 }, {
+    consumeCardStep: () => { const s = step; step = 0; return s; },
+    consumeCardConfirm: () => { const c = confirm; confirm = false; return c; },
+  });
+  const combined = new CombinedInput([source]);
+  combined.drain();
+  assert.equal(combined.consumeCardStep(), 0);
+  assert.equal(combined.consumeCardConfirm(), false);
 });

@@ -8,9 +8,8 @@ const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, player
 // Slow motion is saved for the big moment: a draw-cut's line falling apart.
 const SLOW_MOTION = Object.freeze({ scale: 0.3, seconds: 0.6 });
 const GAME_OVER_DELAY_SECONDS = 1.2;
-const SHAKE = Object.freeze({ hurtEnemy: 0.15, killEnemy: 0.3, hurtPlayer: 0.45 });
-// Each kill punches the camera in a little, harder as the combo grows.
-const PUNCH = Object.freeze({ kill: 0.05, perCombo: 0.015, maxCombo: 6 });
+// Kills do not shake or punch the camera (the user: the combo counter says enough); a wounded troll still jolts it.
+const SHAKE = Object.freeze({ hurtEnemy: 0.15, hurtPlayer: 0.45 });
 // Plain hits ring the ground faintly; kills ring it bright.
 const RING_STRENGTH = Object.freeze({ hurt: 0.45, kill: 1 });
 // A troll's two-handed smash: a shockwave across the ground and a jolt, felt even far away.
@@ -338,7 +337,7 @@ export class Game {
     const cut = this.#cutDirection(position);
     this.#sparks.burst(position, cut);
     this.#rings.burst(position, killed ? RING_STRENGTH.kill : RING_STRENGTH.hurt);
-    this.#cameraRig.shake(killed ? SHAKE.killEnemy : SHAKE.hurtEnemy);
+    if (!killed) this.#cameraRig.shake(SHAKE.hurtEnemy);
     this.#audio.enemyHit(killed);
     if (!killed) return;
     this.#gibs.burst(position, cut, this.#factory.bodyOf(enemy.kind));
@@ -379,7 +378,6 @@ export class Game {
 
   #onCombo(count) {
     this.#hitstop = HITSTOP.kill + HITSTOP.perCombo * Math.min(count - 1, HITSTOP.maxCombo);
-    this.#cameraRig.punch(PUNCH.kill + PUNCH.perCombo * Math.min(count - 1, PUNCH.maxCombo));
     this.#combo.show(count);
     // Focus: big chains slow time too, briefly.
     if (this.#powers.slowsOnCombo(count)) this.#slowMotionLeft = Math.max(this.#slowMotionLeft, this.#powers.comboSlowSeconds);
