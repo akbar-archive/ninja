@@ -7,6 +7,7 @@ import { GameAudio } from './audio/GameAudio.js';
 import { Synth } from './audio/Synth.js';
 import { BestScore } from './game/BestScore.js';
 import { Hints } from './game/Hints.js';
+import { PowerPick } from './game/PowerPick.js';
 import { Battle } from './game/Battle.js';
 import { Game } from './game/Game.js';
 import { CombinedInput } from './input/CombinedInput.js';
@@ -38,6 +39,7 @@ import { EdgeArrows } from './ui/EdgeArrows.js';
 import { FpsMeter } from './ui/FpsMeter.js';
 import { Hud } from './ui/Hud.js';
 import { MiniMap } from './ui/MiniMap.js';
+import { PowerCards } from './ui/PowerCards.js';
 import { LoadingScreen } from './ui/LoadingScreen.js';
 import { Screens } from './ui/Screens.js';
 import { BOUNDS, OBSTACLES } from './world/layout.js';
@@ -177,6 +179,10 @@ const game = new Game({
   isTouch,
   autoQuality,
   powers,
+  // The pick after each wave; Game hands it how the moment looks and sounds.
+  createPowerPick: (effects) => new PowerPick({
+    powers, random, cards: new PowerCards(byId('screens'), { isTouch }), input, player, effects,
+  }),
   createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, powers, events }),
 });
 

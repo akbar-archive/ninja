@@ -84,6 +84,13 @@ export class GameAudio {
     this.#synth.tone({ type: 'sine', from: 1320, gain: 0.06, duration: 0.5 });
   }
 
+  /** A power taken: a deep drum under a bright ring of steel that rises as it fades. */
+  powerChosen() {
+    this.#drum();
+    this.#synth.tone({ type: 'triangle', from: 1760, to: 2640, gain: 0.12, duration: 0.9 });
+    this.#synth.tone({ type: 'sine', from: 3520, gain: 0.04, duration: 1.2 });
+  }
+
   waveStart() {
     this.#drum();
     this.#synth.tone({ type: 'sine', from: 70, to: 40, gain: 0.6, duration: 0.9 });

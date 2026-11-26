@@ -2,7 +2,7 @@ import { chooseQuality } from '../render/quality.js';
 import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
 
-const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' });
+const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PICKING: 'picking', PAUSED: 'paused', OVER: 'over' });
 // Kills freeze the action briefly, longer as a combo builds; taking a hit freezes it too.
 const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, playerHit: 0.1 });
 // Slow motion is saved for the big moment: a draw-cut's line falling apart.
@@ -27,10 +27,13 @@ const CUT_EFFECT = Object.freeze({
 });
 // The moment a draw-cut's line falls apart.
 const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, ringRadius: 6 });
+// The power pick after a wave: the village sinks into the stance's red gloom and crimson sparks gather into the
+// blade; the pick tears a big ring across the ground with sparks all round and punches the camera in.
+const PICK_EFFECT = Object.freeze({ gloom: 0.75, ringRadius: 7, sparkBursts: 8, punch: 0.2, shake: 0.35 });
 const NO_CONSTRAINT = () => {};
 
 /**
- * The game's lifecycle: title -> playing <-> paused -> over -> playing.
+ * The game's lifecycle: title -> playing <-> paused -> over -> playing; after each wave, playing -> picking -> playing.
  * The platform (main.js) drives it through frame(), resize() and pause().
  */
 export class Game {
@@ -67,6 +70,9 @@ export class Game {
   #isTouch;
   #autoQuality;
   #powers;
+  #powerPick;
+  #pickGloom = 0;
+  #pickAura = 0;
   #screenSize = null;
   #state = State.TITLE;
   #battle = null;
@@ -108,6 +114,11 @@ export class Game {
     this.#isTouch = deps.isTouch;
     this.#autoQuality = deps.autoQuality;
     this.#powers = deps.powers;
+    this.#powerPick = deps.createPowerPick({
+      begin: () => this.#beginPick(),
+      chosen: () => this.#onPowerChosen(),
+      end: () => this.#endPick(),
+    });
 
     this.#player.place(START.x, START.z);
     this.#cameraRig.startIntro();
@@ -144,6 +155,7 @@ export class Game {
 
     if (this.#state === State.TITLE) this.#updateTitle(dt);
     else if (this.#state === State.PLAYING) this.#updatePlaying(dt);
+    else if (this.#state === State.PICKING) this.#updatePicking(dt);
     else if (this.#state === State.PAUSED) this.#updatePaused();
     else this.#updateOver(dt);
 
@@ -162,10 +174,10 @@ export class Game {
   #updateStance(dt) {
     const player = this.#player;
     const charging = this.#state === State.PLAYING && player.isCharging;
-    this.#scenery.setGloom(charging ? player.chargeProgress : 0);
+    this.#scenery.setGloom(Math.max(charging ? player.chargeProgress : 0, this.#pickGloom));
     if (charging) this.#drawCutLine.aim(player.position, player.facing, player.drawCutDistance, player.chargeProgress);
     this.#drawCutLine.update(dt, charging);
-    this.#chargeAura.update(dt, player.position, charging ? player.chargeProgress : 0);
+    this.#chargeAura.update(dt, player.position, Math.max(charging ? player.chargeProgress : 0, this.#pickAura));
   }
 
   #updateTitle(dt) {
@@ -183,6 +195,40 @@ export class Game {
     this.#simulate(dt);
     this.#arrows.update(this.#pool.all);
     this.#miniMap.update(dt, this.#player, this.#pool.all);
+  }
+
+  #updatePicking(dt) {
+    if (this.#powerPick.update(dt)) this.#state = State.PLAYING;
+  }
+
+  #beginPick() {
+    this.#pickGloom = PICK_EFFECT.gloom;
+    this.#pickAura = 1;
+    this.#cameraRig.setPaused(true);
+    this.#arrows.hideAll();
+    this.#combo.hide();
+    this.#audio.waveStart();
+  }
+
+  #onPowerChosen() {
+    // The gathered sparks rush into the ninja as the power takes hold.
+    this.#pickAura = 0;
+    const at = this.#player.position;
+    this.#rings.burst(at, 1, PICK_EFFECT.ringRadius);
+    for (let i = 0; i < PICK_EFFECT.sparkBursts; i++) {
+      const angle = (i / PICK_EFFECT.sparkBursts) * Math.PI * 2;
+      this.#sideways.x = Math.sin(angle);
+      this.#sideways.z = Math.cos(angle);
+      this.#sparks.burst(at, this.#sideways);
+    }
+    this.#cameraRig.punch(PICK_EFFECT.punch);
+    this.#cameraRig.shake(PICK_EFFECT.shake);
+    this.#audio.powerChosen();
+  }
+
+  #endPick() {
+    this.#pickGloom = 0;
+    this.#cameraRig.setPaused(false);
   }
 
   #updatePaused() {
@@ -251,7 +297,7 @@ export class Game {
 
   #battleEvents() {
     return {
-      onWaveCleared: () => {},
+      onWaveCleared: () => { if (this.#powerPick.begin()) this.#state = State.PICKING; },
       onWaveStart: (wave) => {
         this.#screens.showWaveBanner(wave);
         this.#audio.waveStart();

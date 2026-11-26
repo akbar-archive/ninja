@@ -151,6 +151,48 @@ html, body {
 }
 .play-again:hover, .play-again:focus-visible { background: var(--bone); color: #000; outline: none; }
 
+/* Power cards: the panel's title, then one big plain card per power, sliding in one after another. */
+.power-pick { gap: 14px; }
+.power-pick > :nth-child(2) { animation-delay: 160ms; }
+.power-pick > :nth-child(3) { animation-delay: 300ms; }
+.power-pick > :nth-child(4) { animation-delay: 440ms; }
+.power-pick h1 { font-size: clamp(34px, 5vw, 64px); transition: opacity 300ms ease-out; }
+.power-pick.picked h1 { opacity: 0; }
+.power-card {
+  pointer-events: auto;
+  display: grid;
+  gap: 2px;
+  min-width: min(26rem, 80vw);
+  padding: 10px 18px;
+  border: 0;
+  border-left: 3px solid rgba(233, 229, 220, 0.3);
+  background: transparent;
+  color: var(--bone);
+  font-family: var(--serif);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 350ms ease-out, border-color 150ms, background-color 150ms;
+}
+.power-card:hover, .power-card:focus-visible { border-left-color: var(--bone); background: rgba(233, 229, 220, 0.06); outline: none; }
+.power-card:disabled { cursor: default; }
+.power-card-name { font-size: clamp(24px, 2.8vw, 36px); font-weight: 600; }
+.power-card-key { margin-right: 0.6em; color: var(--ash); font-size: 0.7em; }
+.power-card-level { margin-left: 0.35em; color: var(--heart); }
+.power-card-line { font-size: 18px; color: var(--ash); }
+.power-card.chosen { animation: card-chosen 600ms ease-out forwards; }
+.power-card.fading { opacity: 0; }
+/* The chosen card flares red-white once, then settles lit and pushed forward. */
+@keyframes card-chosen {
+  0% { transform: none; }
+  20% { transform: translateX(16px) scale(1.06); border-left-color: #fff; text-shadow: 0 0 18px rgba(255, 60, 40, 0.95); }
+  100% { transform: translateX(12px) scale(1.03); border-left-color: var(--heart); text-shadow: 0 0 10px rgba(255, 60, 40, 0.5); }
+}
+@media (max-height: 460px) {
+  .power-pick { gap: 6px; }
+  .power-card { padding: 6px 14px; }
+  .power-card-line { font-size: 15px; }
+}
+
 .combo {
   position: absolute;
   top: 38%;
