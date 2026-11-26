@@ -56,6 +56,9 @@ const fragmentShader = /* glsl */ `
   const float INK_CEILING = 0.9;
   // Detail alpha at or below this is ignored as transparent background.
   const float FINE_ALPHA_THRESHOLD = 0.01;
+  // Fine cells at least this opaque draw alone. Below it they crossfade into the world cell beneath by their alpha,
+  // so a tree fading see-through dissolves smoothly (a hard switch at 0.5 made it drop all of a sudden).
+  const float FINE_SOLID_ABOVE = 0.99;
   // Dark world cells stay empty instead of filling the screen with a regular lattice of dots
   // (the even grid everywhere tired players' eyes). Glyphs fade in between these display luminances.
   const float WORLD_BLANK_BELOW = 0.14;
@@ -124,10 +127,14 @@ const fragmentShader = /* glsl */ `
     vec2 detailCell = floor(detailCoord);
     vec4 figure = texture2D(detailTexture, (detailCell + 0.5) / detailCellCount);
 
-    if (figure.a > 0.5) {
-      vec3 color = toDisplay(figure.rgb / figure.a);
-      float ink = glyphInk(detailAtlas, detailGlyphCount, luminanceOf(color, DETAIL_EXPOSURE), detailCoord);
-      gl_FragColor = vec4(soften(ink, inkColor(color, DETAIL_INK_GAIN)), 1.0);
+    vec3 fineFrag = vec3(0.0);
+    if (figure.a > FINE_ALPHA_THRESHOLD) {
+      vec3 fineColor = toDisplay(figure.rgb / figure.a);
+      float fineInk = glyphInk(detailAtlas, detailGlyphCount, luminanceOf(fineColor, DETAIL_EXPOSURE), detailCoord);
+      fineFrag = soften(fineInk, inkColor(fineColor, DETAIL_INK_GAIN));
+    }
+    if (figure.a >= FINE_SOLID_ABOVE) {
+      gl_FragColor = vec4(fineFrag, 1.0);
       return;
     }
 
@@ -156,17 +163,9 @@ const fragmentShader = /* glsl */ `
       : styledInk(rect, luminanceOf(color, WORLD_EXPOSURE), styleCoord));
     vec3 worldFrag = soften(ink, inkColor(color, WORLD_INK_GAIN));
 
-    // Partial fine cells (faded scenery with nothing solid behind it in the detail target):
-    // lay the fine glyph faintly over the world cell beneath.
-    if (figure.a > FINE_ALPHA_THRESHOLD) {
-      vec3 fineColor = toDisplay(figure.rgb / figure.a);
-      float fineInk = figure.a * glyphInk(detailAtlas, detailGlyphCount, luminanceOf(fineColor, DETAIL_EXPOSURE), detailCoord);
-      vec3 fineFrag = soften(fineInk, inkColor(fineColor, DETAIL_INK_GAIN));
-      gl_FragColor = vec4(min(worldFrag + fineFrag, vec3(INK_CEILING)), 1.0);
-      return;
-    }
-
-    gl_FragColor = vec4(worldFrag, 1.0);
+    // Partly covered cells (fading scenery, the soft rim of a figure) crossfade from the world to the fine glyph.
+    float fine = figure.a > FINE_ALPHA_THRESHOLD ? figure.a : 0.0;
+    gl_FragColor = vec4(mix(worldFrag, fineFrag, fine), 1.0);
   }
 `;
 
