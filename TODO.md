@@ -11,7 +11,7 @@ Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed
 
 ## 2. Powers (upgrade cards)
 Every run starts with no powers. After each wave, the game pauses and shows 3 random cards from the pool; the player
-picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has 3 levels (Iron Will: 2).
+picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has 3 levels (Iron Will and Execution: 2).
 - [ ] Only offer cards that can still level up: a maxed power never shows (e.g. Iron Will is gone once the player
       has 5 hearts). If fewer than 3 are left, show fewer; if none, skip the pick.
 - [ ] A card shows the name, the next level and one plain line, e.g. "Shadow Step II: dash 30% more often".
@@ -26,7 +26,7 @@ The pool (the user wants all of them). Batch A (number changes, build first):
 - [ ] Long Cut: draw-cut blinks further (7 -> 9 -> 11 units).
 - [ ] Iron Will: +1 max heart (and fills it). Hearts start at 3, max 5, so 2 levels; never offered at 5 hearts.
 - [ ] Blood Edge: a chance per kill to heal a heart, higher each level.
-- [ ] Execution: trolls need fewer hits (3 -> 2 -> 1... level 3 also makes goblins die from the slash's edge).
+- [ ] Execution: trolls need fewer hits (3 -> 2 -> 1), so 2 levels.
 - [ ] Focus: slow motion lasts longer; higher levels also trigger it on big combos.
 
 Batch B (new effects):
