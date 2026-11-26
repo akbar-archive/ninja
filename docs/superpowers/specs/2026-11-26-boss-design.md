@@ -5,6 +5,10 @@ wave 5 only the boss, wave 10 boss and some goblins and trolls, 15 boss and trol
 trolls, maybe archers... and at some point on 20 or 25 show 2 bosses". Everything not quoted is the builder's *call*.
 
 ## Model
+**Update (user's later call):** the boss is the Orc (grab3d, CC0, rigged, `assets/characters/orc.glb`) with the
+code-built club, and the archer is the Skeleton Warrior (grab3d, CC0). The Azure Oni was dropped and deleted.
+The original plan was:
+
 Azure Oni (CC BY 4.0, zgreenwood) is the only boss model that may ship (the other downloads were deleted), but it is
 unrigged until the user auto-rigs it in Meshy. Until then the boss is the TODO's fallback: troll.glb at 5 tall (the
 ninja is 2.1), tinted crimson, with horns and a club built in code. Swapping the rigged Oni in later is a model-only

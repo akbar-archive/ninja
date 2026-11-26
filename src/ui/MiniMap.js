@@ -16,7 +16,7 @@ const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' })
 
 /**
  * A small north-up map of the village in letters (top right): you are the white arrow,
- * goblins are red g's, trolls orange T's, archers cyan a's and the boss a crimson O.
+ * goblins are red g's, trolls orange T's, skeleton archers cyan a's and the orc boss a crimson O.
  */
 export class MiniMap {
   #root;

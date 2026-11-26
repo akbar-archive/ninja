@@ -55,6 +55,8 @@ const MODEL_URLS = Object.freeze({
   katana: './assets/katana/katana.gltf',
   goblin: './assets/characters/goblin.glb',
   troll: './assets/characters/troll.glb',
+  skeleton: './assets/characters/skeleton.glb',
+  orc: './assets/characters/orc.glb',
   // A light copy of the ninja's body for the dash afterimages.
   ninjaGhost: './assets/characters/ninja-ghost.glb',
   bamboo: './assets/trees/bamboo.glb',
@@ -63,7 +65,7 @@ const MODEL_URLS = Object.freeze({
 // Rough download sizes in bytes, so each file fills its fair share of the loading ensō even when the
 // server does not say how big it is (compressed responses often do not).
 const MODEL_BYTES = Object.freeze({
-  ninja: 1.93e6, katana: 0.55e6, goblin: 1.07e6, troll: 1.43e6, ninjaGhost: 0.22e6,
+  ninja: 1.93e6, katana: 0.55e6, goblin: 1.07e6, troll: 1.43e6, skeleton: 1.0e6, orc: 1.45e6, ninjaGhost: 0.22e6,
   sakuraGrand: 0.62e6, sakuraSmallA: 0.28e6, sakuraSmallB: 0.32e6, bamboo: 0.1e6,
 });
 // The ensō's share for each step: scripts are in once this file runs; the models fill most of it.
@@ -178,7 +180,7 @@ const game = new Game({
   screens: new Screens(byId('screens'), { isTouch }),
   arrows: new EdgeArrows(byId('arrows'), camera),
   arrowMeshes: new ArrowMeshes(scene, ARROW.capacity, (root) => ascii.addDetail(root)),
-  bossBar: new BossBar(byId('boss-bar'), 'ONI'),
+  bossBar: new BossBar(byId('boss-bar'), 'ORC WARLORD'),
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   autoQuality,
@@ -237,7 +239,7 @@ async function loadAsset(url, onProgress) {
     return await new GLTFLoader().loadAsync(url, ({ loaded, total }) => { if (total > 0) onProgress(loaded / total); });
   } catch (error) {
     // The ninja and katana have procedural stand-ins and the afterimages fall back to the full ninja;
-    // ModelFactory refuses to start without the enemies.
+    // The archer and boss fall back to the goblin and troll; ModelFactory refuses to start without those two.
     console.error(`Could not load ${url}.`, error);
     return null;
   }

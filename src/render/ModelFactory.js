@@ -13,9 +13,10 @@ const ENEMY_LOOKS = Object.freeze({
   // Trolls smash with both fists overhead.
   troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3, pose: 'chop', twoHanded: true }),
   // The goblin model, a head taller, tinted cold blue-grey and holding a bow built in code.
-  archer: Object.freeze({ name: 'Archer', height: 1.45, glow: 0.45, tint: 0x9fb8d6, pose: 'archer' }),
-  // Until the rigged Azure Oni arrives: the troll model at 5 tall, crimson, with horns and a club built in code.
-  boss: Object.freeze({ name: 'Oni', height: 5, glow: 0.4, tint: 0xd05048, pose: 'boss' }),
+  // A skeleton warrior with a bow built in code.
+  archer: Object.freeze({ name: 'Skeleton', height: 1.9, glow: 0.45, pose: 'archer' }),
+  // The boss: a huge orc with a club built in code.
+  boss: Object.freeze({ name: 'Orc', height: 5, glow: 0.4, pose: 'boss' }),
 });
 const NINJA_HEIGHT = 2.1;
 // Chunks of a cut body: its average texture colour, plus a darker shade of it.
@@ -33,15 +34,15 @@ export class ModelFactory {
 
   /**
    * @param {(root: THREE.Object3D) => void} register called with every new figure (e.g. to draw it in fine glyphs)
-   * @param {{ninja: object|null, katana: object|null, goblin: object, troll: object}} assets loaded glTFs.
-   *   Without a ninja or katana the procedural body or sword stands in; the enemies are required (the archer is a
-   *   goblin).
+   * @param {{ninja: object|null, katana: object|null, goblin: object, troll: object, skeleton: object|null,
+   *   orc: object|null}} assets loaded glTFs. Without a ninja or katana the procedural body or sword stands in;
+   *   without the skeleton or the orc the archer is a goblin and the boss a troll; goblin and troll are required.
    */
-  constructor(register, { ninja, katana, goblin, troll }) {
+  constructor(register, { ninja, katana, goblin, troll, skeleton, orc }) {
     this.#register = register;
     this.#ninjaAsset = ninja;
     this.#katanaAsset = katana;
-    this.#enemyAssets = { goblin, troll, archer: goblin, boss: troll };
+    this.#enemyAssets = { goblin, troll, archer: skeleton ?? goblin, boss: orc ?? troll };
     this.#bodies = {};
     for (const [kind, asset] of Object.entries(this.#enemyAssets)) {
       if (!asset) throw new Error(`The ${kind} model is required`);

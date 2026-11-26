@@ -74,7 +74,7 @@ export class Screens {
 
   /** @param {boolean} boss a boss wave names its boss */
   showWaveBanner(wave, boss = false) {
-    this.#banner.textContent = boss ? `Wave ${wave} · The Oni` : `Wave ${wave}`;
+    this.#banner.textContent = boss ? `Wave ${wave} · The Orc Warlord` : `Wave ${wave}`;
     this.#banner.hidden = false;
     clearTimeout(this.#bannerTimer);
     this.#bannerTimer = setTimeout(() => { this.#banner.hidden = true; }, BANNER_SECONDS * 1000);

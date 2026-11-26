@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BonePoser, findBones } from './BonePoser.js';
 import { Bow } from './Bow.js';
-import { OniGear } from './OniGear.js';
+import { Club } from './Club.js';
 
 // How each kind of creature poses its attacks on top of the walk and run. Each pose finds the bones it turns, owns
 // the BonePoser for them (GltfCreatureModel calls its before/after around the mixer) and any gear it holds.
@@ -79,7 +79,7 @@ class ArcherPose {
 /**
  * The boss, one readable pose per attack so the player learns them: the swipe draws the club back to the side and
  * sweeps it across; the smash lifts it overhead with both arms and drives it down; the charge crouches and leans in;
- * the summon throws both arms up in a roar; after a charge it slumps, dazed. Horns on the head, the club in the fist.
+ * the summon throws both arms up in a roar; after a charge it slumps, dazed. The club is in its fist.
  */
 class BossPose {
   static #POSE = Object.freeze({
@@ -91,8 +91,7 @@ class BossPose {
   });
   #bones;
   #body;
-  #gear;
-  #headAt = new THREE.Vector3();
+  #club;
   #fistAt = new THREE.Vector3();
   #elbowAt = new THREE.Vector3();
   #along = new THREE.Vector3();
@@ -100,10 +99,10 @@ class BossPose {
 
   constructor({ rig, body, name }) {
     this.#bones = findBones(rig, {
-      spine: 'Spine01', arm: 'RightArm', otherArm: 'LeftArm', forearm: 'RightForeArm', hand: 'RightHand', head: 'Head',
+      spine: 'Spine01', arm: 'RightArm', otherArm: 'LeftArm', forearm: 'RightForeArm', hand: 'RightHand',
     }, name);
     this.#body = body;
-    this.#gear = new OniGear(body);
+    this.#club = new Club(body);
     this.poser = new BonePoser(body, [this.#bones.spine, this.#bones.arm, this.#bones.otherArm]);
   }
 
@@ -123,7 +122,7 @@ class BossPose {
       case 'dazed': this.poser.turn(this.#bones.spine, X_AXIS, p.dazedLean * (1 - progress)); break;
       default: break;
     }
-    this.#placeGear();
+    this.#placeClub();
   }
 
   #swing(armPitch, armYaw, spineTurn) {
@@ -137,11 +136,10 @@ class BossPose {
     this.poser.turn(this.#bones.spine, X_AXIS, lean);
   }
 
-  #placeGear() {
-    this.#gear.placeHorns(bodyPointOf(this.#bones.head, this.#body, this.#headAt));
+  #placeClub() {
     const fist = bodyPointOf(this.#bones.hand, this.#body, this.#fistAt);
     const elbow = bodyPointOf(this.#bones.forearm, this.#body, this.#elbowAt);
-    this.#gear.placeClub(fist, this.#along.subVectors(fist, elbow).normalize());
+    this.#club.place(fist, this.#along.subVectors(fist, elbow).normalize());
   }
 }
 
