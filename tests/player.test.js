@@ -175,3 +175,12 @@ test('the echo arc goes when he falls mid-echo', () => {
   player.update(STEP, IDLE, FREE);
   assert.equal(model.lastEcho, null);
 });
+
+test('the live slash cuts an arrow in its arc, not one behind him or when idle', () => {
+  const { player } = createPlayer();
+  assert.equal(player.cutsArrow({ x: 0, z: 1 }), false);
+  player.update(STEP, SLASH, FREE);
+  for (let t = 0; t < PLAYER.slashSeconds * 0.4; t += STEP) player.update(STEP, IDLE, FREE);
+  assert.equal(player.cutsArrow({ x: 0, z: 1 }), true);
+  assert.equal(player.cutsArrow({ x: 0, z: -2 }), false);
+});

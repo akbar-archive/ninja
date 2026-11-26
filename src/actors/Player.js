@@ -38,6 +38,8 @@ export class Player {
   #charge;
   #drawCutCooldown;
   #facing = 0;
+  // Reused for every arrow test, so flying arrows allocate nothing.
+  #arrowArc = { origin: null, facingAngle: 0, target: null, reach: 0, halfAngle: 0 };
   #slashTime = null;
   #finishTime = null;
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
@@ -158,6 +160,22 @@ export class Player {
       reach: this.#echoReach, halfAngle: this.#tuning.halfAngle,
     });
     return inArc && this.#echoTracker.tryHit(enemy);
+  }
+
+  /** Whether the live slash (or Twin Fang's echo) catches an arrow at `point`: it is cut out of the air. */
+  cutsArrow(point) {
+    if (this.#isSlashLive() && this.#arcCatches(point, this.#tuning.reach)) return true;
+    return this.isAlive && this.#echo.isLive && this.#arcCatches(point, this.#echoReach);
+  }
+
+  #arcCatches(target, reach) {
+    const arc = this.#arrowArc;
+    arc.origin = this.position;
+    arc.facingAngle = this.#facing;
+    arc.target = target;
+    arc.reach = reach;
+    arc.halfAngle = this.#tuning.halfAngle;
+    return isInSlashArc(arc);
   }
 
   /**
