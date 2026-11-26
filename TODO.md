@@ -44,8 +44,10 @@ Also:
 - [ ] Reuse goblin.glb: a bow built in code, its own tint, a draw-and-shoot pose (BonePoser).
 
 ## 4. Boss every 5 waves
-- [ ] Its own model (the user will download it): an **oni** (Japanese folklore demon: horns, tusks, red skin,
-      iron club). Later bosses: tengu, gashadokuro. Folklore yokai, never a real nation's people.
+- [ ] Model: Azure Oni (CC BY 4.0, zgreenwood; assets/source/bosses/README.md lists all five downloads and why the
+      others cannot ship). It is unrigged: the user auto-rigs it in Meshy (humanoid, walk + run), which gives the same
+      24-bone rig as goblin.glb and troll.glb, then it is slimmed to assets/characters/oni.glb.
+- [ ] Credit "Azure Oni by zgreenwood (CC BY 4.0)" on the title screen and in assets/characters/README.md.
 - [ ] Rigged .glb with walk/run (same 24-bone rig as goblin/troll if possible); slim it with scripts/decimate-glb.mjs
       to about 30k triangles; credits in assets/characters/README.md and the title screen.
 - [ ] About 5 units tall, an ASCII health bar with its name at the top of the screen.
@@ -63,5 +65,5 @@ Also:
 
 ## What the user provides
 - Phone test results: which phone, and the FPS number once the counter exists.
-- The oni boss model (.glb, rigged, CC BY), put in the project root, plus its Sketchfab link. The archer reuses goblin.glb.
+- The rigged Azure Oni GLB from Meshy (walk + run), put in assets/source/bosses/1-azure-oni/. The archer reuses goblin.glb.
 - The user wants every item on this list built.
