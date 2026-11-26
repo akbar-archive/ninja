@@ -39,7 +39,7 @@ Calls:
   travelling. It passes through walls (*call*: it is spirit, not steel; stopping it would need the blink's wall
   test per step).
 - Card lines (plain): Twin Fang "A red echo follows every slash." / "Your echo reaches further." / "Your echo cuts as
-  far as your slash."; Phantom Dash "Dash through goblins to cut them." / "Dash through trolls too." / "A dash kill
+  far as your slash."; Phantom Dash "Dash through goblins to cut them." / "Your dash cuts trolls too." (a troll's body still stops the dash) / "A dash kill
   gives the dash back."; Ghost Trail "Your dash leaves cutting ghosts." / "Wider ghost cuts." / "Even wider ghost
   cuts."; Crimson Wave "A red wave runs on after your draw-cut." / "The wave runs further." / "The wave runs very far."
 

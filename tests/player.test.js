@@ -20,7 +20,8 @@ function fakeModel() {
     setReach(reach) { this.reach = reach; },
     echoReach: null, echoShown: false,
     setEchoReach(reach) { this.echoReach = reach; },
-    showEcho(progress) { if (progress !== null) this.echoShown = true; },
+    lastEcho: null,
+    showEcho(progress) { this.lastEcho = progress; if (progress !== null) this.echoShown = true; },
   };
 }
 
@@ -161,4 +162,16 @@ test('a refunded dash can go again at once', () => {
   player.refundDash();
   player.update(STEP, DASH, FREE);
   assert.equal(player.isDashing, true);
+});
+
+test('the echo arc goes when he falls mid-echo', () => {
+  const { player, model } = createPlayer();
+  player.retune({ ...tuningWith('twinFang'), maxHealth: 1 });
+  player.place(0, 0);
+  player.update(STEP, SLASH, FREE);
+  for (let t = 0; t < PLAYER.echoDelaySeconds + 0.05; t += STEP) player.update(STEP, IDLE, FREE);
+  assert.notEqual(model.lastEcho, null);
+  player.receiveHit();
+  player.update(STEP, IDLE, FREE);
+  assert.equal(model.lastEcho, null);
 });

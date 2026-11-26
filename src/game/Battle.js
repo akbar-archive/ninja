@@ -162,7 +162,12 @@ export class Battle {
     const radius = this.#powers.ghostRadius;
     if (radius === 0) return;
     const player = this.#player;
-    for (const burst of this.#ghostTrail.update(dt, player.position, player.isDashing && player.isAlive)) {
+    // Ghosts still waiting when he falls fade away uncut.
+    if (!player.isAlive) {
+      this.#ghostTrail.reset();
+      return;
+    }
+    for (const burst of this.#ghostTrail.update(dt, player.position, player.isDashing)) {
       for (const enemy of this.#alive) {
         if (Math.hypot(enemy.position.x - burst.x, enemy.position.z - burst.z) <= radius + enemy.radius) this.#hit(enemy);
       }

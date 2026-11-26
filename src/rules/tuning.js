@@ -133,7 +133,7 @@ export const POWERS = Object.freeze({
     name: 'Phantom Dash',
     levels: Object.freeze([
       { dashCutsTrolls: false, dashKillRefunds: false, line: 'Dash through goblins to cut them.' },
-      { dashCutsTrolls: true, dashKillRefunds: false, line: 'Dash through trolls too.' },
+      { dashCutsTrolls: true, dashKillRefunds: false, line: 'Your dash cuts trolls too.' },
       { dashCutsTrolls: true, dashKillRefunds: true, line: 'A dash kill gives the dash back.' },
     ]),
   }),

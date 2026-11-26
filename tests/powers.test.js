@@ -195,3 +195,7 @@ test('Crimson Wave runs further each level', () => {
     assert.equal(powers.waveLength, expected);
   }
 });
+
+test('Phantom Dash II promises a cut, not passing through: a troll’s body still stops the dash', () => {
+  assert.equal(POWERS.phantomDash.levels[1].line, 'Your dash cuts trolls too.');
+});

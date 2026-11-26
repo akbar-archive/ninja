@@ -118,6 +118,9 @@ export class Player {
     this.#drawCutCooldown.update(dt);
     if (!this.isAlive) {
       this.#charge.cancel();
+      // An echo he fell in must not hang in the air over him.
+      this.#echo.cancel();
+      this.#model.showEcho(null, dt);
       this.#fall(dt);
       return;
     }
