@@ -93,8 +93,9 @@ export const ENEMY_KINDS = Object.freeze({
 // it out of the air; a dash slips through it. It leaves the bow `muzzle` in front of the archer.
 export const ARROW = Object.freeze({ speed: 9, range: 20, radius: 0.25, capacity: 16, muzzle: 0.5 });
 
-// Enemies appear on the village edge, preferably no farther than maxDistance from the ninja.
-export const SPAWN = Object.freeze({ minDistance: 10, maxDistance: 34, margin: 1 });
+// Enemies appear at a random open spot 12 to 20 from the ninja: from every side, but near enough that he fights
+// instead of hunting (the edge, up to 34 away, left him searching). `clearance` keeps the spot clear of walls.
+export const SPAWN = Object.freeze({ minDistance: 12, maxDistance: 20, margin: 1, clearance: 1.5 });
 
 // Powers picked from cards after each wave (rules/Powers.js). Each level lists the numbers it sets and the one plain
 // line its card shows. A run starts at base (no card), then levels I-III; a power at its last level is never offered

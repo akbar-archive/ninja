@@ -1,18 +1,27 @@
 const RANDOM_TRIES = 8;
+// Tries at a random open spot round the ninja before falling back to the edge.
+const NEARBY_TRIES = 32;
 // Points within reach may be a small share of a big village's edge; spawning is rare, so try many.
 const IN_REACH_TRIES = 64;
 
 /**
- * A point on the courtyard perimeter (inset by `margin`) at least `minDistance` from `avoid`,
- * and no farther than `maxDistance` when the edge comes that close (so a big village does not leave
- * enemies walking for half a minute). Falls back to any far-enough edge point, then to the inset corner
- * farthest from `avoid`, which always satisfies the distance for any courtyard whose half-diagonal exceeds `minDistance`.
+ * Where an enemy appears: a random open spot (`isOpen`: not in a wall, not across the water) in a ring round the
+ * ninja (`avoid`), between `minDistance` and `maxDistance` away and inside the courtyard inset by `margin`, so
+ * enemies come from every side but close enough that he fights instead of hunting for them.
+ * With no open spot in the ring: a point on the inset perimeter at least `minDistance` away (within `maxDistance`
+ * if it can), then the inset corner farthest from `avoid`.
  */
-export function pickSpawnPoint({ random, bounds, avoid, minDistance, maxDistance = Infinity, margin }) {
+export function pickSpawnPoint({ random, bounds, avoid, minDistance, maxDistance = Infinity, margin, isOpen }) {
   const inset = {
     minX: bounds.minX + margin, maxX: bounds.maxX - margin,
     minZ: bounds.minZ + margin, maxZ: bounds.maxZ - margin,
   };
+  if (Number.isFinite(maxDistance)) {
+    for (let attempt = 0; attempt < NEARBY_TRIES; attempt++) {
+      const point = randomRingPoint(random, avoid, minDistance, maxDistance);
+      if (isInside(point, inset) && isOpen(point)) return point;
+    }
+  }
   const tryPoints = (tries, isWanted) => {
     for (let attempt = 0; attempt < tries; attempt++) {
       const point = randomPerimeterPoint(random, inset);
@@ -24,6 +33,14 @@ export function pickSpawnPoint({ random, bounds, avoid, minDistance, maxDistance
     ?? tryPoints(RANDOM_TRIES, (distance) => distance >= minDistance)
     ?? farthestCorner(inset, avoid);
 }
+
+function randomRingPoint(random, center, minDistance, maxDistance) {
+  const angle = random() * Math.PI * 2;
+  const distance = minDistance + random() * (maxDistance - minDistance);
+  return { x: center.x + Math.sin(angle) * distance, z: center.z + Math.cos(angle) * distance };
+}
+
+const isInside = ({ x, z }, { minX, maxX, minZ, maxZ }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
 
 function randomPerimeterPoint(random, { minX, maxX, minZ, maxZ }) {
   const width = maxX - minX;

@@ -10,7 +10,7 @@ import { Shockwave } from '../rules/Shockwave.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
 import { ARROW, BOSS, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, ENEMY_KINDS, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
-import { BOUNDS, OBSTACLES } from '../world/layout.js';
+import { BOUNDS, OBSTACLES, STREAM } from '../world/layout.js';
 
 // Enemies share an overlap equally. Against the ninja they hold their ground: he stops against a body
 // instead of shoving it (walking or dashing into a troll used to send it sliding back).
@@ -300,8 +300,20 @@ export class Battle {
 
   #spawn(kind, difficulty) {
     this.#pace = difficulty;
-    const point = pickSpawnPoint({ random: this.#random, bounds: BOUNDS, avoid: this.#player.position, ...SPAWN });
+    const point = pickSpawnPoint({
+      random: this.#random, bounds: BOUNDS, avoid: this.#player.position, ...SPAWN, isOpen: (spot) => this.#isFairSpawn(spot),
+    });
     this.#pool.acquire(kind).spawn(point, difficulty);
+  }
+
+  /** Clear of walls and on his side of the stream (either, on a bridge), so it walks straight in, not round by a bridge. */
+  #isFairSpawn(spot) {
+    const { clearance } = SPAWN;
+    const blocked = OBSTACLES.some((box) => spot.x > box.minX - clearance && spot.x < box.maxX + clearance
+      && spot.z > box.minZ - clearance && spot.z < box.maxZ + clearance);
+    const ninjaZ = this.#player.position.z;
+    if (blocked) return false;
+    return Math.abs(ninjaZ - STREAM.z) <= STREAM.halfWidth || (spot.z - STREAM.z) * (ninjaZ - STREAM.z) > 0;
   }
 
   #collectAlive() {
