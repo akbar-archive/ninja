@@ -39,12 +39,14 @@ export const HEART_REWARDS = Object.freeze({ comboEvery: 10, drawCutKills: 3 });
 // Kills chained within this many seconds of each other count as one combo.
 export const COMBO_WINDOW_SECONDS = 2;
 
-// The boss (every 5th wave): huge and slow, 40 hits (a draw-cut takes 8), four telegraphed attacks chosen by distance
+// The boss (every 5th wave): huge and slow, 24 hits at wave 5 growing 8 a boss wave to 56 (a draw-cut takes 8), four telegraphed attacks chosen by distance
 // and cooldown (rules/BossBrain.js). Below half health it is enraged: quicker wind-ups and recoveries, faster steps.
 const bossAttack = (minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds) =>
   Object.freeze({ minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds });
 export const BOSS = Object.freeze({
-  hits: 40, speed: 2.4, enragedSpeed: 3.0, radius: 1.2, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
+  // The first boss was too hard at 40 (the user): it starts at 24 and toughens with each boss wave, to a limit.
+  hits: Object.freeze({ first: 24, perBossWave: 8, max: 56 }),
+  speed: 2.4, enragedSpeed: 3.0, radius: 1.2, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
   // After each attack it walks this long before it may attack again (the user: it was too hard without a pause).
   restSeconds: 2,
   // A heavy step thuds every stride.

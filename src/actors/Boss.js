@@ -54,7 +54,7 @@ export class Boss {
     this.#model = model;
     this.#navigator = navigator;
     this.#brain = new BossBrain(tuning, random);
-    this.#health = new Health(tuning.hits, 0);
+    this.#health = new Health(tuning.hits.first, 0);
     model.setVisible(false);
   }
 
@@ -69,11 +69,13 @@ export class Boss {
   get healthShare() { return this.#health.current / this.#health.max; }
   get #isEnraged() { return this.healthShare <= this.#tuning.enragedBelow; }
 
-  spawn(point, { speedScale, attackTimeScale }) {
+  /** @param {{speedScale:number, attackTimeScale:number, bossHits?:number}} pace bossHits: how tough this wave's boss is */
+  spawn(point, { speedScale, attackTimeScale, bossHits = this.#tuning.hits.first }) {
     this.position.set(point.x, 0, point.z);
     this.#speedScale = speedScale;
     this.#brain.reset();
     this.#brain.setTempo(attackTimeScale);
+    this.#health.setMax(bossHits);
     this.#health.reset();
     this.#state = State.ALIVE;
     this.#heldFor = 0;

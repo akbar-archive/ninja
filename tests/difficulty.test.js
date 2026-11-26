@@ -11,7 +11,7 @@ test('every level spans two waves with identical difficulty', () => {
 
 test('level 1 is three goblins at base pace', () => {
   assert.deepEqual(waveDifficulty(1), {
-    level: 1, goblins: 3, trolls: 0, archers: 0, bosses: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
+    level: 1, goblins: 3, trolls: 0, archers: 0, bosses: 0, bossHits: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
   });
 });
 
@@ -83,4 +83,8 @@ test('rolled waves keep the early ones gentle and the first boss alone', async (
     const boss = rollWave(5, createRandom(seed));
     assert.deepEqual([boss.bosses, boss.goblins, boss.trolls, boss.archers], [1, 0, 0, 0]);
   }
+});
+
+test('each boss wave brings a tougher boss, up to a limit', () => {
+  assert.deepEqual([5, 10, 15, 20, 25, 50].map((wave) => waveDifficulty(wave).bossHits), [24, 32, 40, 48, 56, 56]);
 });

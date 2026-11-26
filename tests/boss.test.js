@@ -96,7 +96,15 @@ test('its roar summons goblins round it', () => {
 test('a draw-cut takes a big bite but does not fell it', () => {
   const { boss } = arena({ ninjaZ: 30 });
   assert.equal(boss.cutDown(), 'hurt');
-  assert.equal(boss.healthShare, (BOSS.hits - BOSS.drawCutDamage) / BOSS.hits);
+  assert.equal(boss.healthShare, (BOSS.hits.first - BOSS.drawCutDamage) / BOSS.hits.first);
   assert.equal(boss.isAlive, true);
   assert.equal(boss.takeHit(), 'hurt');
+});
+
+test('it spawns with the health its wave gives it', () => {
+  const model = fakeModel();
+  const boss = new Boss({ kind: 'boss', tuning: BOSS, model, navigator: openNavigator, random: () => 0 });
+  boss.spawn({ x: 0, z: 0 }, { ...PACE, bossHits: 32 });
+  boss.cutDown();
+  assert.equal(boss.healthShare, (32 - BOSS.drawCutDamage) / 32);
 });
