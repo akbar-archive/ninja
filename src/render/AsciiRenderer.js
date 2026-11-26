@@ -232,7 +232,6 @@ export class AsciiRenderer {
     root.traverse((object) => {
       if (!object.isMesh) return;
       object.layers.enable(DETAIL_LAYER);
-      object.material.userData.fineScenery = true;
       this.#fineSceneryMaterials.add(object.material);
     });
   }

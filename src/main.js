@@ -127,7 +127,7 @@ const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 const random = createRandom((Math.random() * 2 ** 32) >>> 0);
 
 // SeeThrough gives each occluder its own materials, so fine scenery is registered after it, with those copies.
-const seeThrough = new SeeThrough(camera, village.occluders);
+const seeThrough = new SeeThrough(camera, village.occluders, village.fineScenery);
 for (const root of village.fineScenery) ascii.addFineScenery(root);
 
 const game = new Game({

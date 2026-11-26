@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DETAIL_LAYER, FADED_FINE_LAYER, SEE_THROUGH_LAYER } from './AsciiRenderer.js';
 import { OccluderShape } from './OccluderShape.js';
+import { SeeThroughHoles } from './SeeThroughHoles.js';
 
 // Faded scenery keeps a little more than half its strength: you see through it, yet it is still there.
 const FADED_OPACITY = 0.28;
@@ -22,19 +23,29 @@ const IN_FRONT_BY = 0.8;
 export class SeeThrough {
   #camera;
   #entries;
+  #holes;
   #ray = new THREE.Ray();
   #target = new THREE.Vector3();
 
-  /** @param {THREE.Object3D[]} occluders static scenery, already placed in the scene */
-  constructor(camera, occluders) {
+  /**
+   * @param {THREE.Object3D[]} occluders static scenery, already placed in the scene
+   * @param {THREE.Object3D[]} holed the occluders (trees, bamboo) that fade only around each line of sight, not wholly
+   */
+  constructor(camera, occluders, holed) {
     this.#camera = camera;
-    this.#entries = occluders.map((root) => ({
-      root,
-      shape: new OccluderShape(root),
-      materials: ownMaterials(root),
-      opacity: 1,
-      hiding: false,
-    }));
+    this.#holes = new SeeThroughHoles(camera);
+    this.#entries = occluders.map((root) => this.#entryFor(root, holed.includes(root)));
+  }
+
+  #entryFor(root, holed) {
+    const entry = { root, holed, shape: new OccluderShape(root), materials: ownMaterials(root), opacity: 1, hiding: false };
+    if (holed) {
+      entry.amount = { value: 0 };
+      for (const material of entry.materials) {
+        this.#holes.cut(material, entry.amount, { fadedOpacity: FADED_OPACITY, inFrontBy: IN_FRONT_BY });
+      }
+    }
+    return entry;
   }
 
   /**
@@ -43,8 +54,10 @@ export class SeeThrough {
    */
   update(dt, player, enemies) {
     for (const entry of this.#entries) entry.hiding = false;
+    this.#holes.clear();
     player.setHidden(this.#markHiding(player.position));
     for (const enemy of enemies) if (enemy.isAlive) enemy.setHidden(this.#markHiding(enemy.position));
+    this.#holes.finish();
     const blend = 1 - Math.exp(-FADE_RATE * dt);
     for (const entry of this.#entries) this.#fade(entry, blend);
   }
@@ -56,6 +69,7 @@ export class SeeThrough {
   #markHiding(position) {
     const eye = this.#camera.position;
     const target = this.#target.set(position.x, AIM_HEIGHT, position.z);
+    this.#holes.add(target);
     const distance = eye.distanceTo(target);
     this.#ray.set(eye, target.sub(eye).normalize());
     let hidden = 0;
@@ -75,7 +89,8 @@ export class SeeThrough {
     if (Math.abs(goal - entry.opacity) < SETTLED) entry.opacity = goal;
     const solid = entry.opacity === 1;
     if (wasSolid !== solid) setSeeThrough(entry, !solid);
-    for (const material of entry.materials) material.blendAlpha = entry.opacity;
+    if (entry.holed) entry.amount.value = (1 - entry.opacity) / (1 - FADED_OPACITY);
+    else for (const material of entry.materials) material.blendAlpha = entry.opacity;
   }
 }
 
@@ -95,7 +110,6 @@ function copyMaterial(material) {
   const copy = material.clone();
   copy.onBeforeCompile = material.onBeforeCompile;
   copy.customProgramCacheKey = material.customProgramCacheKey;
-  if (material.userData.fineScenery) copy.userData.fineScenery = true;
   return copy;
 }
 
@@ -105,17 +119,16 @@ const WORLD_FADE_BLENDING = Object.freeze({
   blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor,
 });
 
-// Fine scenery (trees, bamboo) renders into the detail target where alpha represents presence.
-// In the detail pass, alpha must blend by the constant too: over empty cells (alpha 0) it yields
-// alpha = opacity; over figures already drawn (alpha ~1) alpha stays ~1 and colours mix.
-const FINE_SCENERY_FADE_BLENDING = Object.freeze({
-  blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
-  blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusConstantAlphaFactor,
+// Holed scenery (trees, bamboo) is drawn in the fine pass, where alpha means presence, and its alpha is the hole's
+// (SeeThroughHoles): over an empty cell it leaves alpha = the hole's opacity, over a figure drawn there alpha stays 1
+// and the colours mix.
+const HOLED_FADE_BLENDING = Object.freeze({
+  blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 });
 
-function setSeeThrough({ root, materials }, seeThrough) {
-  const isFineScenery = materials.some((m) => m.userData.fineScenery);
-  const blending = isFineScenery ? FINE_SCENERY_FADE_BLENDING : WORLD_FADE_BLENDING;
+function setSeeThrough({ root, materials, holed }, seeThrough) {
+  const blending = holed ? HOLED_FADE_BLENDING : WORLD_FADE_BLENDING;
   for (const material of materials) {
     material.transparent = seeThrough;
     material.blending = seeThrough ? THREE.CustomBlending : THREE.NormalBlending;
@@ -130,7 +143,7 @@ function setSeeThrough({ root, materials }, seeThrough) {
       object.userData.solidLayers = object.layers.mask;
       object.layers.disable(WORLD_LAYER);
       object.layers.enable(SEE_THROUGH_LAYER);
-      if (isFineScenery) {
+      if (holed) {
         object.layers.disable(DETAIL_LAYER);
         object.layers.enable(FADED_FINE_LAYER);
       }
