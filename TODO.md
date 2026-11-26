@@ -5,7 +5,9 @@ Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed
 ## 1. Performance first
 - [x] Debug FPS counter: F toggles it, `?fps` in the URL shows it on phones. Shows fps, frame time, worst frame,
       CPU time (frame far above CPU = the graphics chip is the bottleneck), draw calls, triangles and quality level.
-- [ ] Measure on a phone (the user opens http://<PC's LAN IP>:5173). Phone frame rate has never been checked.
+- [x] Measured (2026-11-26). Galaxy S22+: 108-112 fps on its 120 Hz screen, cpu 4.4-4.8 ms, worst frame 17-25 ms,
+      300-370 draws, quality 1/4 (never dropped). PC (Ryzen 7 5700U, integrated Radeon): 60 fps (screen cap), cpu 8.6 ms,
+      411 draws. Triangles read 530-800k because every pass counts (world, depth, figures, shadows).
 - [ ] Find what lags behind trees and bamboo, if it still does (SeeThrough + OccluderShape per-frame test, the
       two-step faded fine pass in AsciiRenderer), by measuring, not guessing.
 - [x] Auto quality: a run averaging under 45 fps for 3 s steps down one level (quality.js QUALITY_LEVELS: fewer
