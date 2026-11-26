@@ -41,7 +41,7 @@ export class GltfCreatureModel {
    *          tint?: number}} look how tall it stands, how much it glows in the dark, how it attacks (two-handed: a
    *   chop with both arms) and the colour its texture is tinted by
    */
-  constructor(asset, { name, height, glow, pose, twoHanded = false, tint = 0xffffff }) {
+  constructor(asset, { name, height, glow, pose, twoHanded = false, tint = 0xffffff }, gear) {
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
     this.#root.add(this.#body);
@@ -52,7 +52,7 @@ export class GltfCreatureModel {
     // would collapse to a point and the scale would explode.
     rig.scale.multiplyScalar(height / heightOf(asset.scene));
     this.#body.add(rig);
-    this.#pose = createPose(pose, { rig, body: this.#body, name, twoHanded });
+    this.#pose = createPose(pose, { rig, body: this.#body, name, twoHanded, gear });
     const stride = height / NINJA_HEIGHT;
     this.#gait = new GaitMixer(rig, asset.animations, {
       walkSpeed: NINJA_GAIT.walkSpeed * stride, runSpeed: NINJA_GAIT.runSpeed * stride,

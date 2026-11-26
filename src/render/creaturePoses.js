@@ -51,13 +51,14 @@ class ArcherPose {
   static #DRAW = Object.freeze({ bowArmPitch: -1.5, stringArmPitch: -1.3, spineTurn: 0.35 });
   #bones;
   #body;
-  #bow = new Bow();
+  #bow;
   #handAt = new THREE.Vector3();
   poser;
 
-  constructor({ rig, body, name }) {
+  constructor({ rig, body, name, gear }) {
     this.#bones = findBones(rig, { spine: 'Spine01', arm: 'RightArm', otherArm: 'LeftArm', bowHand: 'LeftHand' }, name);
     this.#body = body;
+    this.#bow = new Bow(gear);
     this.poser = new BonePoser(body, Object.values(this.#bones));
     body.add(this.#bow.root);
   }
@@ -147,7 +148,8 @@ const POSES = Object.freeze({ chop: ChopPose, archer: ArcherPose, boss: BossPose
 
 /**
  * @param {'chop'|'archer'|'boss'} kind
- * @param {{rig: THREE.Object3D, body: THREE.Object3D, name: string, twoHanded?: boolean}} figure
+ * @param {{rig: THREE.Object3D, body: THREE.Object3D, name: string, twoHanded?: boolean, gear: object}} figure
+ *   gear: the bow and arrow models made ready (ModelFactory), for the archer
  */
 export function createPose(kind, figure) {
   const Pose = POSES[kind];
