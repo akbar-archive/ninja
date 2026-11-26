@@ -6,7 +6,7 @@ export class Health {
   #invulnerableFor = 0;
 
   constructor(max, invulnerableSeconds) {
-    if (!Number.isInteger(max) || max < 1) throw new RangeError(`max health must be a positive integer, got ${max}`);
+    assertValidMax(max);
     this.#max = max;
     this.#invulnerableSeconds = invulnerableSeconds;
     this.#current = max;
@@ -17,10 +17,10 @@ export class Health {
   get isDead() { return this.#current === 0; }
   get isInvulnerable() { return this.#invulnerableFor > 0; }
 
-  /** Applies one point of damage. Returns false when the hit was ignored. */
-  hit() {
+  /** Applies `amount` points of damage (a boss takes a draw-cut's many at once). Returns false when ignored. */
+  hit(amount = 1) {
     if (this.isDead || this.isInvulnerable) return false;
-    this.#current--;
+    this.#current = Math.max(0, this.#current - amount);
     this.#invulnerableFor = this.#invulnerableSeconds;
     return true;
   }
@@ -28,6 +28,13 @@ export class Health {
   heal(amount) {
     if (this.isDead) return;
     this.#current = Math.min(this.#max, this.#current + amount);
+  }
+
+  /** Growing the max fills the new points (a power adding a heart); shrinking keeps current within it. */
+  setMax(max) {
+    assertValidMax(max);
+    this.#current = Math.min(max, this.#current + Math.max(0, max - this.#max));
+    this.#max = max;
   }
 
   update(dt) {
@@ -38,4 +45,8 @@ export class Health {
     this.#current = this.#max;
     this.#invulnerableFor = 0;
   }
+}
+
+function assertValidMax(max) {
+  if (!Number.isInteger(max) || max < 1) throw new RangeError(`max health must be a positive integer, got ${max}`);
 }

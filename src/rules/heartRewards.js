@@ -12,3 +12,12 @@ export function comboEarnsHeart(comboCount, rewards = HEART_REWARDS) {
 export function drawCutEarnsHeart(fallen, rewards = HEART_REWARDS) {
   return fallen >= rewards.drawCutKills;
 }
+
+/**
+ * Blood Edge: a kill gives a heart back when its roll lands under the power's chance.
+ * @param {number} roll a [0, 1) draw from the run's random
+ * @param {number} healChance 0 without the power
+ */
+export function killEarnsHeart(roll, healChance) {
+  return roll < healChance;
+}

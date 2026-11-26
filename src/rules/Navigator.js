@@ -2,6 +2,8 @@
 const CORNER_OFFSET = 0.35;
 // Sight lines may graze an obstacle by this much, so a walker pressed against a wall can still see past it.
 const GRAZE = 0.05;
+// A goal moved out of an obstacle lands this far past its edge, clear of the sight test.
+const EDGE_MARGIN = 0.01;
 
 /**
  * Finds the way round obstacles for walkers that would otherwise push straight at their target.
@@ -18,6 +20,7 @@ export class Navigator {
   #done;
   #fromSees;
   #toSees;
+  #goal = { x: 0, z: 0 };
 
   /**
    * @param {{obstacles:{minX:number,maxX:number,minZ:number,maxZ:number}[], bounds:object, clearance:number}} options
@@ -37,7 +40,7 @@ export class Navigator {
     for (let i = 0; i < count; i++) {
       this.#links.push([]);
       for (let j = 0; j < i; j++) {
-        if (!this.#canSee(this.#nodes[i], this.#nodes[j])) continue;
+        if (!this.canSee(this.#nodes[i], this.#nodes[j])) continue;
         const length = distance(this.#nodes[i], this.#nodes[j]);
         this.#links[i].push({ to: j, length });
         this.#links[j].push({ to: i, length });
@@ -55,9 +58,21 @@ export class Navigator {
    * otherwise the first waypoint of the shortest route. With no route, the target (walk straight).
    */
   nextStep(from, to, out) {
-    if (this.#canSee(from, to)) return setPoint(out, to);
-    const first = this.#firstWaypoint(from, to);
-    return setPoint(out, first === -1 ? to : this.#nodes[first]);
+    const goal = this.#standableNear(to);
+    if (this.canSee(from, goal)) return setPoint(out, goal);
+    const first = this.#firstWaypoint(from, goal);
+    return setPoint(out, first === -1 ? goal : this.#nodes[first]);
+  }
+
+  /**
+   * The target, or, when it stands nearer an obstacle than this walker's clearance (the slim ninja at the water's
+   * edge, a troll after him), the closest point beside it this walker fits. No waypoint could see the target itself,
+   * so the walker used to head straight at it and stand stuck on the far bank.
+   */
+  #standableNear(to) {
+    const goal = setPoint(this.#goal, to);
+    for (const box of this.#sightBoxes) if (contains(box, goal)) pushToNearestEdge(goal, box);
+    return goal;
   }
 
   /** Dijkstra from `from` over the waypoint graph; returns the first waypoint on the way to `to`, or -1. */
@@ -65,8 +80,8 @@ export class Navigator {
     const count = this.#nodes.length;
     const dist = this.#distance;
     for (let i = 0; i < count; i++) {
-      this.#fromSees[i] = this.#canSee(from, this.#nodes[i]) ? 1 : 0;
-      this.#toSees[i] = this.#canSee(this.#nodes[i], to) ? 1 : 0;
+      this.#fromSees[i] = this.canSee(from, this.#nodes[i]) ? 1 : 0;
+      this.#toSees[i] = this.canSee(this.#nodes[i], to) ? 1 : 0;
       dist[i] = this.#fromSees[i] ? distance(from, this.#nodes[i]) : Infinity;
       this.#previous[i] = -1;
       this.#done[i] = 0;
@@ -101,7 +116,8 @@ export class Navigator {
     return closest;
   }
 
-  #canSee(a, b) {
+  /** Whether a walker of this clearance standing at `a` sees `b` (no obstacle between). */
+  canSee(a, b) {
     for (const box of this.#sightBoxes) if (segmentHitsBox(a, b, box)) return false;
     return true;
   }
@@ -117,6 +133,16 @@ function setPoint(out, { x, z }) {
   out.x = x;
   out.z = z;
   return out;
+}
+
+/** Moves a point inside `box` just past its nearest edge. */
+function pushToNearestEdge(point, box) {
+  const toEdge = [point.x - box.minX, box.maxX - point.x, point.z - box.minZ, box.maxZ - point.z];
+  const nearest = toEdge.indexOf(Math.min(...toEdge));
+  if (nearest === 0) point.x = box.minX - EDGE_MARGIN;
+  else if (nearest === 1) point.x = box.maxX + EDGE_MARGIN;
+  else if (nearest === 2) point.z = box.minZ - EDGE_MARGIN;
+  else point.z = box.maxZ + EDGE_MARGIN;
 }
 
 /** Slab test: does the segment a→b pass through the box's interior? */

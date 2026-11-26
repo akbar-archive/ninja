@@ -64,3 +64,26 @@ test('uses the difficulty of each wave as it starts', () => {
   director.update(0.01, 0);
   assert.deepEqual(seen, [1, 'troll']);
 });
+
+test('queues the wave archers with the rest', () => {
+  const log = [];
+  const director = new WaveDirector({
+    random: createRandom(1), breakSeconds: 0, maxAlive: 10,
+    difficultyOf: () => ({ goblins: 1, trolls: 0, archers: 2, staggerSeconds: 0 }),
+    events: { onWaveStart() {}, onWaveCleared() {}, onSpawn: (kind) => log.push(kind) },
+  });
+  for (let i = 0; i < 4; i++) director.update(0.01, 0);
+  assert.deepEqual(log.sort(), ['archer', 'archer', 'goblin']);
+});
+
+test('a boss wave sends the boss first', () => {
+  const log = [];
+  const director = new WaveDirector({
+    random: createRandom(3), breakSeconds: 0, maxAlive: 10,
+    difficultyOf: () => ({ goblins: 3, trolls: 1, archers: 1, bosses: 1, staggerSeconds: 0 }),
+    events: { onWaveStart() {}, onWaveCleared() {}, onSpawn: (kind) => log.push(kind) },
+  });
+  for (let i = 0; i < 6; i++) director.update(0.01, 0);
+  assert.equal(log[0], 'boss');
+  assert.equal(log.length, 6);
+});

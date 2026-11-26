@@ -45,3 +45,27 @@ test('in the real village, an enemy south of the stream walks to a bridge, not i
   }
   assert.ok(Math.hypot(at.x - START.x, at.z - START.z) < 0.01, 'reached the plaza');
 });
+
+test('canSee tells whether a wall stands between two points', () => {
+  const wall = { minX: -1, maxX: 1, minZ: -5, maxZ: 5 };
+  const navigator = new Navigator({ obstacles: [wall], bounds: BOUNDS, clearance: 0.3 });
+  assert.equal(navigator.canSee({ x: -4, z: 0 }, { x: 4, z: 0 }), false);
+  assert.equal(navigator.canSee({ x: -4, z: 8 }, { x: 4, z: 8 }), true);
+});
+
+test('a wide walker finds the bridge to a ninja standing at the water edge between bridges', async () => {
+  const { OBSTACLES, BOUNDS: VILLAGE, STREAM, BRIDGES } = await import('../src/world/layout.js');
+  const onABridge = (x) => BRIDGES.some((bridge) => Math.abs(x - bridge.x) < bridge.halfWidth);
+  // A troll-wide walker; the ninja (radius 0.45) stands on the north bank, nearer the water than the troll's width.
+  const navigator = new Navigator({ obstacles: OBSTACLES, bounds: VILLAGE, clearance: 0.85 });
+  const ninja = { x: 10, z: STREAM.z - STREAM.halfWidth - 0.45 };
+  let at = { x: 10, z: STREAM.z + STREAM.halfWidth + 3 };
+  for (let hop = 0; hop < 20 && Math.hypot(at.x - ninja.x, at.z - ninja.z) > 1; hop++) {
+    const next = step(navigator, at, ninja);
+    assert.ok(Math.hypot(next.x - at.x, next.z - at.z) > 0.01, `stuck at ${at.x}, ${at.z}`);
+    const crossesWater = (at.z - STREAM.z) * (next.z - STREAM.z) < 0;
+    if (crossesWater) assert.ok(onABridge((at.x + next.x) / 2), `walked into the water at x=${next.x}`);
+    at = next;
+  }
+  assert.ok(Math.hypot(at.x - ninja.x, at.z - ninja.z) <= 1, `ended at ${at.x}, ${at.z}`);
+});

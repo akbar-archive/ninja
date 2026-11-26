@@ -10,6 +10,8 @@ import { greyscaleTexture } from './greyscaleTexture.js';
 import { SlashTrail } from './SlashTrail.js';
 
 // Same height as the procedural figures, so collision, camera and reach stay tuned.
+// Twin Fang's echo slash glows red, so it reads apart from the white blade trail.
+const ECHO_TRAIL_COLOR = 0xff2a1a;
 const TARGET_HEIGHT = 2.1;
 // Ground speeds (after scaling) at which the model's walk and run clips play at their natural rate.
 const GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
@@ -65,6 +67,7 @@ export class GltfNinjaModel {
   #material;
   #sword;
   #trail;
+  #echoTrail;
   #shade;
   #bladeGlow;
   #flashLeft = 0;
@@ -98,6 +101,8 @@ export class GltfNinjaModel {
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
+    // Twin Fang's echo: the same arc in red, at the echo's reach.
+    this.#echoTrail = new SlashTrail(this.#root, geometry.trail, ECHO_TRAIL_COLOR);
     this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.player);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
@@ -119,6 +124,20 @@ export class GltfNinjaModel {
   /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
   setShade(amount) {
     this.#shade.setHidden(amount);
+  }
+
+  /** The slash trail matches the slash's reach. */
+  setReach(reach) {
+    this.#trail.setReach(reach);
+  }
+
+  setEchoReach(reach) {
+    this.#echoTrail.setReach(reach);
+  }
+
+  /** @param {number|null} progress 0..1 through the echo's swing, or null when there is none */
+  showEcho(progress, dt) {
+    this.#echoTrail.show(progress, dt);
   }
 
   setBladeReady(ready) {

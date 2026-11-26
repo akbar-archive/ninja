@@ -1,6 +1,7 @@
 import { Cooldown } from '../rules/Cooldown.js';
 import { Dash } from '../rules/Dash.js';
 import { DrawCharge } from '../rules/DrawCharge.js';
+import { EchoSlash } from '../rules/EchoSlash.js';
 import { angleTowards, isInSlashArc, turnTowards } from '../rules/geometry.js';
 import { Health } from '../rules/Health.js';
 import { SlashTracker } from '../rules/SlashTracker.js';
@@ -31,9 +32,14 @@ export class Player {
   #dashX = 0;
   #dashZ = 1;
   #tracker = new SlashTracker();
+  #echo;
+  #echoTracker = new SlashTracker();
+  #dashTracker = new SlashTracker();
   #charge;
   #drawCutCooldown;
   #facing = 0;
+  // Reused for every arrow test, so flying arrows allocate nothing.
+  #arrowArc = { origin: null, facingAngle: 0, target: null, reach: 0, halfAngle: 0 };
   #slashTime = null;
   #finishTime = null;
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
@@ -44,11 +50,23 @@ export class Player {
 
   constructor({ model, tuning = PLAYER }) {
     this.#model = model;
-    this.#tuning = tuning;
     this.#health = new Health(tuning.maxHealth, tuning.invulnerableSeconds);
+    this.retune(tuning);
+  }
+
+  /**
+   * Takes new numbers (powers picked from cards, or base at the start of a run): new dash, stance and cooldown,
+   * the new max hearts (a raised max fills the new ones), and the reach for the slash trail.
+   */
+  retune(tuning) {
+    this.#tuning = tuning;
     this.#dash = new Dash(tuning.dash);
     this.#charge = new DrawCharge(tuning.drawCut.chargeSeconds);
     this.#drawCutCooldown = new Cooldown(tuning.drawCut.cooldownSeconds);
+    this.#echo = new EchoSlash({ delaySeconds: tuning.echoDelaySeconds, slashSeconds: tuning.slashSeconds, strikeWindow: tuning.strikeWindow });
+    this.#health.setMax(tuning.maxHealth);
+    this.#model.setReach(tuning.reach);
+    this.#model.setEchoReach(this.#echoReach);
   }
 
   get position() { return this.#model.root.position; }
@@ -62,6 +80,8 @@ export class Player {
   get isFinishing() { return this.#finishTime !== null; }
   get isDashing() { return this.#dash.isActive; }
   get isCharging() { return this.#charge.isCharging; }
+  /** How far a draw-cut blinks (the aim stroke shows it). */
+  get drawCutDistance() { return this.#tuning.drawCut.distance; }
   /** 0..1 through the draw-cut charge. */
   get chargeProgress() { return this.#charge.progress; }
 
@@ -96,9 +116,13 @@ export class Player {
     this.#clock += dt;
     this.#health.update(dt);
     this.#dash.update(dt);
+    this.#echo.update(dt);
     this.#drawCutCooldown.update(dt);
     if (!this.isAlive) {
       this.#charge.cancel();
+      // An echo he fell in must not hang in the air over him.
+      this.#echo.cancel();
+      this.#model.showEcho(null, dt);
       this.#fall(dt);
       return;
     }
@@ -107,6 +131,7 @@ export class Player {
     this.#model.setFacing(this.#facing);
     this.#model.setVisible(!this.#health.isInvulnerable || Math.floor(this.#clock * BLINK_PER_SECOND) % 2 === 0);
     this.#animate(dt, speed);
+    this.#model.showEcho(this.#echo.progress, dt);
     this.#model.setBladeReady(this.#drawCutCooldown.isReady);
   }
 
@@ -125,6 +150,48 @@ export class Player {
       reach: this.#tuning.reach, halfAngle: this.#tuning.halfAngle,
     });
     return inArc && this.#tracker.tryHit(enemy);
+  }
+
+  /** Twin Fang: true once per echo for each enemy its arc catches (the slash's arc, at the echo's reach). */
+  tryEchoStrike(enemy) {
+    if (!this.isAlive || !this.#echo.isLive) return false;
+    const inArc = isInSlashArc({
+      origin: this.position, facingAngle: this.#facing, target: enemy.position,
+      reach: this.#echoReach, halfAngle: this.#tuning.halfAngle,
+    });
+    return inArc && this.#echoTracker.tryHit(enemy);
+  }
+
+  /** Whether the live slash (or Twin Fang's echo) catches an arrow at `point`: it is cut out of the air. */
+  cutsArrow(point) {
+    if (this.#isSlashLive() && this.#arcCatches(point, this.#tuning.reach)) return true;
+    return this.isAlive && this.#echo.isLive && this.#arcCatches(point, this.#echoReach);
+  }
+
+  #arcCatches(target, reach) {
+    const arc = this.#arrowArc;
+    arc.origin = this.position;
+    arc.facingAngle = this.#facing;
+    arc.target = target;
+    arc.reach = reach;
+    arc.halfAngle = this.#tuning.halfAngle;
+    return isInSlashArc(arc);
+  }
+
+  /**
+   * Phantom Dash: true once per dash for each enemy his body touches while dashing.
+   * @param {boolean} cuts whether the power cuts this enemy's kind (Powers.dashCuts)
+   */
+  tryDashCut(enemy, cuts) {
+    if (!cuts || !this.isAlive || !this.isDashing) return false;
+    const reach = this.#tuning.radius + enemy.radius + this.#tuning.dashCutMargin;
+    const touching = Math.hypot(enemy.position.x - this.position.x, enemy.position.z - this.position.z) <= reach;
+    return touching && this.#dashTracker.tryHit(enemy);
+  }
+
+  /** Phantom Dash III: a dash kill gives the dash back. */
+  refundDash() {
+    this.#dash.refund();
   }
 
   /** A dash slips through strikes. Returns false when the hit did not land. */
@@ -165,8 +232,11 @@ export class Player {
     return angleTowards(this.position, aim);
   }
 
+  get #echoReach() { return this.#tuning.reach * this.#tuning.echoReachShare; }
+
   #isSlashLive() {
-    if (this.#slashTime === null || !this.#slashHits) return false;
+    // A swing he fell in stays frozen mid-arc: it must not go on cutting.
+    if (!this.isAlive || this.#slashTime === null || !this.#slashHits) return false;
     const progress = this.#slashTime / this.#tuning.slashSeconds;
     const [start, end] = this.#tuning.strikeWindow;
     return progress >= start && progress <= end;
@@ -179,6 +249,11 @@ export class Player {
     this.#slashTime = 0;
     this.#slashHits = hits;
     this.#tracker.begin();
+    // Twin Fang: a real cut (not the draw-cut's follow-through) is echoed.
+    if (hits && this.#echoReach > 0) {
+      this.#echo.start();
+      this.#echoTracker.begin();
+    }
   }
 
   /** The iai: one blink along the facing, stopped by walls, then a follow-through swing. */
@@ -211,6 +286,7 @@ export class Player {
     this.#dashX /= length;
     this.#dashZ /= length;
     this.#facing = Math.atan2(this.#dashX, this.#dashZ);
+    this.#dashTracker.begin();
   }
 
   #dashMove(dt, constrain) {

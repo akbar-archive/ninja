@@ -33,3 +33,47 @@ test('reset makes it ready and inactive', () => {
 test('rejects a cooldown shorter than the dash', () => {
   assert.throws(() => new Dash({ seconds: 0.5, cooldownSeconds: 0.2 }), /cooldown/);
 });
+
+test('with two charges a second dash follows at once, a third waits', () => {
+  const dash = new Dash({ ...TUNING, charges: 2 });
+  dash.tryStart();
+  run(dash, 0.2);
+  assert.equal(dash.tryStart(), true);
+  run(dash, 0.2);
+  assert.equal(dash.tryStart(), false);
+});
+
+test('charges come back one per cooldown', () => {
+  const dash = new Dash({ ...TUNING, charges: 2 });
+  dash.tryStart();
+  run(dash, 0.2);
+  dash.tryStart();
+  run(dash, 0.35);
+  assert.equal(dash.tryStart(), true);
+  run(dash, 0.2);
+  assert.equal(dash.tryStart(), false);
+  run(dash, 0.4);
+  assert.equal(dash.tryStart(), true);
+});
+
+test('cannot start a dash while one is active', () => {
+  const dash = new Dash({ ...TUNING, charges: 2 });
+  dash.tryStart();
+  assert.equal(dash.tryStart(), false);
+});
+
+test('a refund lets the next dash start at once', () => {
+  const dash = new Dash(TUNING);
+  dash.tryStart();
+  run(dash, 0.2);
+  dash.refund();
+  assert.equal(dash.tryStart(), true);
+});
+
+test('a refund at full charges does nothing', () => {
+  const dash = new Dash(TUNING);
+  dash.refund();
+  dash.tryStart();
+  run(dash, 0.2);
+  assert.equal(dash.tryStart(), false);
+});

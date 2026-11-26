@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bodyHalves } from '../rules/bodyHalves.js';
 
 const MAX_CHUNKS = 72;
 // Each piece flies just long enough to show the cut, then crumbles into dust (Dust.js).
@@ -14,10 +15,12 @@ const GRAVITY = 14;
 const BOUNCE = 0.35;
 const GROUND_FRICTION = 0.6;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
-// One cut body: two big halves split along the blade, plus small scraps.
-// [width, height, depth, height above ground]
-const UPPER_HALF = Object.freeze([0.4, 0.55, 0.3, 1.45]);
-const LOWER_HALF = Object.freeze([0.36, 0.5, 0.28, 0.6]);
+// One cut body: two big halves split along the blade at the waist, plus small scraps. The halves' heights come from
+// the body's own (rules/bodyHalves.js), so together they cover it from the feet up: fixed sizes left a troll's legs
+// with no piece, and they vanished on the kill. [width, depth] next to the ninja's build.
+const CUT_SHARE = 0.5;
+const UPPER_HALF = Object.freeze([0.4, 0.3]);
+const LOWER_HALF = Object.freeze([0.36, 0.28]);
 const SCRAPS = 6;
 const SCRAP_SIZE = 0.12;
 const SPEED = Object.freeze({ upperAlongCut: 4.5, upperUp: 4, lowerAlongCut: 1.2, scrap: 6, spin: 9 });
@@ -66,16 +69,19 @@ export class Gibs {
   /**
    * @param {{x:number, z:number}} at where the enemy stood
    * @param {{x:number, z:number}} cut horizontal direction of the blade's travel (unit length)
-   * @param {{colors: number[], scale: number}} body its palette (main colour first) and its size next to the
-   *   ninja (1 = his height), so a goblin breaks into small pieces and a troll into big ones
+   * @param {{colors: number[], scale: number, height: number}} body its palette (main colour first), its size next
+   *   to the ninja (1 = his height), so a goblin breaks into small pieces and a troll into big ones, and its height
    */
-  burst(at, cut, { colors, scale }) {
+  burst(at, cut, { colors, scale, height }) {
     this.#big = scale >= BIG_BODY_SCALE;
     const [main, dark = main] = colors;
-    const [uw, uh, ud, uy] = UPPER_HALF.map((value) => value * scale);
-    const [lw, lh, ld, ly] = LOWER_HALF.map((value) => value * scale);
-    this.#launch(at, uy, [uw, uh, ud], main, cut.x * SPEED.upperAlongCut, SPEED.upperUp, cut.z * SPEED.upperAlongCut);
-    this.#launch(at, ly, [lw, lh, ld], dark, cut.x * SPEED.lowerAlongCut, 0.5, cut.z * SPEED.lowerAlongCut);
+    const [uw, ud] = UPPER_HALF.map((value) => value * scale);
+    const [lw, ld] = LOWER_HALF.map((value) => value * scale);
+    const { upper, lower } = bodyHalves(height, CUT_SHARE);
+    this.#launch(at, upper.centerY, [uw, upper.height, ud], main,
+      cut.x * SPEED.upperAlongCut, SPEED.upperUp, cut.z * SPEED.upperAlongCut);
+    this.#launch(at, lower.centerY, [lw, lower.height, ld], dark,
+      cut.x * SPEED.lowerAlongCut, 0.5, cut.z * SPEED.lowerAlongCut);
     for (let n = 0; n < SCRAPS; n++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = SPEED.scrap * (0.4 + Math.random() * 0.6);

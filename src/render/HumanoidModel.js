@@ -7,6 +7,8 @@ import { Coat } from './Coat.js';
 import { FigureShade, HIDDEN_LEVEL, ownMaterials } from './FigureShade.js';
 import { SlashTrail } from './SlashTrail.js';
 
+// Twin Fang's echo slash glows red, so it reads apart from the white blade trail.
+const ECHO_TRAIL_COLOR = 0xff2a1a;
 const STRIDE_PER_UNIT = 2;
 const LEG_SWING = 0.45;
 const STEP_BOB = 0.04;
@@ -67,6 +69,7 @@ export class HumanoidModel {
   #freeArm;
   #sword;
   #trail;
+  #echoTrail;
   #shade;
   #bladeGlow;
   #flashMaterial;
@@ -133,6 +136,8 @@ export class HumanoidModel {
     this.#freeArm = this.#buildArm(SHOULDER.x, geometry, materials.trim);
     this.#sword = this.#buildSword(geometry, materials);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
+    // Twin Fang's echo: the same arc in red, at the echo's reach.
+    this.#echoTrail = new SlashTrail(this.#root, geometry.trail, ECHO_TRAIL_COLOR);
     this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.player);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
@@ -154,6 +159,20 @@ export class HumanoidModel {
   /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
   setShade(amount) {
     this.#shade.setHidden(amount);
+  }
+
+  /** The slash trail matches the slash's reach. */
+  setReach(reach) {
+    this.#trail.setReach(reach);
+  }
+
+  setEchoReach(reach) {
+    this.#echoTrail.setReach(reach);
+  }
+
+  /** @param {number|null} progress 0..1 through the echo's swing, or null when there is none */
+  showEcho(progress, dt) {
+    this.#echoTrail.show(progress, dt);
   }
 
   setBladeReady(ready) {

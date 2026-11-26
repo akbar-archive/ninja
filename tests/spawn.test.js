@@ -22,19 +22,31 @@ test('createRandom is deterministic per seed', () => {
   assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
 });
 
-test('spawn points prefer the edge within maxDistance, so a big village does not leave enemies far away', () => {
+test('spawn points land at random round the ninja, near enough to fight and never on top of him', () => {
   const random = createRandom(3);
   const wide = { minX: -48, maxX: 48, minZ: -38, maxZ: 28 };
   const avoid = { x: 0, z: -4 };
+  const sides = new Set();
   for (let i = 0; i < 300; i++) {
-    const p = pickSpawnPoint({ random, bounds: wide, avoid, minDistance: 10, maxDistance: 38, margin: 1 });
+    const p = pickSpawnPoint({ random, bounds: wide, avoid, minDistance: 12, maxDistance: 20, margin: 1, isOpen: () => true });
     const distance = Math.hypot(p.x - avoid.x, p.z - avoid.z);
-    assert.ok(distance >= 10 && distance <= 38, `spawned ${distance.toFixed(1)} away`);
+    assert.ok(distance >= 12 && distance <= 20, `spawned ${distance.toFixed(1)} away`);
+    sides.add(`${Math.sign(p.x - avoid.x)},${Math.sign(p.z - avoid.z)}`);
+  }
+  assert.equal(sides.size, 4, 'from every side');
+});
+
+test('spawn points skip places that are not open (walls, the far bank)', () => {
+  const random = createRandom(4);
+  const wide = { minX: -48, maxX: 48, minZ: -38, maxZ: 28 };
+  for (let i = 0; i < 200; i++) {
+    const p = pickSpawnPoint({ random, bounds: wide, avoid: { x: 0, z: 0 }, minDistance: 12, maxDistance: 20, margin: 1, isOpen: (q) => q.x > 0 });
+    assert.ok(p.x > 0);
   }
 });
 
-test('without a perimeter point in reach, spawning still keeps minDistance', () => {
+test('with no open point in reach, spawning falls back to the edge and still keeps minDistance', () => {
   const random = createRandom(5);
-  const p = pickSpawnPoint({ random, bounds, avoid: { x: 0, z: 0 }, minDistance: 10, maxDistance: 11, margin: 1 });
+  const p = pickSpawnPoint({ random, bounds, avoid: { x: 0, z: 0 }, minDistance: 10, maxDistance: 11, margin: 1, isOpen: () => false });
   assert.ok(Math.hypot(p.x, p.z) >= 10);
 });

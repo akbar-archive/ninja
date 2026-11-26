@@ -85,6 +85,12 @@ export class SlashTrail {
     parent.add(this.#mesh);
   }
 
+  /** The arc is built for the base reach; a longer reach (the Long Reach power) stretches it to match what it hits. */
+  setReach(reach) {
+    const scale = reach / SLASH.outerRadius;
+    this.#mesh.scale.set(scale, 1, scale);
+  }
+
   /** @param {number|null} progress 0..1 through the swing, or null when not swinging */
   show(progress, dt) {
     const { uniforms } = this.#mesh.material;

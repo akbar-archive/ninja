@@ -48,7 +48,7 @@ How the code is organised (renderer, models, world, and the rules behind each de
 ## Credits
 
 3D models: each folder lists its sources and licences in its own README:
-[characters](assets/characters/README.md), [katana](assets/katana/README.md) and [trees](assets/trees/README.md).
+[characters](assets/characters/README.md), [weapons](assets/weapons/README.md), [katana](assets/katana/README.md) and [trees](assets/trees/README.md).
 The katana and the trees are CC BY 4.0, and the game credits their authors on its title screen.
 
 Built with [Three.js](https://threejs.org/).
