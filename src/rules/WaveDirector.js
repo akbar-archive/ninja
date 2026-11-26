@@ -1,4 +1,4 @@
-import { waveDifficulty } from './difficulty.js';
+import { rollWave } from './difficulty.js';
 
 const State = Object.freeze({ BREAK: 'break', ACTIVE: 'active' });
 
@@ -21,9 +21,9 @@ export class WaveDirector {
 
   /**
    * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSpawn(kind:string, difficulty:object)}} events
-   * @param {(wave:number) => ReturnType<typeof waveDifficulty>} difficultyOf
+   * @param {(wave:number, random:() => number) => ReturnType<typeof rollWave>} difficultyOf what each wave throws at him
    */
-  constructor({ random, events, difficultyOf = waveDifficulty, breakSeconds = 2, maxAlive = 12 }) {
+  constructor({ random, events, difficultyOf = rollWave, breakSeconds = 2, maxAlive = 12 }) {
     this.#random = random;
     this.#events = events;
     this.#difficultyOf = difficultyOf;
@@ -51,7 +51,7 @@ export class WaveDirector {
   #startWave(aliveCount) {
     this.#wave++;
     this.#state = State.ACTIVE;
-    this.#difficulty = this.#difficultyOf(this.#wave);
+    this.#difficulty = this.#difficultyOf(this.#wave, this.#random);
     this.#queue = this.#shuffledQueue(this.#difficulty);
     this.#events.onWaveStart(this.#wave);
     this.#trySpawn(aliveCount);

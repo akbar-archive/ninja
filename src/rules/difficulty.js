@@ -22,7 +22,23 @@ const round = (value) => Math.round(value * 1000) / 1000;
  *   speedScale multiplies enemy movement; attackTimeScale multiplies wind-up, strike and recovery times;
  *   staggerSeconds is the gap between arrivals
  */
+// A rolled wave spends its level's strength (in goblins: a troll is worth 2.5, an archer 1.5) on a random mix, so no
+// two runs meet the same waves. Only kinds the level already brings appear; trolls at most twice the usual number.
+// The strength itself wobbles a little; goblins are picked more often than the heavier kinds.
+const ROLL = Object.freeze({
+  cost: Object.freeze({ goblins: 1, trolls: 2.5, archers: 1.5 }),
+  weight: Object.freeze({ goblins: 3, trolls: 1, archers: 1 }),
+  strengthWobble: 0.1, maxTrollsShare: 2,
+});
+const KINDS = Object.freeze(['goblins', 'trolls', 'archers']);
+
 export const isBossWave = (wave) => wave % BOSS_WAVES.every === 0;
+
+/** The wave as it is fought: the level's pace and bosses, with its other enemies mixed at random. */
+export function rollWave(wave, random) {
+  const usual = waveDifficulty(wave);
+  return { ...usual, ...rollCrowd(usual, random) };
+}
 
 export function waveDifficulty(wave) {
   if (!Number.isInteger(wave) || wave < 1) throw new RangeError(`wave must be an integer >= 1, got ${wave}`);
@@ -50,4 +66,21 @@ function bossWaveCrowd(k) {
     trolls: k - BOSS_WAVES.escortTrollsFrom + 1,
     archers: k < BOSS_WAVES.escortArchersFrom ? 0 : Math.min(ARCHERS.max, k - BOSS_WAVES.escortArchersFrom + 2),
   };
+}
+
+/** Spends the usual crowd's strength on a random mix of the kinds it holds (bosses are not part of it). */
+function rollCrowd(usual, random) {
+  const { cost, weight } = ROLL;
+  const caps = { goblins: Infinity, trolls: usual.trolls * ROLL.maxTrollsShare, archers: usual.archers > 0 ? ARCHERS.max : 0 };
+  let strength = KINDS.reduce((sum, kind) => sum + usual[kind] * cost[kind], 0);
+  strength *= 1 + (random() * 2 - 1) * ROLL.strengthWobble;
+  const crowd = { goblins: 0, trolls: 0, archers: 0 };
+  for (;;) {
+    const open = KINDS.filter((kind) => crowd[kind] < caps[kind] && cost[kind] <= strength);
+    if (open.length === 0) return crowd;
+    let roll = random() * open.reduce((sum, kind) => sum + weight[kind], 0);
+    const kind = open.find((candidate) => (roll -= weight[candidate]) < 0) ?? open[open.length - 1];
+    crowd[kind]++;
+    strength -= cost[kind];
+  }
 }

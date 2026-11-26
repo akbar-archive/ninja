@@ -65,3 +65,15 @@ test('with several attacks ready it picks among them by the random roll', () => 
   }
   assert.ok(picks.size > 1, [...picks].join());
 });
+
+test('after an attack it rests before it can start another', () => {
+  const brain = new BossBrain(BOSS, always(0));
+  brain.update(1 / 60, 3);
+  const { windupSeconds, activeSeconds, recoverSeconds } = swipe;
+  run(brain, windupSeconds + activeSeconds + recoverSeconds + 0.05, 3);
+  assert.equal(brain.state, 'walk');
+  run(brain, BOSS.restSeconds - 0.2, 3);
+  assert.equal(brain.state, 'walk', 'still resting');
+  run(brain, 0.3, 3);
+  assert.equal(brain.state, 'windup');
+});

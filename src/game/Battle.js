@@ -77,7 +77,7 @@ export class Battle {
    *          onDrawCutSplit(count:number), onGhostBurst(at, radius:number), onCrimsonWave(from, to), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at),
    *          onArrowLoosed(at), onArrowCut(at), onArrowBroke(at),
-   *          onBossArrived(at), onBossStep(at), onBossSmash(at, radius:number, seconds:number),
+   *          onBossArrived(at), onBossStep(at), onBossSmashAim(at, radius:number), onBossSmash(at, radius:number, seconds:number),
    *          onBossChargeAim(from, to), onBossCharge(at), onBossSummon(at),
    *          onPlayerDefeated(stats:{wave:number, defeated:number, summary:string[]})}} events
    */
@@ -212,6 +212,7 @@ export class Battle {
       case 'slam': this.#events.onEnemySlam(at); break;
       case 'roar': this.#events.onBossArrived(at); break;
       case 'step': this.#events.onBossStep(at); break;
+      case 'smashAim': this.#events.onBossSmashAim(at, SHOCKWAVE_SHAPE.radius); break;
       case 'shockwave': this.#startShockwave(at); break;
       case 'chargeAim': this.#events.onBossChargeAim(at, this.#groundPoint(this.#to, moment.toX, moment.toZ)); break;
       case 'charge': this.#events.onBossCharge(at); break;

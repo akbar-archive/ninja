@@ -41,6 +41,8 @@ const BOSS_EFFECT = Object.freeze({
   arrivalRing: 8, arrivalShake: 0.5,
   stepShake: 0.12, stepFeltWithin: 22,
   smashRing: 3, smashShake: 0.45,
+  // The smash's reach is drawn in red mist round where it will land, all through its wind-up.
+  smashAimSegments: 24, smashAimDotsPerSegment: 14, smashAimHeight: 0.15,
   chargeMistHeight: 0.5, chargeMistColor: 0xff2010, chargeMistDotsPerUnit: 30, chargeShake: 0.3,
   summonRing: 4,
   hitstop: 0.06,
@@ -366,6 +368,7 @@ export class Game {
         this.#cameraRig.shake(BOSS_EFFECT.stepShake * near);
         this.#audio.bossStep(near);
       },
+      onBossSmashAim: (at, radius) => this.#showSmashReach(at, radius),
       onBossSmash: (at, radius, seconds) => {
         this.#rings.wave(at, radius, seconds);
         this.#rings.burst(at, 1, BOSS_EFFECT.smashRing);
@@ -418,6 +421,21 @@ export class Game {
     if (!killed) return;
     this.#gibs.burst(position, cut, this.#factory.bodyOf(enemy.kind));
     this.#stains.mark(position, cut);
+  }
+
+  /** A ring of red mist where the coming shockwave will reach: outside it he is safe. */
+  #showSmashReach(at, radius) {
+    const segments = BOSS_EFFECT.smashAimSegments;
+    for (let i = 0; i < segments; i++) {
+      const from = (i / segments) * Math.PI * 2;
+      const to = ((i + 1) / segments) * Math.PI * 2;
+      this.#sparkAt.x = at.x + Math.sin(from) * radius;
+      this.#sparkAt.z = at.z + Math.cos(from) * radius;
+      this.#sideways.x = at.x + Math.sin(to) * radius;
+      this.#sideways.z = at.z + Math.cos(to) * radius;
+      this.#dust.mistAlong(this.#sparkAt, this.#sideways, BOSS_EFFECT.smashAimHeight, BOSS_EFFECT.chargeMistColor,
+        BOSS_EFFECT.smashAimDotsPerSegment);
+    }
   }
 
   /** Every blow on the boss lands with weight; its fall stops time. */

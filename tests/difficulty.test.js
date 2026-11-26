@@ -56,3 +56,31 @@ test('every 5th wave is a boss wave, the boss alone at first, then with a growin
   assert.equal(isBossWave(10), true);
   assert.equal(isBossWave(11), false);
 });
+
+test("rolled waves mix their enemies at random, within the level's strength", async () => {
+  const { createRandom } = await import('../src/rules/random.js');
+  const { rollWave } = await import('../src/rules/difficulty.js');
+  const COST = { goblin: 1, troll: 2.5, archer: 1.5 };
+  const cost = ({ goblins, trolls, archers }) => goblins * COST.goblin + trolls * COST.troll + archers * COST.archer;
+  const crowds = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const wave = rollWave(13, createRandom(seed));
+    const mean = waveDifficulty(13);
+    assert.ok(Math.abs(cost(wave) - cost(mean)) <= cost(mean) * 0.15 + COST.troll, `seed ${seed}: ${cost(wave)} vs ${cost(mean)}`);
+    assert.ok(wave.archers <= 4);
+    assert.equal(wave.speedScale, mean.speedScale);
+    crowds.add(`${wave.goblins}/${wave.trolls}/${wave.archers}`);
+  }
+  assert.ok(crowds.size >= 4, `only ${crowds.size} different mixes`);
+});
+
+test('rolled waves keep the early ones gentle and the first boss alone', async () => {
+  const { createRandom } = await import('../src/rules/random.js');
+  const { rollWave } = await import('../src/rules/difficulty.js');
+  for (let seed = 1; seed <= 12; seed++) {
+    const first = rollWave(1, createRandom(seed));
+    assert.equal(first.trolls + first.archers, 0, 'wave 1 is goblins only');
+    const boss = rollWave(5, createRandom(seed));
+    assert.deepEqual([boss.bosses, boss.goblins, boss.trolls, boss.archers], [1, 0, 0, 0]);
+  }
+});

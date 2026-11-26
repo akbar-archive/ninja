@@ -45,6 +45,8 @@ const bossAttack = (minRange, maxRange, windupSeconds, activeSeconds, recoverSec
   Object.freeze({ minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds });
 export const BOSS = Object.freeze({
   hits: 40, speed: 2.4, enragedSpeed: 3.0, radius: 1.4, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
+  // After each attack it walks this long before it may attack again (the user: it was too hard without a pause).
+  restSeconds: 2,
   // A heavy step thuds every stride.
   strideLength: 2.2,
   attacks: Object.freeze({

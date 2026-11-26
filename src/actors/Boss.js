@@ -20,7 +20,8 @@ const MOMENT_SLOTS = 4;
 /**
  * The boss: a huge walker with four telegraphed attacks (BossBrain picks them). It speaks Enemy's interface, so the
  * pool, the strikes and the draw-cut treat it like any enemy, and reports what it does through `takeMoment`:
- * 'roar' (arrival), 'step', 'chargeAim' (x/z to toX/toZ), 'charge', 'shockwave' (x/z), 'summon' (x/z, count).
+ * 'roar' (arrival), 'step', 'chargeAim' (x/z to toX/toZ), 'charge', 'smashAim' (x/z where it will land), 'shockwave'
+ * (x/z), 'summon' (x/z, count).
  */
 export class Boss {
   #kind;
@@ -41,6 +42,7 @@ export class Boss {
   #landedAttackId = 0;
   #chargeDirection = { x: 0, z: 0 };
   #chargeTravelled = 0;
+  #smashPoint = { x: 0, z: 0 };
   #moments = Array.from({ length: MOMENT_SLOTS }, () => ({ name: null, x: 0, z: 0, toX: 0, toZ: 0, count: 0 }));
   #firstMoment = 0;
   #pendingMoments = 0;
@@ -159,18 +161,25 @@ export class Boss {
   #enterPhase(phase, player) {
     const attack = this.#brain.attack;
     if (phase === 'windup' && attack === 'charge') this.#aimCharge(player);
+    if (phase === 'windup' && attack === 'smash') this.#aimSmash(player);
     if (phase !== 'attack') return;
     if (attack === 'smash') {
-      const { ahead } = this.#tuning.smash;
-      this.#report('shockwave', {
-        x: this.position.x + Math.sin(this.#facing) * ahead, z: this.position.z + Math.cos(this.#facing) * ahead,
-      });
+      this.#report('shockwave', this.#smashPoint);
     } else if (attack === 'charge') {
       this.#chargeTravelled = 0;
       this.#report('charge', this.position);
     } else if (attack === 'summon') {
       this.#report('summon', this.position).count = this.#tuning.summon.count;
     }
+  }
+
+  /** Fixed when the wind-up starts, so the ring it shows is where the shockwave will reach. */
+  #aimSmash(player) {
+    this.#facing = angleTowards(this.position, player.position);
+    const { ahead } = this.#tuning.smash;
+    this.#smashPoint.x = this.position.x + Math.sin(this.#facing) * ahead;
+    this.#smashPoint.z = this.position.z + Math.cos(this.#facing) * ahead;
+    this.#report('smashAim', this.#smashPoint);
   }
 
   /** Fixed when the wind-up starts, so the line it shows is the path it takes: stepping off it dodges the rush. */
@@ -188,7 +197,8 @@ export class Boss {
   #move(dt, player, constrain) {
     const brain = this.#brain;
     if (brain.attack === 'charge' && brain.state !== 'recover') return this.#rush(dt, constrain);
-    if (brain.state === 'windup') this.#facing = angleTowards(this.position, player.position);
+    // The smash and the charge are aimed once (their warnings show where they land); the others track him.
+    if (brain.state === 'windup' && brain.attack !== 'smash') this.#facing = angleTowards(this.position, player.position);
     if (!brain.wantsToWalk || !player.isAlive) return 0;
 
     this.#facing = angleTowards(this.position, this.#nextWaypoint(dt, player.position));

@@ -7,12 +7,14 @@ const TEMPO_PHASES = new Set([State.WINDUP, State.RECOVER]);
 
 /**
  * When the boss walks and which attack it makes: from the ones whose range holds the ninja and whose cooldown is
- * over, a seeded roll picks one; then wind-up (telegraphed), the attack, and a recovery. Every cooldown starts full,
- * so it arrives walking.
+ * over, a seeded roll picks one; then wind-up (telegraphed), the attack, a recovery, and a rest (it walks, attacking
+ * nothing) that gives him room to breathe. Every cooldown starts full, so it arrives walking.
  */
 export class BossBrain {
   #attacks;
   #enragedTempo;
+  #restSeconds;
+  #restLeft = 0;
   #random;
   #names;
   #cooldowns = {};
@@ -26,12 +28,13 @@ export class BossBrain {
 
   /**
    * @param {{attacks: {[name:string]: {minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds,
-   *          cooldownSeconds}}, enragedTempo:number}} tuning
+   *          cooldownSeconds}}, enragedTempo:number, restSeconds:number}} tuning
    * @param {() => number} random 0..1
    */
-  constructor({ attacks, enragedTempo }, random) {
+  constructor({ attacks, enragedTempo, restSeconds }, random) {
     this.#attacks = attacks;
     this.#enragedTempo = enragedTempo;
+    this.#restSeconds = restSeconds;
     this.#random = random;
     this.#names = Object.keys(attacks);
     this.#fillCooldowns();
@@ -66,7 +69,8 @@ export class BossBrain {
   update(dt, distance) {
     for (const name of this.#names) this.#cooldowns[name] = Math.max(0, this.#cooldowns[name] - dt);
     if (this.#state === State.WALK) {
-      this.#tryStartAttack(distance);
+      this.#restLeft = Math.max(0, this.#restLeft - dt);
+      if (this.#restLeft === 0) this.#tryStartAttack(distance);
       return;
     }
     this.#elapsed += dt;
@@ -75,6 +79,7 @@ export class BossBrain {
 
   reset() {
     this.#enter(State.WALK);
+    this.#restLeft = 0;
     this.#enraged = false;
     this.#fillCooldowns();
   }
@@ -100,12 +105,17 @@ export class BossBrain {
     this.#state = state;
     this.#elapsed = 0;
     if (state === State.ATTACK) this.#attackId++;
-    if (state === State.WALK) this.#attack = null;
+    if (state !== State.WALK) return;
+    this.#attack = null;
+    this.#restLeft = this.#restSeconds * this.#paceScale();
   }
 
   #phaseSeconds() {
     const seconds = this.#attacks[this.#attack][PHASE_SECONDS[this.#state]];
-    if (!TEMPO_PHASES.has(this.#state)) return seconds;
-    return seconds * this.#tempo * (this.#enraged ? this.#enragedTempo : 1);
+    return TEMPO_PHASES.has(this.#state) ? seconds * this.#paceScale() : seconds;
+  }
+
+  #paceScale() {
+    return this.#tempo * (this.#enraged ? this.#enragedTempo : 1);
   }
 }
