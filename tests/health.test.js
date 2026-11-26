@@ -45,3 +45,22 @@ test('dead health rejects hits; reset restores', () => {
   assert.equal(h.current, 1);
   assert.equal(h.isDead, false);
 });
+
+test('raising the max fills the new hearts', () => {
+  const h = new Health(3, 0);
+  h.hit();
+  h.setMax(4);
+  assert.equal(h.max, 4);
+  assert.equal(h.current, 3);
+});
+
+test('lowering the max keeps current within it', () => {
+  const h = new Health(5, 0);
+  h.setMax(3);
+  assert.equal(h.max, 3);
+  assert.equal(h.current, 3);
+});
+
+test('rejects a max below one', () => {
+  assert.throws(() => new Health(3, 0).setMax(0), /max health/);
+});

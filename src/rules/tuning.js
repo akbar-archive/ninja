@@ -17,11 +17,12 @@ export const PLAYER = Object.freeze({
   maxHealth: 3,
   invulnerableSeconds: 1.0,
   // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
-  dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55 }),
+  dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55, charges: 1 }),
   // Iai draw-cut: hold slash to crouch into the stance, release to blink forward through a line of enemies,
-  // which fall apart together a moment later. The world slows while charging.
+  // which fall apart together a moment later. The world slows while charging. The base blink is short (5): the
+  // Long Cut power stretches it.
   drawCut: Object.freeze({
-    chargeSeconds: 0.35, cooldownSeconds: 4, distance: 7, halfWidth: 1.1, splitDelaySeconds: 0.35, step: 0.25,
+    chargeSeconds: 0.35, cooldownSeconds: 4, distance: 5, halfWidth: 1.1, splitDelaySeconds: 0.35, step: 0.25,
     // How long he holds the finishing pose (zanshin) after the blink, rising as the line falls.
     finishSeconds: 0.65,
   }),
@@ -51,3 +52,70 @@ export const ENEMY_KINDS = Object.freeze({
 
 // Enemies appear on the village edge, preferably no farther than maxDistance from the ninja.
 export const SPAWN = Object.freeze({ minDistance: 10, maxDistance: 34, margin: 1 });
+
+// Powers picked from cards after each wave (rules/Powers.js). Each level lists the numbers it sets and the one plain
+// line its card shows. A run starts at base (no card), then levels I-III; a power at its last level is never offered
+// again.
+export const POWERS = Object.freeze({
+  longReach: Object.freeze({
+    name: 'Long Reach',
+    levels: Object.freeze([
+      { reach: 3.0, line: 'Your slash reaches further.' },
+      { reach: 3.4, line: 'Your slash reaches even further.' },
+      { reach: 3.8, line: 'Your slash reaches very far.' },
+    ]),
+  }),
+  shadowStep: Object.freeze({
+    name: 'Shadow Step',
+    levels: Object.freeze([
+      { dashCooldownSeconds: 0.42, dashCharges: 1, line: 'Dash 30% more often.' },
+      { dashCooldownSeconds: 0.32, dashCharges: 1, line: 'Dash 70% more often.' },
+      { dashCooldownSeconds: 0.32, dashCharges: 2, line: 'Dash twice in a row.' },
+    ]),
+  }),
+  swiftDraw: Object.freeze({
+    name: 'Swift Draw',
+    levels: Object.freeze([
+      { drawCutCooldownSeconds: 3, drawCutChargeSeconds: 0.28, line: 'Draw-cut ready sooner.' },
+      { drawCutCooldownSeconds: 2.2, drawCutChargeSeconds: 0.22, line: 'Draw-cut ready even sooner.' },
+      { drawCutCooldownSeconds: 1.5, drawCutChargeSeconds: 0.16, line: 'Draw-cut almost always ready.' },
+    ]),
+  }),
+  longCut: Object.freeze({
+    name: 'Long Cut',
+    levels: Object.freeze([
+      { drawCutDistance: 7, line: 'Your draw-cut goes further.' },
+      { drawCutDistance: 9, line: 'Your draw-cut goes even further.' },
+      { drawCutDistance: 11, line: 'Your draw-cut goes very far.' },
+    ]),
+  }),
+  // The one power with two levels: hearts start at PLAYER.maxHealth (3) and stop at 5.
+  ironWill: Object.freeze({
+    name: 'Iron Will',
+    levels: Object.freeze([
+      { maxHealth: 4, line: 'One more heart.' },
+      { maxHealth: 5, line: 'One more heart.' },
+    ]),
+  }),
+  bloodEdge: Object.freeze({
+    name: 'Blood Edge',
+    levels: Object.freeze([
+      { healChance: 0.04, line: 'Kills sometimes give a heart back.' },
+      { healChance: 0.08, line: 'Kills give a heart back more often.' },
+      { healChance: 0.12, line: 'Kills often give a heart back.' },
+    ]),
+  }),
+  // comboSlowEvery: every this many kills in a chain also slows time (0: never), for comboSlowSeconds: short, so it
+  // marks the kill without dragging (slow motion on every combo was removed for firing too often).
+  focus: Object.freeze({
+    name: 'Focus',
+    levels: Object.freeze([
+      { slowMotionSeconds: 0.9, comboSlowEvery: 0, comboSlowSeconds: 0.35, line: 'Slow motion lasts longer.' },
+      { slowMotionSeconds: 1.1, comboSlowEvery: 10, comboSlowSeconds: 0.35, line: 'Every 10th kill in a chain slows time.' },
+      { slowMotionSeconds: 1.3, comboSlowEvery: 5, comboSlowSeconds: 0.35, line: 'Every 5th kill in a chain slows time.' },
+    ]),
+  }),
+});
+
+// After each wave: how many cards are offered.
+export const CARDS_OFFERED = 3;

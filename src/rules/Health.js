@@ -6,7 +6,7 @@ export class Health {
   #invulnerableFor = 0;
 
   constructor(max, invulnerableSeconds) {
-    if (!Number.isInteger(max) || max < 1) throw new RangeError(`max health must be a positive integer, got ${max}`);
+    assertValidMax(max);
     this.#max = max;
     this.#invulnerableSeconds = invulnerableSeconds;
     this.#current = max;
@@ -30,6 +30,13 @@ export class Health {
     this.#current = Math.min(this.#max, this.#current + amount);
   }
 
+  /** Growing the max fills the new points (a power adding a heart); shrinking keeps current within it. */
+  setMax(max) {
+    assertValidMax(max);
+    this.#current = Math.min(max, this.#current + Math.max(0, max - this.#max));
+    this.#max = max;
+  }
+
   update(dt) {
     this.#invulnerableFor = Math.max(0, this.#invulnerableFor - dt);
   }
@@ -38,4 +45,8 @@ export class Health {
     this.#current = this.#max;
     this.#invulnerableFor = 0;
   }
+}
+
+function assertValidMax(max) {
+  if (!Number.isInteger(max) || max < 1) throw new RangeError(`max health must be a positive integer, got ${max}`);
 }
