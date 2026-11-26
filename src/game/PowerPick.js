@@ -1,14 +1,12 @@
 import { CARDS_OFFERED, PLAYER } from '../rules/tuning.js';
 
-// After the choice the chosen card lingers briefly (ui/PowerCards.js fades it), then the night comes back: quick, so
-// the pick never holds up the fight.
-const OUTRO_SECONDS = 0.6;
 const NO_CARD = -1;
 
 /**
  * The pick after a cleared wave: offer the cards with the first one selected (arrows or WASD move the selection,
  * wrapping round; Space takes it), or take one at once with a click, tap or key 1-3; raise that power, retune the
- * ninja, and let the moment play out. Game holds the run still meanwhile; `effects` is how the moment looks and sounds.
+ * ninja, and give play back at once (the chosen card lingers on its own, ui/PowerCards.js: the user did not want to
+ * wait for it). Game holds the run still until then; `effects` is how the moment looks and sounds.
  */
 export class PowerPick {
   #powers;
@@ -19,11 +17,11 @@ export class PowerPick {
   #effects;
   #offered = [];
   #selected = 0;
-  #outroLeft = null;
+  #chosen = false;
 
   /**
    * @param {{powers: import('../rules/Powers.js').Powers, random: () => number,
-   *          cards: {show(cards, onPick: (index: number) => void), select(index: number), choose(index: number), hide()},
+   *          cards: {show(cards, onPick: (index: number) => void), select(index: number), choose(index: number)},
    *          input: {consumeCardPick(): number, consumeCardStep(): number, consumeCardConfirm(): boolean, drain()},
    *          player: {retune(tuning)},
    *          effects: {begin(), chosen(), end()}}} deps
@@ -41,7 +39,7 @@ export class PowerPick {
   begin() {
     this.#offered = this.#powers.offer(this.#random, CARDS_OFFERED);
     if (this.#offered.length === 0) return false;
-    this.#outroLeft = null;
+    this.#chosen = false;
     // A press queued during the fight must not pick a card.
     this.#input.drain();
     this.#effects.begin();
@@ -51,16 +49,11 @@ export class PowerPick {
     return true;
   }
 
-  /** @returns {boolean} true once the moment is over and play can go on */
-  update(dt) {
-    if (this.#outroLeft === null) {
-      this.#readChoice();
-      return false;
-    }
-    this.#outroLeft -= dt;
-    if (this.#outroLeft > 0) return false;
-    this.#cards.hide();
-    // Nothing pressed during the pick leaks into the fight.
+  /** @returns {boolean} true once a card is taken and play can go on */
+  update() {
+    if (!this.#chosen) this.#readChoice();
+    if (!this.#chosen) return false;
+    // Nothing pressed during the pick leaks into the fight (the Space or click that took the card would slash).
     this.#input.drain();
     this.#effects.end();
     return true;
@@ -82,11 +75,11 @@ export class PowerPick {
   }
 
   #choose(index) {
-    if (this.#outroLeft !== null || index < 0 || index >= this.#offered.length) return;
+    if (this.#chosen || index < 0 || index >= this.#offered.length) return;
     this.#powers.raise(this.#offered[index].id);
     this.#player.retune(this.#powers.playerTuning(PLAYER));
     this.#cards.choose(index);
     this.#effects.chosen();
-    this.#outroLeft = OUTRO_SECONDS;
+    this.#chosen = true;
   }
 }

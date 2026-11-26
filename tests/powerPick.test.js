@@ -6,7 +6,6 @@ import { createRandom } from '../src/rules/random.js';
 import { CARDS_OFFERED, POWERS } from '../src/rules/tuning.js';
 
 const FRAME = 1 / 60;
-const OUTRO_LIMIT_SECONDS = 3;
 
 /** Records what the pick asked of the card screen; `click(i)` stands in for a tap on a card. */
 function fakeCards() {
@@ -35,15 +34,6 @@ function setup(powers = new Powers(POWERS)) {
   const effects = { log: [], begin() { this.log.push('begin'); }, chosen() { this.log.push('chosen'); }, end() { this.log.push('end'); } };
   const pick = new PowerPick({ powers, random: createRandom(5), cards, input, player, effects });
   return { pick, powers, cards, input, player, effects };
-}
-/** Runs frames until the pick reports it is over; returns the seconds that took. */
-function finish(pick) {
-  let seconds = 0;
-  while (!pick.update(FRAME)) {
-    seconds += FRAME;
-    if (seconds > OUTRO_LIMIT_SECONDS) throw new Error('the pick never finished');
-  }
-  return seconds;
 }
 
 test('shows the offered cards and starts the moment', () => {
@@ -78,7 +68,7 @@ test('a key picks: the power levels up and the ninja is retuned', () => {
   assert.equal(powers.level(id), 1);
   assert.equal(player.tunings.length, 1);
   assert.deepEqual(cards.chosen, [1]);
-  assert.deepEqual(effects.log, ['begin', 'chosen']);
+  assert.deepEqual(effects.log, ['begin', 'chosen', 'end']);
 });
 
 test('a tap on a card picks it', () => {
@@ -113,15 +103,21 @@ test('a key past the cards shown is ignored', () => {
   assert.deepEqual(cards.chosen, []);
 });
 
-test('after the choice the cards linger, then the moment ends and input is cleared', () => {
-  const { pick, cards, input, effects } = setup();
+test('play goes on the moment a card is taken, with the key that took it cleared (no slash)', () => {
+  const { pick, input, effects } = setup();
   pick.begin();
-  cards.click(0);
-  const seconds = finish(pick);
-  assert.ok(seconds > 0.5, `ended after ${seconds} s`);
-  assert.equal(cards.hidden, true);
+  assert.equal(pick.update(FRAME), false);
+  input.confirm = true;
+  assert.equal(pick.update(FRAME), true, 'the same frame');
   assert.deepEqual(effects.log, ['begin', 'chosen', 'end']);
   assert.equal(input.drains, 2);
+});
+
+test('a tap on a card lets play go on at the next frame', () => {
+  const { pick, cards } = setup();
+  pick.begin();
+  cards.click(0);
+  assert.equal(pick.update(FRAME), true);
 });
 
 test('the first card starts selected', () => {
@@ -162,9 +158,3 @@ test('the selection does not move after the choice', () => {
   assert.equal(cards.selected, 0);
 });
 
-test('play comes back quickly after the choice', () => {
-  const { pick, cards } = setup();
-  pick.begin();
-  cards.click(0);
-  assert.ok(finish(pick) <= 0.65);
-});

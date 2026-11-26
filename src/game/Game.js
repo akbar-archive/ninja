@@ -249,7 +249,7 @@ export class Game {
   }
 
   #updatePicking(dt) {
-    if (this.#powerPick.update(dt)) this.#state = State.PLAYING;
+    if (this.#powerPick.update()) this.#state = State.PLAYING;
   }
 
   #beginPick() {

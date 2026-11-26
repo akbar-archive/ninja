@@ -1,8 +1,10 @@
 import { levelNumeral } from '../rules/Powers.js';
 
-// The chosen card stays lit this long after the others have gone, so the player sees what they took
-// (game/PowerPick.js waits for its fade before play goes on).
-const CHOSEN_HOLD_SECONDS = 0.25;
+// The chosen card stays lit this long after the others have gone, so the player sees what they took, while play
+// already goes on (game/PowerPick.js does not wait); then it fades (styles.css .power-card opacity, 350 ms) and the
+// panel hides.
+const CHOSEN_HOLD_SECONDS = 0.8;
+const FADE_SECONDS = 0.35;
 const TITLE = 'Choose a power';
 
 /**
@@ -14,6 +16,7 @@ export class PowerCards {
   #keyboard;
   #buttons = [];
   #holdTimer = null;
+  #hideTimer = null;
 
   constructor(root, { isTouch }) {
     this.#keyboard = !isTouch;
@@ -28,6 +31,7 @@ export class PowerCards {
    * @param {(index: number) => void} onPick called for a click or tap on a card
    */
   show(cards, onPick) {
+    this.#clearTimers();
     const title = document.createElement('h1');
     title.textContent = TITLE;
     this.#buttons = cards.map((card, index) => this.#button(card, index, onPick));
@@ -43,20 +47,26 @@ export class PowerCards {
     this.#buttons.forEach((button, i) => button.classList.toggle('selected', i === index));
   }
 
-  /** The others fade at once; the chosen card flashes and holds, then fades too. */
+  /** The others fade at once; the chosen card stays lit (disabled: only shown), then fades too and the panel hides. */
   choose(index) {
     this.#panel.classList.add('picked');
     this.#buttons.forEach((button, i) => {
       button.disabled = true;
       button.classList.add(i === index ? 'chosen' : 'fading');
     });
-    clearTimeout(this.#holdTimer);
+    this.#clearTimers();
     this.#holdTimer = setTimeout(() => this.#buttons[index].classList.add('fading'), CHOSEN_HOLD_SECONDS * 1000);
+    this.#hideTimer = setTimeout(() => this.hide(), (CHOSEN_HOLD_SECONDS + FADE_SECONDS) * 1000);
   }
 
   hide() {
-    clearTimeout(this.#holdTimer);
+    this.#clearTimers();
     this.#panel.hidden = true;
+  }
+
+  #clearTimers() {
+    clearTimeout(this.#holdTimer);
+    clearTimeout(this.#hideTimer);
   }
 
   #button({ name, level, line }, index, onPick) {
