@@ -10,9 +10,12 @@
  *   consumeDash(): boolean
  *   consumeMute(): boolean
  *   consumeZoom(): number   wheel steps since the last call
+ *   consumeCardPick(): number   0..2 for a power card chosen by key since the last call, -1 for none
  *
  * CombinedInput merges several sources (keyboard + touch) behind the same interface.
  */
+const NO_CARD = -1;
+
 export class CombinedInput {
   #sources;
   #axis = { x: 0, y: 0 };
@@ -56,6 +59,16 @@ export class CombinedInput {
     return this.#sources.reduce((steps, source) => steps + source.consumeZoom(), 0);
   }
 
+  consumeCardPick() {
+    // Asks every source, so none keeps a stale pick for the next card screen.
+    let pick = NO_CARD;
+    for (const source of this.#sources) {
+      const sourcePick = source.consumeCardPick();
+      if (pick === NO_CARD) pick = sourcePick;
+    }
+    return pick;
+  }
+
   /** Drains every pending press so nothing buffered leaks into the next game state. */
   drain() {
     this.consumeSlash();
@@ -63,6 +76,7 @@ export class CombinedInput {
     this.consumePause();
     this.consumeDash();
     this.consumeZoom();
+    this.consumeCardPick();
   }
 
   // Asks every source (no short-circuit) so each one's queued press is consumed.

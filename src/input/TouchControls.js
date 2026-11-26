@@ -65,6 +65,8 @@ export class TouchControls {
   // Phones have hardware volume; there is no mute button.
   consumeMute() { return false; }
   consumeZoom() { return 0; }
+  // Taps pick a card through its button (ui/PowerCards.js).
+  consumeCardPick() { return -1; }
 
   #onStickDown(event) {
     // preventDefault stops the browser from also firing a mouse click (which would slash twice).

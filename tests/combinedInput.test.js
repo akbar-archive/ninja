@@ -13,6 +13,7 @@ const fake = (axis, overrides = {}) => ({
   consumeDash: () => false,
   consumeMute: () => false,
   consumeZoom: () => 0,
+  consumeCardPick: () => -1,
   ...overrides,
 });
 
@@ -41,4 +42,21 @@ test('aims with the first source that is aiming', () => {
   const combined = new CombinedInput([fake({ x: 0, y: 0 }), fake({ x: 0, y: 0 }, { aimScreen: () => aim })]);
   assert.equal(combined.aimScreen(), aim);
   assert.equal(new CombinedInput([fake({ x: 0, y: 0 })]).aimScreen(), null);
+});
+
+test('a card pick comes from the source that has one', () => {
+  const combined = new CombinedInput([fake({ x: 0, y: 0 }), fake({ x: 0, y: 0 }, { consumeCardPick: () => 1 })]);
+  assert.equal(combined.consumeCardPick(), 1);
+});
+
+test('no card pick is -1', () => {
+  assert.equal(new CombinedInput([fake({ x: 0, y: 0 })]).consumeCardPick(), -1);
+});
+
+test('drain clears a pending card pick', () => {
+  let pending = 2;
+  const source = fake({ x: 0, y: 0 }, { consumeCardPick: () => { const pick = pending; pending = -1; return pick; } });
+  const combined = new CombinedInput([source]);
+  combined.drain();
+  assert.equal(combined.consumeCardPick(), -1);
 });

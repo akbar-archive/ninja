@@ -9,6 +9,9 @@ const KEYS = Object.freeze({
   mute: ['KeyM'],
   pause: ['Escape', 'KeyP'],
 });
+// Keys 1-3 (top row or numpad) pick the power card in that place.
+const CARD_KEYS = Object.freeze([['Digit1', 'Numpad1'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3']]);
+const NO_CARD = -1;
 const SCROLL_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PRIMARY_BUTTON = 0;
 const SECONDARY_BUTTON = 2;
@@ -19,6 +22,7 @@ export class KeyboardMouseInput {
   #pending = new Set();
   #axis = { x: 0, y: 0 };
   #zoomSteps = 0;
+  #cardPick = NO_CARD;
   #mouseHeld = false;
   // The cursor in normalized device coordinates (-1..1, +y up); null until the mouse first moves.
   #pointer = null;
@@ -69,6 +73,12 @@ export class KeyboardMouseInput {
   consumeDash() { return this.#pending.delete('dash'); }
   consumeMute() { return this.#pending.delete('mute'); }
 
+  consumeCardPick() {
+    const pick = this.#cardPick;
+    this.#cardPick = NO_CARD;
+    return pick;
+  }
+
   consumeZoom() {
     const steps = this.#zoomSteps;
     this.#zoomSteps = 0;
@@ -87,6 +97,8 @@ export class KeyboardMouseInput {
     if (KEYS.pause.includes(event.code)) this.#pending.add('pause');
     if (KEYS.dash.includes(event.code)) this.#pending.add('dash');
     if (KEYS.mute.includes(event.code)) this.#pending.add('mute');
+    const card = CARD_KEYS.findIndex((codes) => codes.includes(event.code));
+    if (card !== NO_CARD) this.#cardPick = card;
   }
 
   #direction(negativeKeys, positiveKeys) {
