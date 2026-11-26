@@ -30,7 +30,7 @@ With k = wave / 5:
   body glows red as it winds up, and a pose shows which attack is coming.
   - **Club swipe** (close, within 4.2): 0.7 s wind-up, a wide sweep in front (reach 4.8). Its basic attack.
   - **Ground smash** (within 5.5, every 5 s): 1.2 s wind-up with the club overhead, then a shockwave ring races out
-    from the impact (14 units/s to 9 wide). The ring front hits him once as it passes unless he is dashing (dash
+    from the impact (14 units/s to 6.5 wide; 9 was too hard). The ring front hits him once as it passes unless he is dashing (dash
     through it) or already beyond it.
   - **Charge** (7 to 18 away, every 7 s): 1.0 s wind-up while a red mist line shows its path (aimed when the wind-up
     starts, so stepping off the line dodges it), then it rushes 16 units at 20/s, hitting him on contact; a wall ends

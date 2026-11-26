@@ -58,7 +58,7 @@ export const BOSS = Object.freeze({
     summon: bossAttack(0, Infinity, 1.2, 0.3, 0.8, 16),
   }),
   swipe: Object.freeze({ reach: 4.8, halfAngle: 1.3 }),
-  smash: Object.freeze({ ahead: 2.5, waveSpeed: 14, waveRadius: 9, waveBand: 0.8 }),
+  smash: Object.freeze({ ahead: 2.5, waveSpeed: 14, waveRadius: 6.5, waveBand: 0.8 }),
   charge: Object.freeze({ speed: 20, length: 16, contactMargin: 0.4, blockedShare: 0.5 }),
   summon: Object.freeze({ count: 3, radius: 3 }),
 });
