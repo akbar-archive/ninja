@@ -121,6 +121,11 @@ export class GltfNinjaModel {
     this.#shade.setHidden(amount);
   }
 
+  /** The slash trail matches the slash's reach. */
+  setReach(reach) {
+    this.#trail.setReach(reach);
+  }
+
   setBladeReady(ready) {
     this.#bladeGlow.setReady(ready);
   }

@@ -44,11 +44,21 @@ export class Player {
 
   constructor({ model, tuning = PLAYER }) {
     this.#model = model;
-    this.#tuning = tuning;
     this.#health = new Health(tuning.maxHealth, tuning.invulnerableSeconds);
+    this.retune(tuning);
+  }
+
+  /**
+   * Takes new numbers (powers picked from cards, or base at the start of a run): new dash, stance and cooldown,
+   * the new max hearts (a raised max fills the new ones), and the reach for the slash trail.
+   */
+  retune(tuning) {
+    this.#tuning = tuning;
     this.#dash = new Dash(tuning.dash);
     this.#charge = new DrawCharge(tuning.drawCut.chargeSeconds);
     this.#drawCutCooldown = new Cooldown(tuning.drawCut.cooldownSeconds);
+    this.#health.setMax(tuning.maxHealth);
+    this.#model.setReach(tuning.reach);
   }
 
   get position() { return this.#model.root.position; }
@@ -62,6 +72,8 @@ export class Player {
   get isFinishing() { return this.#finishTime !== null; }
   get isDashing() { return this.#dash.isActive; }
   get isCharging() { return this.#charge.isCharging; }
+  /** How far a draw-cut blinks (the aim stroke shows it). */
+  get drawCutDistance() { return this.#tuning.drawCut.distance; }
   /** 0..1 through the draw-cut charge. */
   get chargeProgress() { return this.#charge.progress; }
 

@@ -161,7 +161,7 @@ export class Game {
     const player = this.#player;
     const charging = this.#state === State.PLAYING && player.isCharging;
     this.#scenery.setGloom(charging ? player.chargeProgress : 0);
-    if (charging) this.#drawCutLine.aim(player.position, player.facing, PLAYER.drawCut.distance, player.chargeProgress);
+    if (charging) this.#drawCutLine.aim(player.position, player.facing, player.drawCutDistance, player.chargeProgress);
     this.#drawCutLine.update(dt, charging);
     this.#chargeAura.update(dt, player.position, charging ? player.chargeProgress : 0);
   }

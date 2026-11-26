@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Player } from '../src/actors/Player.js';
+import { Powers } from '../src/rules/Powers.js';
+import { PLAYER, POWERS } from '../src/rules/tuning.js';
+
+const STEP = 1 / 60;
+const IDLE = { moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null };
+const SLASH = { ...IDLE, slash: true };
+const DASH = { ...IDLE, dash: true };
+const FREE = () => {};
+
+/** A body with only what Player touches, remembering the reach it was told. */
+function fakeModel() {
+  const position = { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
+  return {
+    root: { position },
+    reach: null,
+    setFacing() {}, setVisible() {}, setShade() {}, setBladeReady() {}, animate() {},
+    setReach(reach) { this.reach = reach; },
+  };
+}
+
+const createPlayer = () => {
+  const model = fakeModel();
+  const player = new Player({ model });
+  player.place(0, 0);
+  return { player, model };
+};
+const tuningWith = (...ids) => {
+  const powers = new Powers(POWERS);
+  for (const id of ids) powers.raise(id);
+  return powers.playerTuning(PLAYER);
+};
+const enemyAt = (z) => ({ position: { x: 0, z } });
+/** Swings, then reports whether the blade caught a target straight ahead at `z`. */
+function slashReaches(player, z) {
+  const target = enemyAt(z);
+  player.update(STEP, SLASH, FREE);
+  for (let t = 0; t < PLAYER.slashSeconds; t += STEP) {
+    if (player.tryStrike(target)) return true;
+    player.update(STEP, IDLE, FREE);
+  }
+  return false;
+}
+
+test('the model is told the base reach at start', () => {
+  assert.equal(createPlayer().model.reach, PLAYER.reach);
+});
+
+test('Long Reach lets the slash catch what the base reach misses', () => {
+  const far = PLAYER.reach + 0.2;
+  const { player } = createPlayer();
+  assert.equal(slashReaches(player, far), false);
+  const { player: reaching, model } = createPlayer();
+  reaching.retune(tuningWith('longReach'));
+  assert.equal(model.reach, POWERS.longReach.levels[0].reach);
+  assert.equal(slashReaches(reaching, far), true);
+});
+
+test('Iron Will adds a filled heart', () => {
+  const { player } = createPlayer();
+  player.retune(tuningWith('ironWill'));
+  assert.equal(player.health.max, 4);
+  assert.equal(player.health.current, 4);
+});
+
+test('the draw-cut distance follows the tuning', () => {
+  const { player } = createPlayer();
+  assert.equal(player.drawCutDistance, PLAYER.drawCut.distance);
+  player.retune(tuningWith('longCut'));
+  assert.equal(player.drawCutDistance, 7);
+});
+
+test('Shadow Step III dashes twice in a row', () => {
+  const { player } = createPlayer();
+  player.retune(tuningWith('shadowStep', 'shadowStep', 'shadowStep'));
+  player.update(STEP, DASH, FREE);
+  for (let t = 0; t < PLAYER.dash.seconds + STEP; t += STEP) player.update(STEP, IDLE, FREE);
+  player.update(STEP, DASH, FREE);
+  assert.equal(player.isDashing, true);
+});
+
+test('retuning back to base takes the extra hearts away', () => {
+  const { player } = createPlayer();
+  player.retune(tuningWith('ironWill', 'ironWill'));
+  player.retune(PLAYER);
+  player.place(0, 0);
+  assert.equal(player.health.max, 3);
+  assert.equal(player.health.current, 3);
+});
