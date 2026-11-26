@@ -64,13 +64,16 @@ function scatter(scene, geometry, material, count, startZ, heightJitter) {
   scene.add(mesh);
 }
 
+// Each grove is split into this many patches per side, each fading see-through on its own: fading the whole grove
+// when only one clump stood in front of the ninja blanked far more than needed. Two draw calls per patch.
+const PATCHES_PER_SIDE = 3;
+
 /**
- * Bamboo in the north corners, one grove per corner (separate, so each can turn see-through on its own).
- * A grove is leafy clumps of the downloaded bamboo (assets/trees/bamboo.glb) staggered across it, with tall bare
- * culms rising between and above them: two instanced draw calls. Without the model it is culms only.
+ * Bamboo in the north corners. A grove is leafy clumps of the downloaded bamboo (assets/trees/bamboo.glb) staggered
+ * across it, with tall bare culms rising between and above them. Without the model it is culms only.
  * There is no wall: the ninja and the enemies walk through, and the stems bend aside (BendingCover.js).
  * @param {THREE.Object3D|null} clumpModel the loaded bamboo scene
- * @returns {THREE.Group[]} the groves
+ * @returns {THREE.Group[]} the patches of every grove (each an occluder of its own)
  */
 export function buildBamboo(scene, materials, clumpModel, field) {
   const random = createRandom(BAMBOO.seed);
@@ -80,13 +83,17 @@ export function buildBamboo(scene, materials, clumpModel, field) {
     vertexColors: true, flatShading: true, side: THREE.DoubleSide, color: new THREE.Color().setScalar(BAMBOO.clumpTint),
   }), field, BAMBOO.give);
   const culmMaterial = bendWithBodies(materials.bamboo, field, BAMBOO.give);
-  return BAMBOO_GROVES.map((grove) => {
-    const group = new THREE.Group();
+  return BAMBOO_GROVES.flatMap((grove) => {
     const culms = clumpGeometry ? BAMBOO.culmsBetweenClumps : BAMBOO.culmsAlone;
-    group.add(scatterGrove(random, culm, culmMaterial, grove, culms, BAMBOO.culm));
-    if (clumpGeometry) group.add(scatterGrove(random, clumpGeometry, clumpMaterial, grove, BAMBOO.clumpsPerGrove, BAMBOO.clump));
-    scene.add(group);
-    return group;
+    const plantings = [{ geometry: culm, material: culmMaterial, spots: scatterGrove(random, grove, culms, BAMBOO.culm) }];
+    if (clumpGeometry) {
+      const spots = scatterGrove(random, grove, BAMBOO.clumpsPerGrove, BAMBOO.clump);
+      plantings.push({ geometry: clumpGeometry, material: clumpMaterial, spots });
+    }
+    return patchesOf(grove, plantings).map((patch) => {
+      scene.add(patch);
+      return patch;
+    });
   });
 }
 
@@ -97,24 +104,42 @@ function geometryOf(model) {
   return geometry;
 }
 
-/** Copies of a unit-high geometry strewn over a grove, each leaning a little, turned and sized its own way. */
-function scatterGrove(random, geometry, material, [x, z, halfX, halfZ], count, { minHeight, maxHeight, widen }) {
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
-  const matrix = new THREE.Matrix4();
+/** Where copies of a unit-high geometry stand over a grove, each leaning a little, turned and sized its own way. */
+function scatterGrove(random, [x, z, halfX, halfZ], count, { minHeight, maxHeight, widen }) {
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
-  const position = new THREE.Vector3();
   const lean = new THREE.Euler();
+  const spots = [];
   for (let i = 0; i < count; i++) {
-    position.set(x + (random() * 2 - 1) * halfX, 0, z + (random() * 2 - 1) * halfZ);
+    const position = new THREE.Vector3(x + (random() * 2 - 1) * halfX, 0, z + (random() * 2 - 1) * halfZ);
     // Never all leaning the same way.
     rotation.setFromEuler(lean.set((random() - 0.5) * 0.12, random() * Math.PI * 2, (random() - 0.5) * 0.12));
     const height = minHeight + random() * (maxHeight - minHeight);
     scale.set(widen ? height : 1, height, widen ? height : 1);
-    mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
+    spots.push({ position, matrix: new THREE.Matrix4().compose(position, rotation, scale) });
   }
-  mesh.castShadow = true;
-  return mesh;
+  return spots;
+}
+
+/** Splits a grove's plantings into a grid of patches, each a group with one instanced mesh per planting. */
+function patchesOf([x, z, halfX, halfZ], plantings) {
+  const patchOf = ({ position }) => {
+    const column = Math.min(PATCHES_PER_SIDE - 1, Math.floor(((position.x - x + halfX) / (2 * halfX)) * PATCHES_PER_SIDE));
+    const row = Math.min(PATCHES_PER_SIDE - 1, Math.floor(((position.z - z + halfZ) / (2 * halfZ)) * PATCHES_PER_SIDE));
+    return row * PATCHES_PER_SIDE + column;
+  };
+  const patches = Array.from({ length: PATCHES_PER_SIDE ** 2 }, () => new THREE.Group());
+  for (const { geometry, material, spots } of plantings) {
+    patches.forEach((patch, index) => {
+      const here = spots.filter((spot) => patchOf(spot) === index);
+      if (here.length === 0) return;
+      const mesh = new THREE.InstancedMesh(geometry, material, here.length);
+      here.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix));
+      mesh.castShadow = true;
+      patch.add(mesh);
+    });
+  }
+  return patches.filter((patch) => patch.children.length > 0);
 }
 
 /** A low wooden fence on the east, west and north edges marks where the village ends. */
