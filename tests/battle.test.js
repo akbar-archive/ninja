@@ -20,8 +20,8 @@ function fakeModel() {
 }
 function scriptedInput() {
   return {
-    dash: false,
-    moveAxis: () => ({ x: 0, y: 0 }), consumeSlash: () => false, isSlashHeld: () => false, isRunHeld: () => false,
+    dash: false, slash: false,
+    moveAxis: () => ({ x: 0, y: 0 }), consumeSlash() { const slash = this.slash; this.slash = false; return slash; }, isSlashHeld: () => false, isRunHeld: () => false,
     aimScreen: () => null, consumeDash() { const dash = this.dash; this.dash = false; return dash; },
   };
 }
@@ -30,7 +30,7 @@ const flatCamera = { groundBasis: () => ({ forward: { x: 0, z: -1 }, right: { x:
 function standingGoblin(x, z) {
   return {
     kind: 'goblin', position: { x, z }, radius: 0.35, isAlive: true, life: 1, hits: 0,
-    update: () => false, takeSlam: () => false, hold() {}, cutDown: () => 'ignored',
+    update: () => false, takeSlam: () => false, takeShot: () => false, hold() {}, cutDown: () => 'ignored',
     takeHit() { if (!this.isAlive) return 'ignored'; this.hits++; this.isAlive = false; return 'killed'; },
   };
 }
@@ -43,10 +43,12 @@ function setup(...powerIds) {
   const enemies = [];
   const pool = { all: enemies, acquire: () => { throw new Error('no spawns in these tests'); } };
   const input = scriptedInput();
-  const seen = { ghostBursts: 0, kills: 0 };
+  const seen = { ghostBursts: 0, kills: 0, playerHits: 0, arrowCuts: 0 };
   const events = new Proxy({}, {
     get: (_, name) => (...args) => {
       if (name === 'onGhostBurst') seen.ghostBursts++;
+      if (name === 'onPlayerHit') seen.playerHits++;
+      if (name === 'onArrowCut') seen.arrowCuts++;
       if (name === 'onEnemyHit' && args[1]) seen.kills++;
     },
   });
@@ -79,4 +81,39 @@ test('ghosts left behind do not cut once he has fallen', () => {
   run(world.battle, 1);
   assert.equal(goblin.isAlive, true);
   assert.equal(world.seen.ghostBursts, 0);
+});
+
+/** Looses an arrow at him from `ahead` units in front (he faces +z), flying back at him. */
+function arrowFromAhead({ battle, player }, ahead) {
+  battle.arrows.fire({ x: player.position.x, z: player.position.z + ahead, dirX: 0, dirZ: -1 });
+  return battle.arrows.all.find((arrow) => arrow.isFlying);
+}
+
+test('an arrow that reaches him costs a heart', () => {
+  const world = setup();
+  const arrow = arrowFromAhead(world, 4);
+  run(world.battle, 1);
+  assert.equal(world.player.isAlive, false);
+  assert.equal(world.seen.playerHits, 1);
+  assert.equal(arrow.isFlying, false);
+});
+
+test('a dash slips through an arrow, which flies on', () => {
+  const world = setup();
+  const arrow = arrowFromAhead(world, 1.5);
+  world.input.dash = true;
+  run(world.battle, PLAYER.dash.seconds);
+  assert.equal(world.player.isAlive, true);
+  assert.equal(arrow.isFlying, true);
+  assert.ok(arrow.z < world.player.position.z, 'the arrow is behind him now');
+});
+
+test('a slash cuts an arrow out of the air', () => {
+  const world = setup();
+  const arrow = arrowFromAhead(world, 3);
+  world.input.slash = true;
+  run(world.battle, 1);
+  assert.equal(world.player.isAlive, true);
+  assert.equal(arrow.isFlying, false);
+  assert.equal(world.seen.arrowCuts, 1);
 });

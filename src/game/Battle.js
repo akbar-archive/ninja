@@ -1,12 +1,13 @@
-import { constrainCircle, pushApart } from '../rules/collision.js';
+import { constrainCircle, isBlocked, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
 import { CrimsonWave } from '../rules/CrimsonWave.js';
+import { FlyingArrows } from '../rules/FlyingArrows.js';
 import { GhostTrail } from '../rules/GhostTrail.js';
 import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { RunStats, summaryLines } from '../rules/RunStats.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
-import { COMBO_WINDOW_SECONDS, CRIMSON_WAVE, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
+import { ARROW, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
@@ -17,6 +18,9 @@ const ENEMY_SHARE = Object.freeze({ withEnemy: 0.5, withNinja: 0 });
 const DOOMED_HOLD_MARGIN_SECONDS = 1;
 
 const constrainToCourtyard = (point, radius) => constrainCircle(point, radius, BOUNDS, OBSTACLES);
+const arrowBlocked = (point) => isBlocked(point, BOUNDS, OBSTACLES);
+// An arrow strikes him when it comes this close to his centre.
+const ARROW_HITS_WITHIN = PLAYER.radius + ARROW.radius;
 
 /**
  * One run of the game: the waves, the ninja's intent, and who hits whom.
@@ -35,6 +39,8 @@ export class Battle {
   #defeatReported = false;
   #alive = [];
   #slamPoint = { x: 0, y: 0, z: 0 };
+  #shot = { x: 0, z: 0, dirX: 0, dirZ: 0 };
+  #arrows = new FlyingArrows(ARROW);
   #combo = new Combo(COMBO_WINDOW_SECONDS);
   #runStats = new RunStats();
   #ghostTrail = new GhostTrail(GHOST_TRAIL);
@@ -55,6 +61,7 @@ export class Battle {
    * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
    *          onDrawCutSplit(count:number), onGhostBurst(at, radius:number), onCrimsonWave(from, to), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at),
+   *          onArrowLoosed(at), onArrowCut(at), onArrowBroke(at),
    *          onPlayerDefeated(stats:{wave:number, defeated:number, summary:string[]})}} events
    */
   constructor({ player, pool, input, cameraRig, random, powers, events }) {
@@ -78,6 +85,8 @@ export class Battle {
 
   get wave() { return this.#director.wave; }
   get defeated() { return this.#defeated; }
+  /** The archers' arrows (FlyingArrows), for drawing. */
+  get arrows() { return this.#arrows; }
 
   update(dt) {
     this.#collectAlive();
@@ -93,7 +102,9 @@ export class Battle {
     for (const enemy of this.#pool.all) {
       if (enemy.update(dt, this.#player, constrainToCourtyard)) this.#events.onPlayerHit(this.#player.position);
       if (enemy.takeSlam(this.#slamPoint)) this.#events.onEnemySlam(this.#slamPoint);
+      if (enemy.takeShot(this.#shot)) this.#loose(this.#shot);
     }
+    this.#resolveArrows(dt);
     this.#separateBodies();
 
     if (!this.#player.isAlive && !this.#defeatReported) {
@@ -172,6 +183,28 @@ export class Battle {
         if (Math.hypot(enemy.position.x - burst.x, enemy.position.z - burst.z) <= radius + enemy.radius) this.#hit(enemy);
       }
       this.#events.onGhostBurst(burst, radius);
+    }
+  }
+
+  #loose(shot) {
+    this.#arrows.fire(shot);
+    this.#events.onArrowLoosed(shot);
+  }
+
+  /** Arrows fly on: a wall breaks them, his slash cuts them, his body takes them (a dash lets them through). */
+  #resolveArrows(dt) {
+    for (const broken of this.#arrows.update(dt, arrowBlocked)) this.#events.onArrowBroke(broken);
+    const player = this.#player;
+    if (!player.isAlive) return;
+    for (const arrow of this.#arrows.all) {
+      if (!arrow.isFlying) continue;
+      if (player.cutsArrow(arrow)) {
+        this.#arrows.breakArrow(arrow);
+        this.#events.onArrowCut(arrow);
+      } else if (Math.hypot(arrow.x - player.position.x, arrow.z - player.position.z) <= ARROW_HITS_WITHIN && player.receiveHit()) {
+        this.#arrows.breakArrow(arrow);
+        this.#events.onPlayerHit(player.position);
+      }
     }
   }
 
