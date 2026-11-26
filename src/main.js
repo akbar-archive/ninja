@@ -28,10 +28,11 @@ import { Stains } from './render/Stains.js';
 import { QUALITY_LEVEL_COUNT } from './render/quality.js';
 import { SubSteps } from './rules/SubSteps.js';
 import { AutoQuality } from './rules/AutoQuality.js';
+import { Powers } from './rules/Powers.js';
 import { FrameStats } from './rules/FrameStats.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
-import { ENEMY_KINDS } from './rules/tuning.js';
+import { ENEMY_KINDS, POWERS } from './rules/tuning.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { FpsMeter } from './ui/FpsMeter.js';
@@ -137,6 +138,8 @@ const touch = new TouchControls(byId('touch'), new StickTracker());
 touch.show(isTouch);
 const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 const random = createRandom((Math.random() * 2 ** 32) >>> 0);
+// The run's powers, picked from cards after each wave; Game resets them at the start of every run.
+const powers = new Powers(POWERS);
 const autoQuality = new AutoQuality({ levelCount: QUALITY_LEVEL_COUNT, ...AUTO_QUALITY });
 
 // SeeThrough gives each occluder its own materials, so fine scenery is registered after it, with those copies.
@@ -173,7 +176,8 @@ const game = new Game({
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   autoQuality,
-  createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, events }),
+  powers,
+  createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, powers, events }),
 });
 
 const resize = () => game.resize({

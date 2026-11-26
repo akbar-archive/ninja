@@ -66,6 +66,7 @@ export class Game {
   #createBattle;
   #isTouch;
   #autoQuality;
+  #powers;
   #screenSize = null;
   #state = State.TITLE;
   #battle = null;
@@ -106,6 +107,7 @@ export class Game {
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
     this.#autoQuality = deps.autoQuality;
+    this.#powers = deps.powers;
 
     this.#player.place(START.x, START.z);
     this.#cameraRig.startIntro();
@@ -231,6 +233,9 @@ export class Game {
   #startRun() {
     this.#input.drain();
     this.#pool.releaseAll();
+    // Every run starts at base: no powers.
+    this.#powers.reset();
+    this.#player.retune(this.#powers.playerTuning(PLAYER));
     this.#player.place(START.x, START.z);
     this.#hitstop = 0;
     this.#slowMotionLeft = 0;
@@ -246,6 +251,7 @@ export class Game {
 
   #battleEvents() {
     return {
+      onWaveCleared: () => {},
       onWaveStart: (wave) => {
         this.#screens.showWaveBanner(wave);
         this.#audio.waveStart();
@@ -321,13 +327,15 @@ export class Game {
     this.#cameraRig.shake(SPLIT_EFFECT.shake);
     this.#cameraRig.punch(SPLIT_EFFECT.punch);
     this.#hitstop = Math.max(this.#hitstop, SPLIT_EFFECT.hitstop);
-    this.#slowMotionLeft = SLOW_MOTION.seconds;
+    this.#slowMotionLeft = this.#powers.slowMotionSeconds(SLOW_MOTION.seconds);
   }
 
   #onCombo(count) {
     this.#hitstop = HITSTOP.kill + HITSTOP.perCombo * Math.min(count - 1, HITSTOP.maxCombo);
     this.#cameraRig.punch(PUNCH.kill + PUNCH.perCombo * Math.min(count - 1, PUNCH.maxCombo));
     this.#combo.show(count);
+    // Focus: big chains slow time too, briefly.
+    if (this.#powers.slowsOnCombo(count)) this.#slowMotionLeft = Math.max(this.#slowMotionLeft, this.#powers.comboSlowSeconds);
     if (count < 2) return;
     this.#audio.combo(count);
   }

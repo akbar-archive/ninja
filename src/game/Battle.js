@@ -1,6 +1,6 @@
 import { constrainCircle, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
-import { comboEarnsHeart, drawCutEarnsHeart } from '../rules/heartRewards.js';
+import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
 import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
@@ -25,6 +25,7 @@ export class Battle {
   #input;
   #cameraRig;
   #random;
+  #powers;
   #events;
   #director;
   #defeated = 0;
@@ -41,23 +42,25 @@ export class Battle {
   #splitIn = 0;
 
   /**
-   * @param {{onWaveStart(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
+   * @param {import('../rules/Powers.js').Powers} powers the run's powers (Blood Edge heals on kills)
+   * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
    *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
    */
-  constructor({ player, pool, input, cameraRig, random, events }) {
+  constructor({ player, pool, input, cameraRig, random, powers, events }) {
     this.#player = player;
     this.#pool = pool;
     this.#input = input;
     this.#cameraRig = cameraRig;
     this.#random = random;
+    this.#powers = powers;
     this.#events = events;
     this.#director = new WaveDirector({
       random,
       events: {
         onWaveStart: (wave) => events.onWaveStart(wave),
-        // Clearing a wave no longer heals: hearts are earned (heartRewards.js).
-        onWaveCleared: () => {},
+        // Clearing a wave no longer heals (hearts are earned, heartRewards.js): it offers a power instead.
+        onWaveCleared: (wave) => events.onWaveCleared(wave),
         onSpawn: (kind, difficulty) => this.#spawn(kind, difficulty),
       },
     });
@@ -167,7 +170,7 @@ export class Battle {
     this.#defeated++;
     const chain = this.#combo.registerKill();
     this.#events.onCombo(chain);
-    if (comboEarnsHeart(chain)) this.#earnHeart();
+    if (comboEarnsHeart(chain) || killEarnsHeart(this.#random(), this.#powers.healChance)) this.#earnHeart();
   }
 
   #earnHeart() {
