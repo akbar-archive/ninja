@@ -88,9 +88,10 @@ export class Screens {
   /**
    * @param {{page: 'title'|'pause'|'over'|'settings'|'howTo', info: object|null, rows: string[],
    *          motion: 'open'|'forward'|'back'}} menu info: title {best}; over {stats, isNewBest, best}
-   * @param {{onChoose(row: string), onStep(row: string, delta: number)}} handlers
+   * @param {{onChoose(row: string), onStep(row: string, delta: number), onSelect(row: string)}} handlers
+   *   onSelect: the mouse moved onto a row, or a finger pressed a settings row
    */
-  showMenu({ page, info, rows, motion }, { onChoose, onStep }) {
+  showMenu({ page, info, rows, motion }, { onChoose, onStep, onSelect }) {
     const rowsHtml = rows.map((row) => (SETTING_ROWS.has(row) ? settingRow(row) : actionRow(row))).join('');
     this.#panel.innerHTML = `${this.#pageTop(page, info)}
       <div class="menu-rows">${rowsHtml}</div>
@@ -101,6 +102,13 @@ export class Screens {
         button.blur();
         onChoose(button.dataset.choose);
       });
+    }
+    for (const row of this.#panel.querySelectorAll('.menu-row')) {
+      // The highlight follows the mouse, so only one row ever looks selected.
+      row.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') onSelect(row.dataset.row);
+      });
+      if (!row.dataset.choose) row.addEventListener('pointerdown', () => onSelect(row.dataset.row));
     }
     for (const button of this.#panel.querySelectorAll('.menu-step')) {
       const row = button.closest('.menu-row').dataset.row;

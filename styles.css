@@ -181,7 +181,6 @@ html, body {
   /* The selected row's nudge is padding, not a transform: a transform fought the slide-in animation and jumped at its end. */
   transition: color 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, padding-left 160ms ease-out;
 }
-.menu-row:hover { color: var(--bone); }
 .menu-row:focus-visible { outline: none; }
 .menu-row.selected {
   color: var(--bone);

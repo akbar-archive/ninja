@@ -117,6 +117,35 @@ test('the Guide holds How to play and the Enemies, each a page of its own', () =
   assert.equal(menus.showcase, null);
 });
 
+test('clicking an enemy or the Volume row moves the highlight there, and the keys go on from it', () => {
+  const { menus, view, press } = setup();
+  menus.open('title', { best: null });
+  press({ rows: 1 });
+  press({ confirm: true });
+  press({ rows: 1 });
+  press({ confirm: true });
+  view.handlers.onChoose('boss');
+  assert.equal(view.shown.selected, 'boss');
+  press({ rows: 1 });
+  assert.equal(view.shown.selected, 'back');
+  press({ back: true });
+  press({ back: true });
+  press({ rows: 1 });
+  press({ confirm: true });
+  view.handlers.onChoose('volume');
+  assert.equal(view.shown.selected, 'volume');
+});
+
+test('the highlight follows the mouse onto a row, with a tick, and stays put on the same row', () => {
+  const { menus, view, sounds } = setup();
+  menus.open('title', { best: null });
+  view.handlers.onSelect('settings');
+  assert.equal(view.shown.selected, 'settings');
+  assert.deepEqual(sounds, ['move']);
+  view.handlers.onSelect('settings');
+  assert.deepEqual(sounds, ['move']);
+});
+
 test('Esc on the title does nothing; left or right on an action row changes nothing', () => {
   const { menus, view, changes, press } = setup();
   menus.open('title', { best: null });

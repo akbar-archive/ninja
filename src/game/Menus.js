@@ -89,9 +89,23 @@ export class Menus {
     this.#render();
   }
 
+  #select(row) {
+    const top = this.#top;
+    const index = PAGES[top.page].rows.indexOf(row);
+    if (index === top.selected) return;
+    top.selected = index;
+    this.#sound.move();
+    this.#render();
+  }
+
   #choose(row) {
     const top = this.#top;
-    top.selected = PAGES[top.page].rows.indexOf(row);
+    const index = PAGES[top.page].rows.indexOf(row);
+    // A click may land on another row than the selected one: the highlight moves there, as the keys go on from it.
+    if (index !== top.selected) {
+      top.selected = index;
+      this.#render();
+    }
     // Enter on Quality steps it, so the keyboard alone can change it; Enter on Volume does nothing.
     if (row === 'quality') return this.#step(row, 1);
     if (row === 'volume' || ENEMY_ROWS.has(row)) return;
@@ -126,6 +140,7 @@ export class Menus {
     this.#view.showMenu({ page, info, rows: PAGES[page].rows, motion }, {
       onChoose: (row) => this.#choose(row),
       onStep: (row, delta) => this.#step(row, delta),
+      onSelect: (row) => this.#select(row),
     });
     this.#render();
   }
