@@ -44,19 +44,31 @@ class ChopPose {
 
 /**
  * The archer: the bow arm (left) rises straight at the target, the string arm (right) comes up beside it and the torso
- * turns side-on while the string draws; the loose holds the pose as the string snaps back. The bow is upright in
- * the left hand.
+ * turns side-on while the string draws; the loose holds the pose as the string snaps back (Bow's springs).
+ * The bow is gripped in the left fist: at rest it hangs along the forearm and swings with the walk; as the arm rises
+ * to aim it stands upright, string toward the archer.
  */
 class ArcherPose {
   static #DRAW = Object.freeze({ bowArmPitch: -1.5, stringArmPitch: -1.3, spineTurn: 0.35 });
+  // The grip sits in the palm, this far past the wrist bone along the forearm.
+  static #GRIP_REACH = 0.07;
+  static #FORWARD = new THREE.Vector3(0, 0, 1);
   #bones;
   #body;
   #bow;
   #handAt = new THREE.Vector3();
+  #elbowAt = new THREE.Vector3();
+  #along = new THREE.Vector3();
+  #bowUp = new THREE.Vector3();
+  #bowFront = new THREE.Vector3();
+  #bowSide = new THREE.Vector3();
+  #basis = new THREE.Matrix4();
   poser;
 
   constructor({ rig, body, name, gear }) {
-    this.#bones = findBones(rig, { spine: 'Spine01', arm: 'RightArm', otherArm: 'LeftArm', bowHand: 'LeftHand' }, name);
+    this.#bones = findBones(rig, {
+      spine: 'Spine01', arm: 'RightArm', otherArm: 'LeftArm', bowForearm: 'LeftForeArm', bowHand: 'LeftHand',
+    }, name);
     this.#body = body;
     this.#bow = new Bow(gear);
     this.poser = new BonePoser(body, Object.values(this.#bones));
@@ -64,7 +76,7 @@ class ArcherPose {
   }
 
   /** @param {'none'|'windup'|'strike'} action */
-  pose(action, progress) {
+  pose(action, progress, dt) {
     const draw = ArcherPose.#DRAW;
     const aiming = action === 'windup' ? easeOutCubic(progress) : action === 'strike' ? 1 : 0;
     if (aiming > 0) {
@@ -72,8 +84,23 @@ class ArcherPose {
       this.poser.turn(this.#bones.arm, X_AXIS, draw.stringArmPitch * aiming);
       this.poser.turn(this.#bones.spine, Y_AXIS, draw.spineTurn * aiming);
     }
-    this.#bow.root.position.copy(bodyPointOf(this.#bones.bowHand, this.#body, this.#handAt));
-    this.#bow.setDraw(action === 'windup' ? aiming : 0);
+    this.#grip(aiming);
+    this.#bow.setDraw(action === 'windup' ? aiming : 0, dt);
+  }
+
+  /** @param {number} aiming 0 (hanging along the forearm) to 1 (upright, raised at the target) */
+  #grip(aiming) {
+    const hand = bodyPointOf(this.#bones.bowHand, this.#body, this.#handAt);
+    const elbow = bodyPointOf(this.#bones.bowForearm, this.#body, this.#elbowAt);
+    const along = this.#along.subVectors(hand, elbow).normalize();
+    this.#bow.root.position.copy(hand).addScaledVector(along, ArcherPose.#GRIP_REACH);
+    // Along the forearm, upper limb upward (a hanging arm's forearm points down: flipped, so the turn to upright
+    // never passes through zero).
+    const up = this.#bowUp.copy(along).multiplyScalar(along.y < 0 ? -1 : 1).lerp(Y_AXIS, aiming).normalize();
+    // Its belly faces the way he faces, square to the limbs.
+    const front = this.#bowFront.copy(ArcherPose.#FORWARD).addScaledVector(up, -up.dot(ArcherPose.#FORWARD)).normalize();
+    const side = this.#bowSide.crossVectors(up, front);
+    this.#bow.root.quaternion.setFromRotationMatrix(this.#basis.makeBasis(side, up, front));
   }
 }
 

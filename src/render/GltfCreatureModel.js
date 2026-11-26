@@ -95,7 +95,7 @@ export class GltfCreatureModel {
     this.#gait.update(dt, moveSpeed);
     this.#pose.poser.afterAnimation();
     this.#sway(dt, motion);
-    this.#pose.pose(action, progress);
+    this.#pose.pose(action, progress, dt);
   }
 
   #glow() {
