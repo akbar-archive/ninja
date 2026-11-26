@@ -178,7 +178,8 @@ export class Player {
   }
 
   #isSlashLive() {
-    if (this.#slashTime === null || !this.#slashHits) return false;
+    // A swing he fell in stays frozen mid-arc: it must not go on cutting.
+    if (!this.isAlive || this.#slashTime === null || !this.#slashHits) return false;
     const progress = this.#slashTime / this.#tuning.slashSeconds;
     const [start, end] = this.#tuning.strikeWindow;
     return progress >= start && progress <= end;

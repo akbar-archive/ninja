@@ -89,3 +89,17 @@ test('retuning back to base takes the extra hearts away', () => {
   assert.equal(player.health.max, 3);
   assert.equal(player.health.current, 3);
 });
+
+test('a fallen ninja\'s blade cuts nothing, even if he fell mid-swing', () => {
+  const { player } = createPlayer();
+  player.retune({ ...PLAYER, maxHealth: 1 });
+  player.place(0, 0);
+  const target = enemyAt(1);
+  player.update(STEP, SLASH, FREE);
+  // Into the strike window, where the blade is live.
+  for (let t = 0; t < PLAYER.slashSeconds * PLAYER.strikeWindow[0] + STEP; t += STEP) player.update(STEP, IDLE, FREE);
+  player.receiveHit();
+  player.update(STEP, IDLE, FREE);
+  assert.equal(player.isAlive, false);
+  assert.equal(player.tryStrike(target), false);
+});

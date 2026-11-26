@@ -297,7 +297,8 @@ export class Game {
 
   #battleEvents() {
     return {
-      onWaveCleared: () => { if (this.#powerPick.begin()) this.#state = State.PICKING; },
+      // A wave can still clear after he fell (a draw-cut line falling late): no cards over a dead ninja.
+      onWaveCleared: () => { if (this.#state === State.PLAYING && this.#powerPick.begin()) this.#state = State.PICKING; },
       onWaveStart: (wave) => {
         this.#screens.showWaveBanner(wave);
         this.#audio.waveStart();
