@@ -35,8 +35,8 @@ With k = wave / 5:
   - **Charge** (7 to 18 away, every 7 s): 1.0 s wind-up while a red mist line shows its path (aimed when the wind-up
     starts, so stepping off the line dodges it), then it rushes 16 units at 20/s, hitting him on contact; a wall ends
     it early. Then it is dazed for 1.6 s: the moment to punish it.
-  - **Summon** (any range, every 16 s, at most once while 4 or more summoned goblins live): 1.2 s roar with arms
-    raised, then 3 goblins burst from the ground around it.
+  - **Summon** (any range, every 16 s): 1.2 s roar with arms raised, then 3 goblins burst from the ground around it
+    (none while 12 enemies are alive).
 - Drama:
   - Arrival: a roar, a big ring and a shake; the wave banner says "Wave 5 · The Oni".
   - Hits on it: a short hit-stop and a flash, and the bar drops with a pale trail that catches up.
