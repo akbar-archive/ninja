@@ -1,10 +1,12 @@
 import { constrainCircle, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
+import { CrimsonWave } from '../rules/CrimsonWave.js';
+import { GhostTrail } from '../rules/GhostTrail.js';
 import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { RunStats, summaryLines } from '../rules/RunStats.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
-import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
+import { COMBO_WINDOW_SECONDS, CRIMSON_WAVE, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
 import { BOUNDS, OBSTACLES } from '../world/layout.js';
 
@@ -35,6 +37,11 @@ export class Battle {
   #slamPoint = { x: 0, y: 0, z: 0 };
   #combo = new Combo(COMBO_WINDOW_SECONDS);
   #runStats = new RunStats();
+  #ghostTrail = new GhostTrail(GHOST_TRAIL);
+  #crimsonWave = new CrimsonWave(CRIMSON_WAVE);
+  // Who the running Crimson Wave already cut (and who the draw-cut itself doomed), so each is cut once.
+  #waveStruck = new Set();
+  #waveDirection = { x: 0, z: 0 };
   #intent = {
     moveX: 0, moveZ: 0, slash: false, slashHeld: false, dash: false, run: false, aim: null,
   };
@@ -46,7 +53,7 @@ export class Battle {
   /**
    * @param {import('../rules/Powers.js').Powers} powers the run's powers (Blood Edge heals on kills)
    * @param {{onWaveStart(wave:number), onWaveCleared(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
-   *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
+   *          onDrawCutSplit(count:number), onGhostBurst(at, radius:number), onCrimsonWave(from, to), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at),
    *          onPlayerDefeated(stats:{wave:number, defeated:number, summary:string[]})}} events
    */
@@ -79,6 +86,8 @@ export class Battle {
     if (this.#player.isAlive) this.#runStats.update(dt);
     this.#updatePlayer(dt);
     this.#resolvePlayerStrikes();
+    this.#resolveGhosts(dt);
+    this.#resolveWave(dt);
     this.#resolveSplit(dt);
 
     for (const enemy of this.#pool.all) {
@@ -118,6 +127,47 @@ export class Battle {
     }
     this.#splitIn = splitDelaySeconds;
     this.#events.onDrawCut(cut);
+    this.#startWave(cut);
+  }
+
+  /** Crimson Wave: runs on from where he landed, the way he cut, past everyone the cut itself doomed. */
+  #startWave({ from, to }) {
+    const length = this.#powers.waveLength;
+    if (length === 0) return;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const distance = Math.hypot(dx, dz);
+    // A blink stopped at once by a wall has no direction of its own: the wave goes the way he faces.
+    this.#waveDirection.x = distance > 0 ? dx / distance : Math.sin(this.#player.facing);
+    this.#waveDirection.z = distance > 0 ? dz / distance : Math.cos(this.#player.facing);
+    this.#waveStruck.clear();
+    for (const { enemy } of this.#doomed) this.#waveStruck.add(enemy);
+    this.#crimsonWave.start(to, this.#waveDirection, length);
+  }
+
+  #resolveWave(dt) {
+    const segment = this.#crimsonWave.update(dt);
+    if (!segment || !this.#player.isAlive) return;
+    const reach = PLAYER.drawCut.halfWidth;
+    for (const enemy of this.#alive) {
+      if (this.#waveStruck.has(enemy) || distanceToSegment(enemy.position, segment.from, segment.to) > reach + enemy.radius) continue;
+      this.#waveStruck.add(enemy);
+      this.#hit(enemy);
+    }
+    this.#events.onCrimsonWave(segment.from, segment.to);
+  }
+
+  /** Ghost Trail: each ghost the dash left bursts into a ring that cuts whoever stands in it. */
+  #resolveGhosts(dt) {
+    const radius = this.#powers.ghostRadius;
+    if (radius === 0) return;
+    const player = this.#player;
+    for (const burst of this.#ghostTrail.update(dt, player.position, player.isDashing && player.isAlive)) {
+      for (const enemy of this.#alive) {
+        if (Math.hypot(enemy.position.x - burst.x, enemy.position.z - burst.z) <= radius + enemy.radius) this.#hit(enemy);
+      }
+      this.#events.onGhostBurst(burst, radius);
+    }
   }
 
   #resolveSplit(dt) {

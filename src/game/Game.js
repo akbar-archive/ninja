@@ -25,6 +25,9 @@ const CUT_EFFECT = Object.freeze({
   sparkBursts: 7, endRingRadius: 3, endRingStrength: 0.9, mistHeight: 1.0, mistColor: 0xd01810, mistDots: 520,
 });
 // The moment a draw-cut's line falls apart.
+// Ghost Trail's bursts ring the ground softly; Crimson Wave hangs red mist along its path as it runs.
+const GHOST_RING_STRENGTH = 0.7;
+const WAVE_MIST_DOTS_PER_UNIT = 60;
 const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, ringRadius: 6 });
 // The power pick after a wave: the village sinks into the stance's red gloom and crimson sparks gather into the
 // blade; the pick tears a big ring across the ground with sparks all round and punches the camera in.
@@ -308,6 +311,11 @@ export class Game {
       onDash: () => this.#audio.dash(),
       onDrawCut: (cut) => this.#onDrawCut(cut),
       onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
+      onGhostBurst: (at, radius) => this.#rings.burst(at, GHOST_RING_STRENGTH, radius),
+      onCrimsonWave: (from, to) => {
+        const dots = Math.max(1, Math.round(Math.hypot(to.x - from.x, to.z - from.z) * WAVE_MIST_DOTS_PER_UNIT));
+        this.#dust.mistAlong(from, to, CUT_EFFECT.mistHeight, CUT_EFFECT.mistColor, dots);
+      },
       onHeartEarned: () => this.#audio.heartEarned(),
       onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),
       onCombo: (count) => this.#onCombo(count),

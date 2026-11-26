@@ -157,5 +157,10 @@ export const POWERS = Object.freeze({
   }),
 });
 
+// Ghost Trail leaves a ghost every `spacing` units of a dash; each bursts as its afterimage fades.
+export const GHOST_TRAIL = Object.freeze({ spacing: 1, burstAfterSeconds: 0.3 });
+// Crimson Wave's speed, units per second: quick, but slow enough to watch it run.
+export const CRIMSON_WAVE = Object.freeze({ speed: 20 });
+
 // After each wave: how many cards are offered.
 export const CARDS_OFFERED = 3;
