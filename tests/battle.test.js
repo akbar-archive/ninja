@@ -43,10 +43,11 @@ function setup(...powerIds) {
   const enemies = [];
   const pool = { all: enemies, acquire: () => { throw new Error('no spawns in these tests'); } };
   const input = scriptedInput();
-  const seen = { ghostBursts: 0, kills: 0, playerHits: 0, arrowCuts: 0, wounds: 0 };
+  const seen = { ghostBursts: 0, kills: 0, playerHits: 0, arrowCuts: 0, wounds: 0, footsteps: [] };
   const events = new Proxy({}, {
     get: (_, name) => (...args) => {
       if (name === 'onGhostBurst') seen.ghostBursts++;
+      if (name === 'onFootstep') seen.footsteps.push(args[0]);
       if (name === 'onPlayerHit') seen.playerHits++;
       if (name === 'onArrowCut') seen.arrowCuts++;
       if (name === 'onEnemyHit' && args[1]) seen.kills++;
@@ -57,6 +58,20 @@ function setup(...powerIds) {
   return { battle, player, enemies, input, seen };
 }
 const run = (battle, seconds) => { for (let t = 0; t < seconds; t += STEP) battle.update(STEP); };
+
+test('walking sounds footsteps on the ground under him; standing still or dashing does not', () => {
+  const world = setup();
+  run(world.battle, 0.3);
+  assert.deepEqual(world.seen.footsteps, [], 'standing still');
+  world.input.moveAxis = () => ({ x: 0, y: 1 });
+  run(world.battle, 1.2);
+  assert.ok(world.seen.footsteps.length >= 4, `${world.seen.footsteps.length} steps`);
+  assert.ok(world.seen.footsteps.every((ground) => ground === 'stone'), 'the path and the plaza are stone');
+  const before = world.seen.footsteps.length;
+  world.input.dash = true;
+  run(world.battle, PLAYER.dash.seconds * 0.9);
+  assert.equal(world.seen.footsteps.length, before, 'no steps mid-dash');
+});
 
 /** Dashes, then puts a goblin beside the path, within a ghost's ring but clear of his body. */
 function dashPastAGoblin({ battle, player, enemies, input }) {

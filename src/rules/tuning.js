@@ -94,6 +94,10 @@ export const ENEMY_KINDS = Object.freeze({
 
 // The archer's arrow: slow enough to see and answer (he walks 5.5, runs 8.5), flat, breaking on walls. A slash cuts
 // it out of the air; a dash slips through it. It leaves the bow `muzzle` in front of the archer.
+// The ninja's footsteps: one every stepLength of ground (so running steps more often); a move longer than maxMove in
+// one update is the draw-cut's blink, not a stride.
+export const FOOTSTEPS = Object.freeze({ stepLength: 1.6, maxMove: 1 });
+
 export const ARROW = Object.freeze({ speed: 9, range: 20, radius: 0.25, capacity: 16, muzzle: 0.5 });
 
 // Enemies appear at a random open spot 12 to 20 from the ninja: from every side, but near enough that he fights

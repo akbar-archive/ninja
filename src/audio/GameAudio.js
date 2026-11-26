@@ -46,6 +46,26 @@ export class GameAudio {
     this.#synth.setLevel(this.#muted || this.#paused ? 0 : this.#volume);
   }
 
+  /** One step of the ninja's: soft, under everything else, and different on each ground. */
+  footstep(ground) {
+    const synth = this.#synth;
+    if (ground === 'grass') {
+      // A brush of blades: airy, high, slow to rise.
+      synth.noise({ filter: 'bandpass', from: 3800, to: 2200, q: 0.9, gain: 0.05, attack: 0.02, duration: 0.11 });
+    } else if (ground === 'wood') {
+      // A hollow knock on the planks.
+      synth.tone({ type: 'triangle', from: 210, to: 150, gain: 0.08, duration: 0.09 });
+      synth.noise({ filter: 'bandpass', from: 1100, to: 700, q: 2, gain: 0.04, duration: 0.04 });
+    } else if (ground === 'stone') {
+      // A dry, gritty scuff on flagstones and gravel.
+      synth.noise({ filter: 'bandpass', from: 2600, to: 1500, q: 1.8, gain: 0.06, attack: 0.003, duration: 0.06 });
+      synth.noise({ filter: 'highpass', from: 5000, to: 4000, gain: 0.02, duration: 0.03 });
+    } else {
+      // Packed earth: a dull, low pat.
+      synth.noise({ filter: 'lowpass', from: 600, to: 200, gain: 0.07, duration: 0.07 });
+    }
+  }
+
   /** The menu selection moves: a soft wooden tick. */
   menuMove() {
     this.#synth.tone({ type: 'triangle', from: 1400, to: 1100, gain: 0.05, duration: 0.05 });

@@ -2,14 +2,18 @@ import { constrainCircle, isBlocked, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
 import { CrimsonWave } from '../rules/CrimsonWave.js';
 import { FlyingArrows } from '../rules/FlyingArrows.js';
+import { Footsteps } from '../rules/Footsteps.js';
 import { GhostTrail } from '../rules/GhostTrail.js';
 import { comboEarnsHeart, drawCutEarnsHeart, killEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { RunStats, summaryLines } from '../rules/RunStats.js';
 import { Shockwave } from '../rules/Shockwave.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
-import { ARROW, BOSS, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, ENEMY_KINDS, GHOST_TRAIL, PLAYER, SPAWN } from '../rules/tuning.js';
+import {
+  ARROW, BOSS, COMBO_WINDOW_SECONDS, CRIMSON_WAVE, ENEMY_KINDS, FOOTSTEPS, GHOST_TRAIL, PLAYER, SPAWN,
+} from '../rules/tuning.js';
 import { WaveDirector } from '../rules/WaveDirector.js';
+import { groundUnder } from '../world/groundUnder.js';
 import { BOUNDS, OBSTACLES, STREAM } from '../world/layout.js';
 
 // Enemies share an overlap equally. Against the ninja they hold their ground: he stops against a body
@@ -36,6 +40,7 @@ const SHOCKWAVE_SHAPE = Object.freeze({
  */
 export class Battle {
   #player;
+  #footsteps = new Footsteps(FOOTSTEPS);
   #pool;
   #input;
   #cameraRig;
@@ -83,6 +88,7 @@ export class Battle {
    */
   constructor({ player, pool, input, cameraRig, random, powers, events }) {
     this.#player = player;
+    this.#footsteps.reset(player.position);
     this.#pool = pool;
     this.#input = input;
     this.#cameraRig = cameraRig;
@@ -143,6 +149,8 @@ export class Battle {
     if (cut) this.#doom(cut);
     else if (player.isSlashing && !wasSlashing) this.#events.onSlash();
     if (player.isDashing && !wasDashing) this.#events.onDash();
+    const { x, z } = player.position;
+    if (this.#footsteps.update(player.position, player.isAlive && !player.isDashing)) this.#events.onFootstep(groundUnder(x, z));
   }
 
   /** Everyone the draw-cut passed through freezes; they fall apart together a moment later. */

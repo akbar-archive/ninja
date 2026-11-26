@@ -7,6 +7,19 @@ const levelSynth = () => ({ level: 1, setLevel(level) { this.level = level; }, r
 /** Remembers only whether the master is silent. */
 const fakeSynth = () => ({ get muted() { return this.level === 0; }, ...levelSynth() });
 
+test('every ground has its own footstep', () => {
+  const played = [];
+  const synth = { ...levelSynth(), tone: (spec) => played.push({ tone: spec }), noise: (spec) => played.push({ noise: spec }) };
+  const audio = new GameAudio(synth);
+  const sounds = ['grass', 'wood', 'stone', 'earth'].map((ground) => {
+    played.length = 0;
+    audio.footstep(ground);
+    assert.ok(played.length > 0, ground);
+    return JSON.stringify(played);
+  });
+  assert.equal(new Set(sounds).size, 4);
+});
+
 test('pausing silences everything, the wind too, and resuming brings it back', () => {
   const synth = fakeSynth();
   const audio = new GameAudio(synth);

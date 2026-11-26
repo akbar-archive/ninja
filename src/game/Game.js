@@ -373,6 +373,7 @@ export class Game {
       },
       onSlash: () => this.#audio.slash(),
       onDash: () => this.#audio.dash(),
+      onFootstep: (ground) => this.#audio.footstep(ground),
       onDrawCut: (cut) => this.#onDrawCut(cut),
       onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
       onGhostBurst: (at, radius) => this.#rings.burst(at, GHOST_RING_STRENGTH, radius),
