@@ -211,17 +211,27 @@ html, body {
 .menu-label { flex: 1; }
 .menu-step {
   pointer-events: auto;
-  width: 46px;
+  width: 56px;
   height: 42px;
-  border: 1.5px solid currentColor;
-  border-radius: 6px;
+  border: none;
   background: transparent;
   color: inherit;
   font: 600 22px var(--font);
+  white-space: pre;
   cursor: pointer;
   touch-action: none;
+  transition: color 120ms ease-out;
 }
-.menu-step:hover, .menu-step:active { background: var(--bone); color: #000; }
+/* ASCII buttons: a bare < or >; hovered, brackets close in round it ([<]); pressed, it flashes bright. */
+.menu-step::before, .menu-step::after { color: transparent; transition: color 120ms ease-out; }
+.menu-step::before { content: '['; }
+.menu-step::after { content: ']'; }
+/* Mouse only: a tap would leave the brackets stuck on a phone. */
+@media (hover: hover) {
+  .menu-step:hover::before, .menu-step:hover::after { color: currentColor; }
+  .menu-step:hover { color: var(--bone); }
+}
+.menu-step:active { color: #fff; text-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
 .menu-value { min-width: 8em; text-align: center; font: 600 19px var(--font); letter-spacing: 1px; }
 .menu-keys { font: 15px var(--font); color: rgba(141, 138, 132, 0.85); white-space: pre; }
 .enemy-mark { display: inline-block; width: 1.4em; font: 700 26px var(--font); }
