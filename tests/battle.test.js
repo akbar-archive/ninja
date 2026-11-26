@@ -138,7 +138,7 @@ function smashingBoss(x, z) {
 
 test('the boss smash sends a shockwave that costs him a heart as it passes', () => {
   const world = setup();
-  world.enemies.push(smashingBoss(world.player.position.x + 4, world.player.position.z + 4));
+  world.enemies.push(smashingBoss(world.player.position.x + 2, world.player.position.z + 2));
   run(world.battle, 1.5);
   assert.equal(world.player.isAlive, false);
   assert.equal(world.seen.playerHits, 1);
@@ -146,7 +146,7 @@ test('the boss smash sends a shockwave that costs him a heart as it passes', () 
 
 test('dashing through the shockwave front escapes it', () => {
   const world = setup();
-  world.enemies.push(smashingBoss(world.player.position.x, world.player.position.z + 6));
+  world.enemies.push(smashingBoss(world.player.position.x, world.player.position.z + 3));
   world.input.dash = true;
   run(world.battle, 1.5);
   assert.equal(world.player.isAlive, true);

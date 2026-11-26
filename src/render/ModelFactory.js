@@ -16,7 +16,7 @@ const ENEMY_LOOKS = Object.freeze({
   // A skeleton warrior with a bow built in code.
   archer: Object.freeze({ name: 'Skeleton', height: 1.9, glow: 0.45, pose: 'archer' }),
   // The boss: a huge orc with a club built in code.
-  boss: Object.freeze({ name: 'Orc', height: 4.3, glow: 0.4, pose: 'boss' }),
+  boss: Object.freeze({ name: 'Orc', height: 3.5, glow: 0.4, pose: 'boss' }),
 });
 const NINJA_HEIGHT = 2.1;
 // Chunks of a cut body: its average texture colour, plus a darker shade of it.

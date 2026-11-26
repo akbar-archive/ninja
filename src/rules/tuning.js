@@ -46,7 +46,7 @@ const bossAttack = (minRange, maxRange, windupSeconds, activeSeconds, recoverSec
 export const BOSS = Object.freeze({
   // The first boss was too hard at 40 (the user): it starts at 24 and toughens with each boss wave, to a limit.
   hits: Object.freeze({ first: 24, perBossWave: 8, max: 56 }),
-  speed: 2.4, enragedSpeed: 3.0, radius: 1.2, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
+  speed: 2.4, enragedSpeed: 3.0, radius: 1.0, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
   // After each attack it walks this long before it may attack again (the user: it was too hard without a pause).
   restSeconds: 2,
   // A heavy step thuds every stride.
@@ -62,8 +62,8 @@ export const BOSS = Object.freeze({
     // A roar that raises goblins from the ground round it.
     summon: bossAttack(0, Infinity, 1.2, 0.3, 0.8, 16),
   }),
-  swipe: Object.freeze({ reach: 4.3, halfAngle: 1.3 }),
-  smash: Object.freeze({ ahead: 2.2, waveSpeed: 14, waveRadius: 6.5, waveBand: 0.8 }),
+  swipe: Object.freeze({ reach: 3.6, halfAngle: 1.3 }),
+  smash: Object.freeze({ ahead: 1.8, waveSpeed: 14, waveRadius: 4, waveBand: 0.8 }),
   charge: Object.freeze({ speed: 20, length: 16, contactMargin: 0.4, blockedShare: 0.5 }),
   summon: Object.freeze({ count: 3, radius: 3 }),
 });
