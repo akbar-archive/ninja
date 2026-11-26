@@ -44,7 +44,14 @@ Also:
 - [ ] Reuse goblin.glb: a bow built in code, its own tint, a draw-and-shoot pose (BonePoser).
 
 ## 4. Boss every 5 waves
-- [ ] Reuse troll.glb: much bigger, deep red, 2-3 telegraphed attack patterns, a health bar (ASCII, like the hearts).
+- [ ] Its own model (the user will download it): an **oni** (Japanese folklore demon: horns, tusks, red skin,
+      iron club). Later bosses: tengu, gashadokuro. Folklore yokai, never a real nation's people.
+- [ ] Rigged .glb with walk/run (same 24-bone rig as goblin/troll if possible); slim it with scripts/decimate-glb.mjs
+      to about 30k triangles; credits in assets/characters/README.md and the title screen.
+- [ ] About 5 units tall, an ASCII health bar with its name at the top of the screen.
+- [ ] Attacks, all telegraphed (glow + wind-up): ground smash (big ring, dash through it), a charge along a shown red
+      line, summoning a few goblins. A draw-cut through it does big damage.
+- [ ] Fallback if no good model: troll.glb, bigger, crimson, with code-built horns and a club.
 
 ## Later
 - [ ] Every enemy attack gets a clear warning glow (trolls have one, goblins don't).
@@ -56,5 +63,5 @@ Also:
 
 ## What the user provides
 - Phone test results: which phone, and the FPS number once the counter exists.
-- No new models needed: the archer and the boss reuse goblin.glb and troll.glb.
+- The oni boss model (.glb, rigged, CC BY), put in the project root, plus its Sketchfab link. The archer reuses goblin.glb.
 - The user wants every item on this list built.
