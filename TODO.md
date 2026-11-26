@@ -19,21 +19,22 @@ Stages: ✅ done · 🚧 in progress · ⏳ not started.
 Every run starts with no powers. After each wave, the game pauses and shows 3 random cards from the pool; the player
 picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has a base (no card) and levels
 I-III; Iron Will is the exception with I-II (hearts 3, max 5). Design: docs/superpowers/specs/2026-11-26-power-cards-design.md.
-- [ ] Only offer cards that can still level up: a maxed power never shows (e.g. Iron Will is gone once the player
+- [x] Only offer cards that can still level up: a maxed power never shows (e.g. Iron Will is gone once the player
       has 5 hearts). If fewer than 3 are left, show fewer; if none, skip the pick.
-- [ ] A card shows the name, the next level and one plain line, e.g. "Shadow Step II: dash 30% more often".
+- [x] A card shows the name, the next level and one plain line, e.g. "Shadow Step II: dash 30% more often".
       UI stays SIMPLE (big plain words, no decoration; see Visual rules in CLAUDE.md).
-- [ ] Pool, offer and level logic pure in rules/ with tests (seeded random); every number in tuning.js.
-- [ ] Each power gets its own visible effect where it fits (ASCII, red), so a pick feels big.
+- [x] Pool, offer and level logic pure in rules/ with tests (seeded random); every number in tuning.js.
+- [x] Each power gets its own visible effect where it fits (ASCII, red), so a pick feels big.
 
 The pool (the user wants all of them). Batch A (number changes, build first):
-- [ ] Long Reach: the slash reaches further each level.
-- [ ] Shadow Step: shorter dash cooldown; level 3 adds a second dash charge.
-- [ ] Swift Draw: shorter draw-cut cooldown and faster charge.
-- [ ] Long Cut: draw-cut blinks further (base 5 -> 7 -> 9 -> 11 units).
-- [ ] Iron Will: +1 max heart (and fills it). Hearts start at 3, max 5, so 2 levels; never offered at 5 hearts.
-- [ ] Blood Edge: a chance per kill to heal a heart, higher each level.
-- [ ] Focus: slow motion lasts longer; higher levels also trigger it on big combos.
+- [x] Long Reach: the slash reaches further each level.
+- [x] Shadow Step: shorter dash cooldown; level 3 adds a second dash charge.
+- [x] Swift Draw: shorter draw-cut cooldown and faster charge.
+- [x] Long Cut: draw-cut blinks further (base 5 -> 7 -> 9 -> 11 units).
+- [x] Iron Will: +1 max heart (and fills it). Hearts start at 3, max 5, so 2 levels; never offered at 5 hearts.
+- [x] Blood Edge: a chance per kill to heal a heart, higher each level.
+- [x] Focus: slow motion lasts longer; higher levels also trigger it on big combos.
+- Execution (weaker trolls) was removed: trolls stay 3 cuts, goblins 1.
 
 Batch B (new effects):
 - [ ] Twin Fang: a second, weaker echo slash follows each slash; stronger each level.
