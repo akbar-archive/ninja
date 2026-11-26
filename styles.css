@@ -259,11 +259,10 @@ html, body {
 .power-card-line { font-size: 18px; color: var(--ash); }
 .power-card.chosen { animation: card-chosen 250ms ease-out forwards; }
 .power-card.fading { opacity: 0; }
-/* The chosen card flares red-white once, then settles lit and pushed forward. */
+/* The chosen card eases once to lit and pushed forward: no overshoot (a pop read as a bounce). */
 @keyframes card-chosen {
-  0% { transform: none; }
-  20% { transform: translateX(16px) scale(1.06); border-left-color: #fff; text-shadow: 0 0 18px rgba(255, 60, 40, 0.95); }
-  100% { transform: translateX(12px) scale(1.03); border-left-color: var(--heart); text-shadow: 0 0 10px rgba(255, 60, 40, 0.5); }
+  from { transform: none; }
+  to { transform: translateX(12px); border-left-color: var(--heart); text-shadow: 0 0 10px rgba(255, 60, 40, 0.5); }
 }
 @media (max-height: 460px) {
   .power-pick { gap: 6px; }

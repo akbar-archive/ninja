@@ -35,7 +35,7 @@ const WAVE_MIST_DOTS_PER_UNIT = 60;
 const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, ringRadius: 6 });
 // The power pick after a wave: the village sinks into the stance's red gloom and crimson sparks gather into the
 // blade; the pick tears a big ring across the ground with sparks all round and punches the camera in.
-const PICK_EFFECT = Object.freeze({ gloom: 0.75, ringRadius: 7, sparkBursts: 8, punch: 0.2, shake: 0.35 });
+const PICK_EFFECT = Object.freeze({ gloom: 0.75, ringRadius: 7, sparkBursts: 8 });
 // The boss: it arrives roaring with a ring and a jolt; its steps shake the ground the nearer they fall; its smash
 // sends a red shockwave; its charge is shown as a red line of mist; every hit on it freezes the action a moment; and
 // its fall is the biggest moment of all: slow motion, the widest ring, a long shake and a deep boom.
@@ -272,8 +272,8 @@ export class Game {
       this.#sideways.z = Math.cos(angle);
       this.#sparks.burst(at, this.#sideways);
     }
-    this.#cameraRig.punch(PICK_EFFECT.punch);
-    this.#cameraRig.shake(PICK_EFFECT.shake);
+    // No punch or shake (the user found the jolt like a bounce): the camera only eases back in, from the pick on.
+    this.#cameraRig.setPaused(false);
     this.#audio.powerChosen();
   }
 
