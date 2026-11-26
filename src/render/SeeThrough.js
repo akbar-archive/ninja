@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { DETAIL_LAYER, FADED_FINE_LAYER, SEE_THROUGH_LAYER } from './AsciiRenderer.js';
 import { OccluderShape } from './OccluderShape.js';
-import { LeafFade } from './LeafFade.js';
 
 // Faded scenery keeps a little more than half its strength: you see through it, yet it is still there.
 const FADED_OPACITY = 0.28;
@@ -13,7 +12,7 @@ const WORLD_LAYER = 0;
 const AIM_HEIGHT = 1;
 // Scenery counts as in front only if the line of sight enters it at least this far before the figure. Shape cells
 // overhang the real surfaces a little, so without it a trunk just behind the ninja dimmed him as if he stood behind it.
-const IN_FRONT_BY = 0.8;
+const IN_FRONT_BY = 1.2;
 
 /**
  * Fades any building, tree or gate standing between the camera and the ninja or an enemy,
@@ -23,29 +22,20 @@ const IN_FRONT_BY = 0.8;
 export class SeeThrough {
   #camera;
   #entries;
-  #leaves = new LeafFade();
   #ray = new THREE.Ray();
   #target = new THREE.Vector3();
 
   /**
    * @param {THREE.Object3D[]} occluders static scenery, already placed in the scene
-   * @param {THREE.Object3D[]} leafy the occluders (trees, bamboo) that fade leaf by leaf, only where in front of someone
+   * @param {THREE.Object3D[]} fine the occluders drawn in fine letters (trees, bamboo), which blend differently
    */
-  constructor(camera, occluders, leafy) {
+  constructor(camera, occluders, fine) {
     this.#camera = camera;
-    this.#entries = occluders.map((root) => this.#entryFor(root, leafy.includes(root)));
+    this.#entries = occluders.map((root) => this.#entryFor(root, fine.includes(root)));
   }
 
-  #entryFor(root, leafy) {
-    const entry = { root, leafy, shape: new OccluderShape(root), materials: ownMaterials(root), opacity: 1, hiding: false };
-    if (leafy) {
-      this.#leaves.preparePieces(root);
-      entry.amount = { value: 0 };
-      for (const material of entry.materials) {
-        this.#leaves.fade(material, entry.amount, { fadedOpacity: FADED_OPACITY, inFrontBy: IN_FRONT_BY });
-      }
-    }
-    return entry;
+  #entryFor(root, fine) {
+    return { root, fine, shape: new OccluderShape(root), materials: ownMaterials(root), opacity: 1, hiding: false };
   }
 
   /**
@@ -54,10 +44,8 @@ export class SeeThrough {
    */
   update(dt, player, enemies) {
     for (const entry of this.#entries) entry.hiding = false;
-    this.#leaves.clear();
     player.setHidden(this.#markHiding(player.position));
     for (const enemy of enemies) if (enemy.isAlive) enemy.setHidden(this.#markHiding(enemy.position));
-    this.#leaves.finish();
     const blend = 1 - Math.exp(-FADE_RATE * dt);
     for (const entry of this.#entries) this.#fade(entry, blend);
   }
@@ -69,7 +57,6 @@ export class SeeThrough {
   #markHiding(position) {
     const eye = this.#camera.position;
     const target = this.#target.set(position.x, AIM_HEIGHT, position.z);
-    this.#leaves.add(target);
     const distance = eye.distanceTo(target);
     this.#ray.set(eye, target.sub(eye).normalize());
     let hidden = 0;
@@ -89,8 +76,7 @@ export class SeeThrough {
     if (Math.abs(goal - entry.opacity) < SETTLED) entry.opacity = goal;
     const solid = entry.opacity === 1;
     if (wasSolid !== solid) setSeeThrough(entry, !solid);
-    if (entry.leafy) entry.amount.value = (1 - entry.opacity) / (1 - FADED_OPACITY);
-    else for (const material of entry.materials) material.blendAlpha = entry.opacity;
+    for (const material of entry.materials) material.blendAlpha = entry.opacity;
   }
 }
 
@@ -119,16 +105,16 @@ const WORLD_FADE_BLENDING = Object.freeze({
   blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor,
 });
 
-// Leafy scenery (trees, bamboo) is drawn in the fine pass, where alpha means presence, and its alpha is its pieces'
-// fade (LeafFade): over an empty cell it leaves alpha = the hole's opacity, over a figure drawn there alpha stays 1
-// and the colours mix.
-const LEAFY_FADE_BLENDING = Object.freeze({
-  blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+// Fine scenery (trees, bamboo) is drawn in the fine pass, where alpha means presence, so alpha blends by the constant
+// too: over an empty cell it leaves alpha = opacity, over a figure drawn there alpha stays 1 and the colours mix.
+// (Fading leaf by leaf, or in a round hole, was tried and rejected: it looked glitchy.)
+const FINE_FADE_BLENDING = Object.freeze({
+  blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
+  blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusConstantAlphaFactor,
 });
 
-function setSeeThrough({ root, materials, leafy }, seeThrough) {
-  const blending = leafy ? LEAFY_FADE_BLENDING : WORLD_FADE_BLENDING;
+function setSeeThrough({ root, materials, fine }, seeThrough) {
+  const blending = fine ? FINE_FADE_BLENDING : WORLD_FADE_BLENDING;
   for (const material of materials) {
     material.transparent = seeThrough;
     material.blending = seeThrough ? THREE.CustomBlending : THREE.NormalBlending;
@@ -143,7 +129,7 @@ function setSeeThrough({ root, materials, leafy }, seeThrough) {
       object.userData.solidLayers = object.layers.mask;
       object.layers.disable(WORLD_LAYER);
       object.layers.enable(SEE_THROUGH_LAYER);
-      if (leafy) {
+      if (fine) {
         object.layers.disable(DETAIL_LAYER);
         object.layers.enable(FADED_FINE_LAYER);
       }
