@@ -37,7 +37,7 @@ export class Navigator {
     for (let i = 0; i < count; i++) {
       this.#links.push([]);
       for (let j = 0; j < i; j++) {
-        if (!this.#canSee(this.#nodes[i], this.#nodes[j])) continue;
+        if (!this.canSee(this.#nodes[i], this.#nodes[j])) continue;
         const length = distance(this.#nodes[i], this.#nodes[j]);
         this.#links[i].push({ to: j, length });
         this.#links[j].push({ to: i, length });
@@ -55,7 +55,7 @@ export class Navigator {
    * otherwise the first waypoint of the shortest route. With no route, the target (walk straight).
    */
   nextStep(from, to, out) {
-    if (this.#canSee(from, to)) return setPoint(out, to);
+    if (this.canSee(from, to)) return setPoint(out, to);
     const first = this.#firstWaypoint(from, to);
     return setPoint(out, first === -1 ? to : this.#nodes[first]);
   }
@@ -65,8 +65,8 @@ export class Navigator {
     const count = this.#nodes.length;
     const dist = this.#distance;
     for (let i = 0; i < count; i++) {
-      this.#fromSees[i] = this.#canSee(from, this.#nodes[i]) ? 1 : 0;
-      this.#toSees[i] = this.#canSee(this.#nodes[i], to) ? 1 : 0;
+      this.#fromSees[i] = this.canSee(from, this.#nodes[i]) ? 1 : 0;
+      this.#toSees[i] = this.canSee(this.#nodes[i], to) ? 1 : 0;
       dist[i] = this.#fromSees[i] ? distance(from, this.#nodes[i]) : Infinity;
       this.#previous[i] = -1;
       this.#done[i] = 0;
@@ -101,7 +101,8 @@ export class Navigator {
     return closest;
   }
 
-  #canSee(a, b) {
+  /** Whether a walker of this clearance standing at `a` sees `b` (no obstacle between). */
+  canSee(a, b) {
     for (const box of this.#sightBoxes) if (segmentHitsBox(a, b, box)) return false;
     return true;
   }

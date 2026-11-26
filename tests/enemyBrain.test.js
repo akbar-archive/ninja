@@ -56,3 +56,13 @@ test('rejects a non-positive tempo', () => {
   const brain = new EnemyBrain({ attackRange: 1, windupSeconds: 1, strikeSeconds: 1, recoverSeconds: 1 });
   assert.throws(() => brain.setTempo(0), RangeError);
 });
+
+test('with a minimum range it keeps approaching (backing off) while too close, and draws only in the band', () => {
+  const b = new EnemyBrain({ attackRange: 10, minRange: 4, windupSeconds: 0.5, strikeSeconds: 0.2, recoverSeconds: 0.4 });
+  b.update(0.1, 2);
+  assert.equal(b.state, 'approach');
+  b.update(0.1, 12);
+  assert.equal(b.state, 'approach');
+  b.update(0.1, 6);
+  assert.equal(b.state, 'windup');
+});

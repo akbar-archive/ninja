@@ -45,3 +45,10 @@ test('in the real village, an enemy south of the stream walks to a bridge, not i
   }
   assert.ok(Math.hypot(at.x - START.x, at.z - START.z) < 0.01, 'reached the plaza');
 });
+
+test('canSee tells whether a wall stands between two points', () => {
+  const wall = { minX: -1, maxX: 1, minZ: -5, maxZ: 5 };
+  const navigator = new Navigator({ obstacles: [wall], bounds: BOUNDS, clearance: 0.3 });
+  assert.equal(navigator.canSee({ x: -4, z: 0 }, { x: 4, z: 0 }), false);
+  assert.equal(navigator.canSee({ x: -4, z: 8 }, { x: 4, z: 8 }), true);
+});

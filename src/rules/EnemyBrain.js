@@ -8,17 +8,20 @@ const NEXT_STATE = { windup: State.STRIKE, strike: State.RECOVER, recover: State
  */
 export class EnemyBrain {
   #attackRange;
+  #minRange;
   #baseDurations;
   #durations;
   #state = State.APPROACH;
   #elapsed = 0;
   #strikeId = 0;
 
-  constructor({ attackRange, windupSeconds, strikeSeconds, recoverSeconds }) {
+  /** @param {{minRange?: number}} tuning minRange: closer than this it keeps moving (an archer backs off) */
+  constructor({ attackRange, minRange = 0, windupSeconds, strikeSeconds, recoverSeconds }) {
     for (const seconds of [windupSeconds, strikeSeconds, recoverSeconds]) {
       if (!(seconds > 0)) throw new RangeError(`attack phase durations must be positive, got ${seconds}`);
     }
     this.#attackRange = attackRange;
+    this.#minRange = minRange;
     this.#baseDurations = Object.freeze({ windup: windupSeconds, strike: strikeSeconds, recover: recoverSeconds });
     this.#durations = { ...this.#baseDurations };
   }
@@ -43,7 +46,7 @@ export class EnemyBrain {
     let remaining = dt;
     for (;;) {
       if (this.#state === State.APPROACH) {
-        if (distanceToTarget > this.#attackRange) return;
+        if (distanceToTarget > this.#attackRange || distanceToTarget < this.#minRange) return;
         this.#enter(State.WINDUP);
         continue;
       }

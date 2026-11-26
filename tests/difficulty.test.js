@@ -11,7 +11,7 @@ test('every level spans two waves with identical difficulty', () => {
 
 test('level 1 is three goblins at base pace', () => {
   assert.deepEqual(waveDifficulty(1), {
-    level: 1, goblins: 3, trolls: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
+    level: 1, goblins: 3, trolls: 0, archers: 0, speedScale: 1, attackTimeScale: 1, staggerSeconds: 0.9,
   });
 });
 
@@ -35,4 +35,9 @@ test('pace stops tightening at its limits so late waves stay fair', () => {
 
 test('rejects invalid waves', () => {
   for (const bad of [0, -1, 1.5, NaN]) assert.throws(() => waveDifficulty(bad), RangeError);
+});
+
+test('archers join from level 2, one more each level, at most 4', () => {
+  const archersAtLevel = (level) => waveDifficulty(level * 2).archers;
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map(archersAtLevel), [0, 1, 2, 3, 4, 4, 4]);
 });

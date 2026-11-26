@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { constrainCircle, pushApart } from '../src/rules/collision.js';
+import { constrainCircle, isBlocked, pushApart } from '../src/rules/collision.js';
 
 const bounds = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
 const box = { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
@@ -52,4 +52,10 @@ test('pushApart leaves circles that do not overlap', () => {
   const b = { x: 2, z: 0 };
   pushApart(a, b, 1.5, 0.5);
   assert.deepEqual([a, b], [{ x: 0, z: 0 }, { x: 2, z: 0 }]);
+});
+
+test('isBlocked: outside the bounds or inside a box', () => {
+  assert.equal(isBlocked({ x: 0, z: 0 }, bounds, [box]), true);
+  assert.equal(isBlocked({ x: 5, z: 5 }, bounds, [box]), false);
+  assert.equal(isBlocked({ x: 11, z: 0 }, bounds, [box]), true);
 });

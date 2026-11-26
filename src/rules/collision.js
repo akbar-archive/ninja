@@ -10,6 +10,12 @@ export function constrainCircle(point, radius, bounds, boxes) {
   for (const box of boxes) pushOutOfBox(point, radius, box);
 }
 
+/** True outside `bounds` or inside any box: where a flying arrow breaks. */
+export function isBlocked({ x, z }, bounds, boxes) {
+  if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return true;
+  return boxes.some((box) => x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ);
+}
+
 function pushOutOfBox(point, radius, box) {
   const nearestX = clamp(point.x, box.minX, box.maxX);
   const nearestZ = clamp(point.z, box.minZ, box.maxZ);

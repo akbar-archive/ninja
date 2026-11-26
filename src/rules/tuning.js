@@ -53,7 +53,18 @@ export const ENEMY_KINDS = Object.freeze({
     // Its two-handed smash shakes the ground where it lands.
     slams: true,
   }),
+  // Keeps its distance and shoots: walks in until it sees the ninja within range, backs off when he comes close,
+  // and draws its bow for a long, glowing second before it looses. One cut kills it.
+  archer: Object.freeze({
+    hits: 1, speed: 2.6, radius: 0.35, attackRange: 11, minRange: 4.5, reach: 0, halfAngle: 0,
+    windupSeconds: 1.0, strikeSeconds: 0.15, recoverSeconds: 1.4, lungeSpeed: 0,
+    shoots: true,
+  }),
 });
+
+// The archer's arrow: slow enough to see and answer (he walks 5.5, runs 8.5), flat, breaking on walls. A slash cuts
+// it out of the air; a dash slips through it. It leaves the bow `muzzle` in front of the archer.
+export const ARROW = Object.freeze({ speed: 9, range: 20, radius: 0.25, capacity: 16, muzzle: 0.5 });
 
 // Enemies appear on the village edge, preferably no farther than maxDistance from the ninja.
 export const SPAWN = Object.freeze({ minDistance: 10, maxDistance: 34, margin: 1 });

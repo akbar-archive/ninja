@@ -70,8 +70,8 @@ export class WaveDirector {
     this.#events.onWaveCleared(this.#wave);
   }
 
-  #shuffledQueue({ goblins, trolls }) {
-    const queue = [...Array(goblins).fill('goblin'), ...Array(trolls).fill('troll')];
+  #shuffledQueue({ goblins, trolls, archers = 0 }) {
+    const queue = [...Array(goblins).fill('goblin'), ...Array(trolls).fill('troll'), ...Array(archers).fill('archer')];
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(this.#random() * (i + 1));
       [queue[i], queue[j]] = [queue[j], queue[i]];
