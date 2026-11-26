@@ -56,7 +56,7 @@ test('it walks toward a far ninja with heavy steps', () => {
 });
 
 test('close by, its swipe lands once after the wind-up', () => {
-  const { boss, ninja } = arena({ ninjaZ: 3 });
+  const { boss, ninja } = arena({ ninjaZ: 3, tuning: readyAt('swipe') });
   moments(boss, ninja, BOSS.attacks.swipe.windupSeconds + BOSS.attacks.swipe.activeSeconds + 0.05);
   assert.equal(ninja.hits, 1);
 });

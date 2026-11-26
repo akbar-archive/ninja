@@ -44,23 +44,24 @@ export const COMBO_WINDOW_SECONDS = 2;
 const bossAttack = (minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds) =>
   Object.freeze({ minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds });
 export const BOSS = Object.freeze({
-  hits: 40, speed: 2.4, enragedSpeed: 3.0, radius: 1.4, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
+  hits: 40, speed: 2.4, enragedSpeed: 3.0, radius: 1.2, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
   // After each attack it walks this long before it may attack again (the user: it was too hard without a pause).
   restSeconds: 2,
   // A heavy step thuds every stride.
   strideLength: 2.2,
   attacks: Object.freeze({
-    // Its basic blow: a wide club sweep in front.
-    swipe: bossAttack(0, 4.2, 0.7, 0.25, 0.8, 0),
+    // A wide club sweep in front. Every attack has a cooldown and the ranges overlap, so which comes next is a
+    // real roll (the user found it too predictable when the swipe was always ready up close).
+    swipe: bossAttack(0, 3.8, 0.7, 0.25, 0.8, 2),
     // The club overhead, then a ring of force races out from the impact: dash through it.
-    smash: bossAttack(0, 5.5, 1.2, 0.3, 1.2, 5),
+    smash: bossAttack(0, 8, 1.2, 0.3, 1.2, 4),
     // Aimed when the wind-up starts (a red line shows it), then a rush; dazed after it.
-    charge: bossAttack(7, 18, 1.0, 0.8, 1.6, 7),
+    charge: bossAttack(5, 18, 1.0, 0.8, 1.6, 7),
     // A roar that raises goblins from the ground round it.
     summon: bossAttack(0, Infinity, 1.2, 0.3, 0.8, 16),
   }),
-  swipe: Object.freeze({ reach: 4.8, halfAngle: 1.3 }),
-  smash: Object.freeze({ ahead: 2.5, waveSpeed: 14, waveRadius: 6.5, waveBand: 0.8 }),
+  swipe: Object.freeze({ reach: 4.3, halfAngle: 1.3 }),
+  smash: Object.freeze({ ahead: 2.2, waveSpeed: 14, waveRadius: 6.5, waveBand: 0.8 }),
   charge: Object.freeze({ speed: 20, length: 16, contactMargin: 0.4, blockedShare: 0.5 }),
   summon: Object.freeze({ count: 3, radius: 3 }),
 });

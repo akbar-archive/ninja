@@ -7,7 +7,7 @@ const TEMPO_PHASES = new Set([State.WINDUP, State.RECOVER]);
 
 /**
  * When the boss walks and which attack it makes: from the ones whose range holds the ninja and whose cooldown is
- * over, a seeded roll picks one; then wind-up (telegraphed), the attack, a recovery, and a rest (it walks, attacking
+ * over, a seeded roll picks one, never the one it just made while another is ready; then wind-up (telegraphed), the attack, a recovery, and a rest (it walks, attacking
  * nothing) that gives him room to breathe. Every cooldown starts full, so it arrives walking.
  */
 export class BossBrain {
@@ -23,6 +23,7 @@ export class BossBrain {
   #enraged = false;
   #state = State.WALK;
   #attack = null;
+  #lastAttack = null;
   #elapsed = 0;
   #attackId = 0;
 
@@ -80,6 +81,7 @@ export class BossBrain {
   reset() {
     this.#enter(State.WALK);
     this.#restLeft = 0;
+    this.#lastAttack = null;
     this.#enraged = false;
     this.#fillCooldowns();
   }
@@ -95,9 +97,13 @@ export class BossBrain {
       if (this.#cooldowns[name] === 0 && distance >= minRange && distance <= maxRange) this.#ready.push(name);
     }
     if (this.#ready.length === 0) return;
+    // Variety: the last attack waits its turn while there is another to make.
+    const last = this.#ready.indexOf(this.#lastAttack);
+    if (last !== -1 && this.#ready.length > 1) this.#ready.splice(last, 1);
     const roll = Math.floor(this.#random() * this.#ready.length);
     this.#attack = this.#ready[Math.min(this.#ready.length - 1, roll)];
     this.#cooldowns[this.#attack] = this.#attacks[this.#attack].cooldownSeconds;
+    this.#lastAttack = this.#attack;
     this.#enter(State.WINDUP);
   }
 
