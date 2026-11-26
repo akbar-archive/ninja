@@ -38,6 +38,13 @@ test('each model is put in the scene once, so it is drawn', () => {
   assert.deepEqual(scene.added, [made[0].root]);
 });
 
+test('every enemy stands centred on the same spot, so switching big and small ones does not shift it', () => {
+  const { made, showcase } = setup();
+  for (const kind of ['goblin', 'troll', 'archer', 'boss']) showcase.update(0.1, kind, AT);
+  const spots = made.map((m) => m.root.position.x);
+  assert.ok(spots.every((x) => x === spots[0]), `at ${spots}`);
+});
+
 test('nothing chosen hides them all', () => {
   const { made, showcase } = setup();
   showcase.update(0.1, 'archer', AT);
