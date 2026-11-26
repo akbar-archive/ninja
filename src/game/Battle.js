@@ -162,14 +162,22 @@ export class Battle {
     return intent;
   }
 
+  /** The slash, plus the powers that cut on their own: Twin Fang's echo and Phantom Dash. */
   #resolvePlayerStrikes() {
+    const player = this.#player;
     for (const enemy of this.#alive) {
-      if (!this.#player.tryStrike(enemy)) continue;
-      const result = enemy.takeHit();
-      if (result === 'ignored') continue;
-      if (result === 'killed') this.#reportKill(enemy);
-      else this.#events.onEnemyHit(enemy, false);
+      if (player.tryStrike(enemy) || player.tryEchoStrike(enemy)) this.#hit(enemy);
+      if (!player.tryDashCut(enemy, this.#powers.dashCuts(enemy.kind))) continue;
+      if (this.#hit(enemy) && this.#powers.dashKillRefunds) player.refundDash();
     }
+  }
+
+  /** One ordinary hit. @returns {boolean} whether it killed */
+  #hit(enemy) {
+    const result = enemy.takeHit();
+    if (result === 'killed') this.#reportKill(enemy);
+    else if (result === 'hurt') this.#events.onEnemyHit(enemy, false);
+    return result === 'killed';
   }
 
   #reportKill(enemy) {

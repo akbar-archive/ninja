@@ -18,6 +18,9 @@ function fakeModel() {
     reach: null,
     setFacing() {}, setVisible() {}, setShade() {}, setBladeReady() {}, animate() {},
     setReach(reach) { this.reach = reach; },
+    echoReach: null, echoShown: false,
+    setEchoReach(reach) { this.echoReach = reach; },
+    showEcho(progress) { if (progress !== null) this.echoShown = true; },
   };
 }
 
@@ -102,4 +105,60 @@ test('a fallen ninja\'s blade cuts nothing, even if he fell mid-swing', () => {
   player.update(STEP, IDLE, FREE);
   assert.equal(player.isAlive, false);
   assert.equal(player.tryStrike(target), false);
+});
+
+/** Counts how many times the echo of one slash catches a target straight ahead at `z`. */
+function echoHits(player, z) {
+  const target = enemyAt(z);
+  let hits = 0;
+  player.update(STEP, SLASH, FREE);
+  for (let t = 0; t < 1; t += STEP) {
+    if (player.tryEchoStrike(target)) hits++;
+    player.update(STEP, IDLE, FREE);
+  }
+  return hits;
+}
+
+test('without Twin Fang there is no echo', () => {
+  const { player, model } = createPlayer();
+  assert.equal(echoHits(player, 1), 0);
+  assert.equal(model.echoShown, false);
+});
+
+test('Twin Fang echoes each slash once, at its share of the reach', () => {
+  const { player, model } = createPlayer();
+  player.retune(tuningWith('twinFang'));
+  const echoReach = PLAYER.reach * POWERS.twinFang.levels[0].echoReachShare;
+  assert.equal(model.echoReach, echoReach);
+  assert.equal(echoHits(player, echoReach - 0.1), 1);
+  assert.equal(model.echoShown, true);
+  assert.equal(echoHits(player, echoReach + 0.1), 0);
+});
+
+const touching = (player) => ({ position: { x: 0, z: player.radius + 0.3 }, radius: 0.35 });
+
+test('a dash cuts a touching enemy once when the power allows it', () => {
+  const { player } = createPlayer();
+  const enemy = touching(player);
+  assert.equal(player.tryDashCut(enemy, true), false);
+  player.update(STEP, DASH, FREE);
+  enemy.position.z = player.position.z + player.radius;
+  assert.equal(player.tryDashCut(enemy, false), false);
+  assert.equal(player.tryDashCut(enemy, true), true);
+  assert.equal(player.tryDashCut(enemy, true), false);
+});
+
+test('a dash does not cut what it does not touch', () => {
+  const { player } = createPlayer();
+  player.update(STEP, DASH, FREE);
+  assert.equal(player.tryDashCut({ position: { x: 5, z: 5 }, radius: 0.35 }, true), false);
+});
+
+test('a refunded dash can go again at once', () => {
+  const { player } = createPlayer();
+  player.update(STEP, DASH, FREE);
+  for (let t = 0; t < PLAYER.dash.seconds + STEP; t += STEP) player.update(STEP, IDLE, FREE);
+  player.refundDash();
+  player.update(STEP, DASH, FREE);
+  assert.equal(player.isDashing, true);
 });

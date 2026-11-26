@@ -18,6 +18,9 @@ export const PLAYER = Object.freeze({
   invulnerableSeconds: 1.0,
   // The Twin Fang power's echo slash reaches this share of the slash (0: no echo at base).
   echoReachShare: 0,
+  echoDelaySeconds: 0.12,
+  // Phantom Dash cuts an enemy whose body comes this close to his while dashing.
+  dashCutMargin: 0.3,
   // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
   dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55, charges: 1 }),
   // Iai draw-cut: hold slash to crouch into the stance, release to blink forward through a line of enemies,
