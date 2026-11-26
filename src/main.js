@@ -142,7 +142,9 @@ ascii.addDetail(drawCutLine.root);
 const chargeAura = new ChargeAura(scene);
 ascii.addDetail(chargeAura.root);
 const audio = new GameAudio(new Synth(new AudioContext()));
-// Browsers keep audio silent until the first gesture; the first key or tap starts it.
+// Sound starts at once on the title. Browsers usually keep a page silent until its first click, tap or key
+// (autoplay rules no page can lift); then the wind, already playing, is heard from that gesture on.
+audio.unlock();
 for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => audio.unlock(), { capture: true });
 const cameraRig = new CameraRig(camera);
 
