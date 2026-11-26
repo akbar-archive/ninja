@@ -36,8 +36,14 @@ export class KeyboardMouseInput {
   #pointer = null;
   // Clicks aim at the cursor; Space strikes the way the ninja faces (the cursor may sit anywhere, unseen).
   #aimWithMouse = false;
+  // Phones copy each tap into mouse events (a tap on Play, on the left, once aimed every later strike left).
+  // Pointer events come first and say what made them, so the mouse events that follow a touch are ignored.
+  #pointerIsMouse = true;
 
   constructor(target) {
+    for (const type of ['pointerdown', 'pointermove']) {
+      target.addEventListener(type, (event) => { this.#pointerIsMouse = event.pointerType === 'mouse'; }, { capture: true });
+    }
     target.addEventListener('keydown', (event) => this.#onKeyDown(event));
     target.addEventListener('keyup', (event) => this.#held.delete(event.code));
     target.addEventListener('blur', () => {
@@ -45,12 +51,13 @@ export class KeyboardMouseInput {
       this.#mouseHeld = false;
     });
     target.addEventListener('mousedown', (event) => {
-      if (event.button !== PRIMARY_BUTTON) return;
+      if (!this.#pointerIsMouse || event.button !== PRIMARY_BUTTON) return;
       this.#pending.add('slash');
       this.#mouseHeld = true;
       this.#aimWithMouse = true;
     });
     target.addEventListener('mousemove', (event) => {
+      if (!this.#pointerIsMouse) return;
       this.#pointer ??= { x: 0, y: 0 };
       this.#pointer.x = (event.clientX / target.innerWidth) * 2 - 1;
       this.#pointer.y = 1 - (event.clientY / target.innerHeight) * 2;
@@ -59,7 +66,7 @@ export class KeyboardMouseInput {
       if (event.button === PRIMARY_BUTTON) this.#mouseHeld = false;
     });
     target.addEventListener('mousedown', (event) => {
-      if (event.button === SECONDARY_BUTTON) this.#pending.add('dash');
+      if (this.#pointerIsMouse && event.button === SECONDARY_BUTTON) this.#pending.add('dash');
     });
     // Right click dashes, so it must not open the browser menu.
     target.addEventListener('contextmenu', (event) => event.preventDefault());

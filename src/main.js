@@ -16,6 +16,7 @@ import { CombinedInput } from './input/CombinedInput.js';
 import { KeyboardMouseInput } from './input/KeyboardMouseInput.js';
 import { StickTracker } from './input/StickTracker.js';
 import { TouchControls } from './input/TouchControls.js';
+import { PhoneFullscreen } from './ui/PhoneFullscreen.js';
 import { Afterimages } from './render/Afterimages.js';
 import { ArrowMeshes } from './render/ArrowMeshes.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
@@ -145,6 +146,11 @@ const cameraRig = new CameraRig(camera);
 
 const touch = new TouchControls(byId('touch'), new StickTracker());
 touch.show(isTouch);
+if (isTouch) {
+  // The address bar takes a band off the top of a phone's screen; the first tap goes fullscreen.
+  const fullscreen = new PhoneFullscreen(document, screen.orientation);
+  window.addEventListener('pointerdown', () => fullscreen.enter(), { capture: true });
+}
 const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 // The run's powers, picked from cards after each wave; Game resets them at the start of every run.
 const powers = new Powers(POWERS);
