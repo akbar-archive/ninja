@@ -205,9 +205,8 @@ html, body {
 .menu-step:hover, .menu-step:active { background: var(--bone); color: #000; }
 .menu-value { min-width: 8em; text-align: center; font: 600 19px var(--font); letter-spacing: 1px; }
 .menu-keys { font: 15px var(--font); color: rgba(141, 138, 132, 0.85); white-space: pre; }
-.enemy-line { display: flex; gap: 14px; align-items: baseline; font-size: 18px; color: var(--ash); }
-.enemy-line b { color: var(--bone); font-weight: 600; margin-right: 6px; }
-.enemy-mark { flex: none; width: 1.2em; font: 700 26px var(--font); text-align: center; }
+.enemy-mark { display: inline-block; width: 1.4em; font: 700 26px var(--font); }
+.enemy-detail { min-height: 2.6em; }
 .menu-rows > * { animation: panel-line-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .menu-rows > :nth-child(1) { animation-delay: 90ms; }
 .menu-rows > :nth-child(2) { animation-delay: 140ms; }

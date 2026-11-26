@@ -31,13 +31,14 @@ const COPY = Object.freeze({
   headings: {
     pause: 'Paused', over: 'You fell', settings: 'Settings', guide: 'Guide', howTo: 'How to play', enemies: 'Enemies',
   },
-  // The Enemies page: each foe's map letter (in its mini map colour), name and one plain line on how to beat it.
-  enemies: [
-    { mark: 'g', look: 'mm-goblin', name: 'Goblin', line: 'Small and quick. One cut fells it.' },
-    { mark: 'T', look: 'mm-troll', name: 'Troll', line: 'Huge and slow, three cuts. When it glows red, step away from its smash.' },
-    { mark: 'a', look: 'mm-archer', name: 'Archer', line: 'Keeps away and shoots glowing arrows. Slash them or dash through.' },
-    { mark: 'O', look: 'mm-boss', name: 'Orc Warlord', line: 'Every 5th wave. Swipes, smashes the ground, charges and calls goblins. Draw-cuts bite deep.' },
-  ],
+  // The Enemies page: each foe's row shows its map letter (in its mini map colour) and name; the selected one stands
+  // in the village (game/Showcase.js) with this line under the list.
+  enemies: {
+    goblin: { mark: 'g', look: 'mm-goblin', name: 'Goblin', line: 'Small and quick. One cut fells it.' },
+    troll: { mark: 'T', look: 'mm-troll', name: 'Troll', line: 'Huge and slow, three cuts. When it glows red, step away from its smash.' },
+    archer: { mark: 'a', look: 'mm-archer', name: 'Archer', line: 'Keeps away and shoots glowing arrows. Slash them or dash through.' },
+    boss: { mark: 'O', look: 'mm-boss', name: 'Orc Warlord', line: 'Every 5th wave. Swipes, smashes the ground, charges and calls goblins. Draw-cuts bite deep.' },
+  },
   rows: {
     play: 'Play', settings: 'Settings', resume: 'Resume', quit: 'Quit to title', playAgain: 'Play again',
     title: 'Back to title', guide: 'Guide', howTo: 'How to play', enemies: 'Enemies', back: 'Back', volume: 'Volume',
@@ -51,7 +52,7 @@ const COPY = Object.freeze({
     settings: '↑↓ choose   ←→ change   Esc back',
     guide: '↑↓ choose   Enter select   Esc back',
     howTo: 'Esc back',
-    enemies: 'Esc back',
+    enemies: '↑↓ look   Esc back',
   },
   rotate: 'Turn your phone sideways',
   // Required by the models' CC BY 4.0 licences (assets/katana/LICENSE.txt, assets/trees/LICENSE.txt).
@@ -118,6 +119,8 @@ export class Screens {
     if (volumeValue) volumeValue.textContent = `[${'#'.repeat(volume)}${'-'.repeat(volumeSteps - volume)}]`;
     const qualityValue = this.#panel.querySelector('[data-row="quality"] .menu-value');
     if (qualityValue) qualityValue.textContent = quality;
+    const enemyDetail = this.#panel.querySelector('.enemy-detail');
+    if (enemyDetail) enemyDetail.textContent = COPY.enemies[selected]?.line ?? '';
   }
 
   /** @param {boolean} boss a boss wave names its boss */
@@ -157,7 +160,7 @@ export class Screens {
   #pageBottom(page, info) {
     const keys = this.#device === 'desktop' ? `<p class="menu-keys">${COPY.keys[page]}</p>` : '';
     if (page === 'howTo') return `${COPY.controls[this.#device].map((line) => `<p class="note">${line}</p>`).join('')}${keys}`;
-    if (page === 'enemies') return `${COPY.enemies.map(enemyLine).join('')}${keys}`;
+    if (page === 'enemies') return `<p class="note enemy-detail"></p>${keys}`;
     if (page !== 'title') return keys;
     const best = info?.best ? `<p class="note">Best: ${describe(info.best)}</p>` : '';
     return `${best}${keys}<p class="credit">${COPY.credit}</p>`;
@@ -201,14 +204,15 @@ function repeatWhileHeld(button, step) {
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
 }
 
-const enemyLine = ({ mark, look, name, line }) => `
-  <p class="enemy-line"><span class="enemy-mark ${look}">${mark}</span><span><b>${name}</b> ${line}</span></p>`;
-
 /** A row that does something when chosen: one big button. */
-const actionRow = (row) => `
+const actionRow = (row) => {
+  const enemy = COPY.enemies[row];
+  const label = enemy ? `<span class="enemy-mark ${enemy.look}">${enemy.mark}</span>${enemy.name}` : COPY.rows[row];
+  return `
   <button type="button" class="menu-row" data-row="${row}" data-choose="${row}">
-    <span class="menu-label">${COPY.rows[row]}</span>
+    <span class="menu-label">${label}</span>
   </button>`;
+};
 
 /** A settings row: its name, then < value > buttons. */
 const settingRow = (row) => `

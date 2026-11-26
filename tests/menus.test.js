@@ -105,8 +105,16 @@ test('the Guide holds How to play and the Enemies, each a page of its own', () =
   press({ rows: 1 });
   press({ confirm: true });
   assert.equal(view.shown.page, 'enemies');
+  assert.deepEqual(view.shown.rows, ['goblin', 'troll', 'archer', 'boss', 'back']);
+  assert.equal(menus.showcase, 'goblin', 'the selected enemy is shown');
+  press({ rows: 3 });
+  assert.equal(menus.showcase, 'boss');
+  assert.equal(press({ confirm: true }), null, 'choosing an enemy does nothing more');
+  press({ rows: 1 });
+  assert.equal(menus.showcase, null, 'Back shows none');
   press({ back: true });
   assert.equal(view.shown.page, 'guide');
+  assert.equal(menus.showcase, null);
 });
 
 test('Esc on the title does nothing; left or right on an action row changes nothing', () => {

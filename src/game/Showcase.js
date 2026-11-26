@@ -1,0 +1,62 @@
+// How far to the right of the ninja (on screen) each enemy stands, so bigger bodies clear him and the menu.
+const OFFSET = Object.freeze({ goblin: 2.6, archer: 2.8, troll: 3.4, boss: 4.2 });
+// Its attack, shown over and over: a rest, a wind-up (the red glow rising), the strike.
+const CYCLE = Object.freeze({ rest: 2.2, windup: 0.9, strike: 0.35 });
+const CYCLE_SECONDS = CYCLE.rest + CYCLE.windup + CYCLE.strike;
+// It turns gently to show its sides, but mostly faces the viewer.
+const TURN = Object.freeze({ amplitude: 0.9, rate: 0.5 });
+const POSES = Object.freeze({
+  boss: Object.freeze({ windup: 'swipeWindup', strike: 'swipe' }),
+  other: Object.freeze({ windup: 'windup', strike: 'strike' }),
+});
+
+/**
+ * The Enemies page's showcase: the selected enemy stands beside the ninja in the village, the real model in the
+ * real ASCII, turning slowly and showing its attack. One model per kind, made the first time it is shown.
+ */
+export class Showcase {
+  #createModel;
+  #basis;
+  #models = new Map();
+  #shown = null;
+  #seconds = 0;
+
+  /** @param {{createModel(kind: string), basis(): {forward:{x,z}, right:{x,z}}}} deps basis: the camera's ground axes */
+  constructor({ createModel, basis }) {
+    this.#createModel = createModel;
+    this.#basis = basis;
+  }
+
+  /** @param {string|null} kind the enemy to show, or null for none  @param {{x:number, z:number}} anchor the ninja */
+  update(dt, kind, anchor) {
+    if (kind !== this.#shown) this.#switchTo(kind);
+    if (!kind) return;
+    this.#seconds += dt;
+    const model = this.#models.get(kind);
+    const { forward, right } = this.#basis();
+    model.root.position.set(anchor.x + right.x * OFFSET[kind], 0, anchor.z + right.z * OFFSET[kind]);
+    const towardViewer = Math.atan2(-forward.x, -forward.z);
+    model.setFacing(towardViewer + Math.sin(this.#seconds * TURN.rate) * TURN.amplitude);
+    const { action, progress, warning } = this.#phase(kind);
+    model.setWarning(warning);
+    model.animate(dt, 0, action, progress);
+  }
+
+  #switchTo(kind) {
+    this.#models.get(this.#shown)?.setVisible(false);
+    this.#shown = kind;
+    this.#seconds = 0;
+    if (!kind) return;
+    if (!this.#models.has(kind)) this.#models.set(kind, this.#createModel(kind));
+    this.#models.get(kind).setVisible(true);
+  }
+
+  #phase(kind) {
+    const poses = POSES[kind] ?? POSES.other;
+    const t = this.#seconds % CYCLE_SECONDS;
+    if (t < CYCLE.rest) return { action: 'none', progress: 0, warning: 0 };
+    const windup = (t - CYCLE.rest) / CYCLE.windup;
+    if (windup < 1) return { action: poses.windup, progress: windup, warning: windup };
+    return { action: poses.strike, progress: (t - CYCLE.rest - CYCLE.windup) / CYCLE.strike, warning: 1 };
+  }
+}

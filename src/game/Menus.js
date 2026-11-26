@@ -12,8 +12,10 @@ const PAGES = Object.freeze({
   settings: Object.freeze({ rows: Object.freeze(['volume', 'quality', 'back']) }),
   guide: Object.freeze({ rows: Object.freeze(['howTo', 'enemies', 'back']) }),
   howTo: Object.freeze({ rows: Object.freeze(['back']) }),
-  enemies: Object.freeze({ rows: Object.freeze(['back']) }),
+  enemies: Object.freeze({ rows: Object.freeze(['goblin', 'troll', 'archer', 'boss', 'back']) }),
 });
+// Rows on the Enemies page: selecting one shows that enemy (Game's Showcase); choosing it does nothing more.
+const ENEMY_ROWS = new Set(['goblin', 'troll', 'archer', 'boss']);
 const SUBPAGES = new Set(['settings', 'guide', 'howTo', 'enemies']);
 
 /**
@@ -71,6 +73,12 @@ export class Menus {
     return action;
   }
 
+  /** @returns {string|null} the enemy kind selected on the Enemies page, to stand in the village beside the menu */
+  get showcase() {
+    const row = this.#stack.length > 0 && this.#top.page === 'enemies' ? this.#selectedRow : null;
+    return ENEMY_ROWS.has(row) ? row : null;
+  }
+
   get #top() { return this.#stack.at(-1); }
   get #selectedRow() { return PAGES[this.#top.page].rows[this.#top.selected]; }
 
@@ -86,7 +94,7 @@ export class Menus {
     top.selected = PAGES[top.page].rows.indexOf(row);
     // Enter on Quality steps it, so the keyboard alone can change it; Enter on Volume does nothing.
     if (row === 'quality') return this.#step(row, 1);
-    if (row === 'volume') return;
+    if (row === 'volume' || ENEMY_ROWS.has(row)) return;
     this.#sound.select();
     if (row === 'back') return this.#back();
     if (SUBPAGES.has(row)) {

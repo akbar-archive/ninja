@@ -1,6 +1,7 @@
 import { ARROW_FLIGHT_HEIGHT } from '../render/ArrowMeshes.js';
 import { chooseQuality } from '../render/quality.js';
 import { isBossWave } from '../rules/difficulty.js';
+import { Showcase } from './Showcase.js';
 import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
 
@@ -92,6 +93,7 @@ export class Game {
   #autoQuality;
   #settings;
   #menus;
+  #showcase;
   #powers;
   #powerPick;
   #pickGloom = 0;
@@ -141,6 +143,9 @@ export class Game {
     this.#settings = deps.settings;
     this.#audio.setVolume(this.#settings.volumeShare);
     this.#menus = deps.createMenus((row) => this.#onSettingChanged(row));
+    this.#showcase = new Showcase({
+      createModel: (kind) => this.#factory.createEnemy(kind), basis: () => this.#cameraRig.groundBasis(),
+    });
     this.#powers = deps.powers;
     this.#powerPick = deps.createPowerPick({
       begin: () => this.#beginPick(),
@@ -199,6 +204,9 @@ export class Game {
     else this.#updateOver(dt);
     if (this.#battle) this.#arrowMeshes.show(this.#battle.arrows.all);
 
+    // The Enemies page shows the selected enemy beside him (only on the title and pause menus).
+    const browsing = this.#state === State.TITLE || this.#state === State.PAUSED;
+    this.#showcase.update(dt, browsing ? this.#menus.showcase : null, this.#player.position);
     this.#updateStance(dt);
     // A dash leaves fading copies of the ninja along its path.
     this.#afterimages.update(dt, this.#state === State.PLAYING && this.#player.isDashing);
