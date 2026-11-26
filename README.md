@@ -22,9 +22,9 @@ No install or build step is needed, and there are no npm dependencies. Three.js 
 | --- | --- | --- |
 | Move | WASD or arrow keys | Left stick |
 | Run | Hold Shift | Push the stick all the way |
-| Dash (dodge) | Tap Shift, or right-click | DASH button |
-| Slash | Left-click or Space | SLASH button |
-| Iai draw-cut | Hold slash, then let go | Hold SLASH, then let go |
+| Dash (dodge) | Tap Shift, or right-click | Arrow (dash) button |
+| Slash | Left-click or Space | Sword button |
+| Iai draw-cut | Hold slash, then let go | Hold the sword button, then let go |
 | Pause | Esc or P | |
 | Mute | M | |
 
@@ -47,13 +47,8 @@ How the code is organised (renderer, models, world, and the rules behind each de
 
 ## Credits
 
-3D models:
-
-- [Damascus Steel Katana](https://sketchfab.com/3d-models/damascus-steel-katana-8a5a61d8876d4e85b6b776af2565da88) by [AtaTan](https://sketchfab.com/AtaTan), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). This version was slimmed for the game: the scabbard was removed and the textures were reduced and turned grey.
-- [Ninja](https://grab3d.com/models/characters/ninja/) from grab3d
-- [Bridge Troll](https://grab3d.com/models/characters/troll/) from grab3d
-- [Goblin Tinkerer](https://grab3d.com/models/characters/goblin/) from grab3d
-
-The character models were reduced in detail for the game with `scripts/decimate-glb.mjs`.
+3D models: each folder lists its sources and licences in its own README:
+[characters](assets/characters/README.md), [katana](assets/katana/README.md) and [trees](assets/trees/README.md).
+The katana and the trees are CC BY 4.0, and the game credits their authors on its title screen.
 
 Built with [Three.js](https://threejs.org/).

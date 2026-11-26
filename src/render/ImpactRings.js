@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepGlyphStyleBeneath } from './keepGlyphStyleBeneath.js';
 
 const POOL_SIZE = 10;
 const LIFETIME = 0.32;
@@ -18,9 +19,9 @@ export class ImpactRings {
     // Unit-radius ring, scaled per hit; the hole grows with it, so the band stays thin.
     const geometry = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
     for (let i = 0; i < POOL_SIZE; i++) {
-      const material = new THREE.MeshBasicMaterial({
+      const material = keepGlyphStyleBeneath(new THREE.MeshBasicMaterial({
         color: COLOR, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-      });
+      }));
       const mesh = new THREE.Mesh(geometry, material);
       mesh.visible = false;
       scene.add(mesh);

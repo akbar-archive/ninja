@@ -78,6 +78,12 @@ export class GameAudio {
     this.#synth.tone({ type: 'sine', from: frequency * 1.5, gain: 0.07, duration: 0.25 });
   }
 
+  /** A bright rising chime: a heart won back. */
+  heartEarned() {
+    this.#synth.tone({ type: 'triangle', from: 660, to: 990, gain: 0.16, duration: 0.35 });
+    this.#synth.tone({ type: 'sine', from: 1320, gain: 0.06, duration: 0.5 });
+  }
+
   waveStart() {
     this.#drum();
     this.#synth.tone({ type: 'sine', from: 70, to: 40, gain: 0.6, duration: 0.9 });

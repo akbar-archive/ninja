@@ -13,6 +13,7 @@ export class Hud {
   #hearts;
   #wave;
   #shown = '';
+  #lastHearts = null;
 
   constructor({ root, hearts, wave }) {
     this.#root = root;
@@ -43,6 +44,11 @@ export class Hud {
         return heart;
       }));
     }
-    [...this.#hearts.children].forEach((heart, i) => { heart.className = `heart ${i < current ? 'full' : 'empty'}`; });
+    // A heart won back pops (not at the start of a run, when every heart refills at once).
+    const won = this.#lastHearts !== null && current === this.#lastHearts + 1 ? current - 1 : -1;
+    this.#lastHearts = current;
+    [...this.#hearts.children].forEach((heart, i) => {
+      heart.className = `heart ${i < current ? 'full' : 'empty'}${i === won ? ' won' : ''}`;
+    });
   }
 }

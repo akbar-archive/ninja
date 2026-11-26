@@ -21,7 +21,10 @@ const STANDING_STILL = Object.freeze({
 // The world slows while the ninja holds the iai stance.
 const STANCE_TIME_SCALE = 0.45;
 // The release tears sparks off both sides of the path, and the air cracks where he leaves and lands.
-const CUT_EFFECT = Object.freeze({ sparkBursts: 7, endRingRadius: 3, endRingStrength: 0.9 });
+// The draw-cut's path: sparks torn from both sides, rings at both ends, and a sheet of red mist left hanging.
+const CUT_EFFECT = Object.freeze({
+  sparkBursts: 7, endRingRadius: 3, endRingStrength: 0.9, mistHeight: 1.0, mistColor: 0xd01810, mistDots: 520,
+});
 // The moment a draw-cut's line falls apart.
 const SPLIT_EFFECT = Object.freeze({ shake: 0.6, punch: 0.18, hitstop: 0.14, ringRadius: 6 });
 const NO_CONSTRAINT = () => {};
@@ -40,6 +43,7 @@ export class Game {
   #pool;
   #sparks;
   #gibs;
+  #dust;
   #rings;
   #stains;
   #miniMap;
@@ -58,14 +62,13 @@ export class Game {
   #hud;
   #screens;
   #arrows;
-  #timestep;
+  #subSteps;
   #createBattle;
   #isTouch;
   #state = State.TITLE;
   #battle = null;
   #hitstop = 0;
   #slowMotionLeft = 0;
-  #clock = 0;
   #gameOverIn = 0;
   #gameOverShown = false;
   #stats = null;
@@ -80,6 +83,7 @@ export class Game {
     this.#pool = deps.pool;
     this.#sparks = deps.sparks;
     this.#gibs = deps.gibs;
+    this.#dust = deps.dust;
     this.#rings = deps.rings;
     this.#stains = deps.stains;
     this.#miniMap = deps.miniMap;
@@ -96,7 +100,7 @@ export class Game {
     this.#hud = deps.hud;
     this.#screens = deps.screens;
     this.#arrows = deps.arrows;
-    this.#timestep = deps.timestep;
+    this.#subSteps = deps.subSteps;
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
 
@@ -114,13 +118,13 @@ export class Game {
   pause() {
     if (this.#state !== State.PLAYING) return;
     this.#state = State.PAUSED;
+    this.#cameraRig.setPaused(true);
     this.#input.drain();
     this.#arrows.hideAll();
     this.#screens.showPause();
   }
 
   frame(dt) {
-    this.#clock += dt;
     const zoom = this.#input.consumeZoom();
     if (zoom !== 0) this.#cameraRig.zoom(zoom);
     if (this.#input.consumeMute()) this.#audio.toggleMute();
@@ -134,11 +138,11 @@ export class Game {
     // A dash leaves fading copies of the ninja along its path.
     this.#afterimages.update(dt, this.#state === State.PLAYING && this.#player.isDashing);
     // The world keeps moving on every screen, paused included: wind does not wait.
-    this.#scenery.update(dt);
+    this.#scenery.update(dt, this.#player, this.#pool.all);
     this.#cameraRig.update(dt, this.#player.position);
     this.#seeThrough.update(dt, this.#player, this.#pool.all);
     this.#hud.render(this.#player.health, this.#battle?.wave ?? 0);
-    this.#ascii.render(this.#scene, this.#camera, this.#clock);
+    this.#ascii.render(this.#scene, this.#camera);
   }
 
   /** While the iai charges, the night darkens and a line of light shows where the cut will go. */
@@ -169,7 +173,7 @@ export class Game {
   #updatePaused() {
     if (!this.#input.consumeStart()) return;
     this.#input.drain();
-    this.#timestep.reset();
+    this.#cameraRig.setPaused(false);
     this.#state = State.PLAYING;
     this.#screens.hide();
   }
@@ -192,11 +196,12 @@ export class Game {
   }
 
   #simulate(dt) {
-    const step = this.#timestep.stepSeconds;
     this.#slowMotionLeft = Math.max(0, this.#slowMotionLeft - dt);
     const slowMotion = this.#slowMotionLeft > 0 ? SLOW_MOTION.scale : 1;
-    const scaled = dt * slowMotion * (this.#player.isCharging ? STANCE_TIME_SCALE : 1);
-    for (let steps = this.#timestep.advance(scaled); steps > 0; steps--) {
+    const subSteps = this.#subSteps;
+    subSteps.split(dt * slowMotion * (this.#player.isCharging ? STANCE_TIME_SCALE : 1));
+    const step = subSteps.stepSeconds;
+    for (let steps = subSteps.count; steps > 0; steps--) {
       if (this.#hitstop > 0) {
         this.#hitstop -= step;
         continue;
@@ -204,6 +209,7 @@ export class Game {
       this.#battle.update(step);
       this.#sparks.update(step);
       this.#gibs.update(step);
+      this.#dust.update(step);
       this.#rings.update(step);
       this.#stains.update(step);
     }
@@ -213,7 +219,6 @@ export class Game {
     this.#input.drain();
     this.#pool.releaseAll();
     this.#player.place(START.x, START.z);
-    this.#timestep.reset();
     this.#hitstop = 0;
     this.#slowMotionLeft = 0;
     this.#gameOverShown = false;
@@ -238,6 +243,7 @@ export class Game {
       onDash: () => this.#audio.dash(),
       onDrawCut: (cut) => this.#onDrawCut(cut),
       onDrawCutSplit: (fallen) => this.#onDrawCutSplit(fallen),
+      onHeartEarned: () => this.#audio.heartEarned(),
       onEnemyHit: (enemy, killed) => this.#onEnemyHit(enemy, killed),
       onCombo: (count) => this.#onCombo(count),
       onPlayerHit: (position) => {
@@ -276,6 +282,7 @@ export class Game {
   #onDrawCut(cut) {
     const { from, to } = cut;
     this.#drawCutLine.streak(cut);
+    this.#dust.mistAlong(from, to, CUT_EFFECT.mistHeight, CUT_EFFECT.mistColor, CUT_EFFECT.mistDots);
     this.#audio.drawCut();
     this.#rings.burst(from, CUT_EFFECT.endRingStrength, CUT_EFFECT.endRingRadius);
     this.#rings.burst(to, CUT_EFFECT.endRingStrength, CUT_EFFECT.endRingRadius);

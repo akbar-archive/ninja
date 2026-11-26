@@ -6,19 +6,19 @@ const COPY = Object.freeze({
   title: 'ASCII Ninja',
   play: { touch: 'Tap to play', desktop: 'Press any key to play' },
   controls: {
-    touch: 'Left thumb to move. SLASH to strike. DASH to dodge.',
+    touch: 'Left thumb to move. Sword button to strike. Arrow button to dodge.',
     desktop: 'WASD to move. Click to slash. Shift to dash, hold to run.',
   },
   // Shown once, the first time a run reaches the wave that introduces it (game/Hints.js).
   hints: {
     drawCut: {
-      touch: 'Hold SLASH, then let go: a draw-cut through a whole line.',
+      touch: 'Hold the sword button, then let go: a draw-cut through a whole line.',
       desktop: 'Hold the click, then let go: a draw-cut through a whole line.',
     },
   },
   rotate: 'Turn your phone sideways',
-  // Required by the katana model's CC BY 4.0 licence (assets/katana/LICENSE.txt).
-  credit: 'Katana model by AtaTan (CC BY 4.0)',
+  // Required by the models' CC BY 4.0 licences (assets/katana/LICENSE.txt, assets/trees/LICENSE.txt).
+  credit: 'Models (CC BY 4.0): katana by AtaTan; cherry trees by Jagobo',
 });
 
 /**

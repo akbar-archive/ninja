@@ -3,17 +3,21 @@ import { Drift } from '../render/Drift.js';
 import { buildBridges, buildHall, buildHouse, buildPagoda, buildStoneLanterns, buildTorii, buildWell } from './buildings.js';
 import { BRIDGES, HALL, HOUSES, PLAZA, STONE_LANTERNS, STREAM, TREES } from './layout.js';
 import { COLORS, createMaterials } from './materials.js';
-import { buildBamboo, buildBoundaryFence, buildGrassField, buildGround, buildStream } from './nature.js';
-import { SwayingTree } from './SwayingTree.js';
-import { TREE_DESIGNS } from './treeDesigns.js';
+import { buildBamboo, buildBoundaryFence, buildGardenStones, buildGrassField, buildGround, buildStream } from './nature.js';
+import { plantGrass } from './GrassField.js';
+import { createRandom } from '../rules/random.js';
+import { BodyField } from './BendingCover.js';
+import { GltfTree } from './GltfTree.js';
+import { SAKURA_KINDS } from './sakura.js';
 
 const SHADOW_MAP_SIZE = 2048;
 // Wide enough for the whole village, so shadows never pop in at the edges.
 const SHADOW_HALF_EXTENT = 60;
 const WIND = Object.freeze({ strength: 0.55, gustEvery: 7 });
-const WATER_FLOW_PER_SECOND = 0.04;
-// How dark the night gets at the peak of the iai stance, and how quickly it follows.
-const GLOOM = Object.freeze({ depth: 0.65, rate: 8 });
+const TREE_SEED = 2718;
+// How dark the night gets at the peak of the iai stance, how red its light turns, and how quickly it follows.
+const GLOOM = Object.freeze({ depth: 0.65, redden: 0.75, rate: 8 });
+const BLOOD_LIGHT = new THREE.Color(0xff2414);
 
 /**
  * Builds the moonlit village described by `layout.js` and keeps it alive:
@@ -23,15 +27,22 @@ export class Village {
   #scene;
   #materials;
   #trees;
+  #bodies = new BodyField();
   #drifts;
   #wind = { x: 0, z: 0 };
   #occluders;
+  #fineScenery;
   #lights = [];
   #gloom = 0;
   #targetGloom = 0;
   #time = 0;
 
-  constructor(scene, { shadows }) {
+  /**
+   * @param {{shadows: boolean, sakura: Object<string, THREE.Object3D|null>}} options sakura: the loaded tree scenes
+   *   by SAKURA_MODELS name (null where one failed to load: its spots stay empty); bamboo: the loaded bamboo
+   *   clump (null: the groves are bare culms only)
+   */
+  constructor(scene, { shadows, sakura, bamboo }) {
     this.#scene = scene;
     const materials = createMaterials();
     this.#materials = materials;
@@ -40,22 +51,26 @@ export class Village {
     buildGround(scene, materials);
     buildStream(scene, materials);
     buildGrassField(scene, materials);
-    const groves = buildBamboo(scene, materials);
+    plantGrass(scene, this.#bodies);
+    const groves = buildBamboo(scene, materials, bamboo, this.#bodies);
     buildBoundaryFence(scene, materials);
     const hall = buildHall(scene, materials);
     const pagoda = buildPagoda(scene, materials);
     const houses = HOUSES.map((house) => buildHouse(scene, materials, house));
-    buildWell(scene, materials);
+    const well = buildWell(scene, materials);
     buildBridges(scene, materials);
     const torii = buildTorii(scene, materials);
-    buildStoneLanterns(scene, materials, STONE_LANTERNS);
+    const lanterns = buildStoneLanterns(scene, materials, STONE_LANTERNS);
+    buildGardenStones(scene, materials);
 
-    this.#trees = TREES.map((spot, i) => new SwayingTree(scene, spot, {
-      trunk: materials.trunk, foliage: materials[spot.kind],
-    }, TREE_DESIGNS[spot.kind], i * 2.4));
+    this.#trees = this.#plantTrees(sakura);
     this.#drifts = this.#createDrifts();
-    this.#occluders = [hall, pagoda, ...houses, torii, ...groves, ...this.#trees.map((tree) => tree.root)];
+    this.#fineScenery = [...groves, ...this.#trees.map((tree) => tree.root)];
+    this.#occluders = [hall, pagoda, ...houses, torii, well, ...lanterns, ...this.#fineScenery];
   }
+
+  /** Trees and bamboo: drawn in fine letters, so they read apart from the coarse ground and walls. */
+  get fineScenery() { return this.#fineScenery; }
 
   /** Everything tall enough to hide a figure, so it can turn see-through (render/SeeThrough.js). */
   get occluders() { return this.#occluders; }
@@ -65,7 +80,10 @@ export class Village {
     this.#targetGloom = amount;
   }
 
-  update(dt) {
+  /**
+   * @param {{position, radius}} player and the enemies (with isAlive) part the grass as they walk through it
+   */
+  update(dt, player, enemies) {
     this.#time += dt;
     this.#updateGloom(dt);
     const t = this.#time;
@@ -75,8 +93,9 @@ export class Village {
     this.#wind.x = strength;
     this.#wind.z = strength * 0.35 * Math.sin(t * 0.4);
     for (const tree of this.#trees) tree.update(dt, t, this.#wind);
+    this.#bodies.update(t, this.#wind, player, enemies);
     for (const drift of this.#drifts) drift.update(dt);
-    this.#materials.water.map.offset.x += WATER_FLOW_PER_SECOND * dt;
+    this.#materials.waterSurface.update(t);
   }
 
   #updateGloom(dt) {
@@ -84,18 +103,35 @@ export class Village {
     this.#gloom += (this.#targetGloom - this.#gloom) * (1 - Math.exp(-GLOOM.rate * dt));
     if (Math.abs(this.#gloom - this.#targetGloom) < 0.005) this.#gloom = this.#targetGloom;
     const level = 1 - GLOOM.depth * this.#gloom;
-    for (const { light, intensity } of this.#lights) light.intensity = intensity * level;
+    for (const { light, intensity, color, groundColor } of this.#lights) {
+      light.intensity = intensity * level;
+      light.color.copy(color).lerp(BLOOD_LIGHT, GLOOM.redden * this.#gloom);
+      light.groundColor?.copy(groundColor).lerp(BLOOD_LIGHT, GLOOM.redden * this.#gloom);
+    }
+  }
+
+  /**
+   * A sakura at every spot: each kind's models taken in turn, each copy at its own height and turned its own way
+   * (seeded, so the village is the same every visit), so the repeats do not show.
+   */
+  #plantTrees(sakura) {
+    const random = createRandom(TREE_SEED);
+    const planted = Object.fromEntries(Object.keys(SAKURA_KINDS).map((kind) => [kind, 0]));
+    const trees = [];
+    for (const spot of TREES) {
+      const { models, minHeight, maxHeight } = SAKURA_KINDS[spot.kind];
+      const model = sakura[models[planted[spot.kind]++ % models.length]];
+      const height = minHeight + random() * (maxHeight - minHeight);
+      const turn = random() * Math.PI * 2;
+      if (model) trees.push(new GltfTree(this.#scene, model, spot, { height, turn }));
+    }
+    return trees;
   }
 
   #createDrifts() {
-    const emittersOf = (kind) => TREES.filter((tree) => tree.kind === kind).map(({ x, z }) => ({ x, y: 4, z }));
-    const leaves = new Drift(this.#scene, {
-      count: 40, color: COLORS.leaf, size: 0.16, lifetime: 6,
-      emitters: emittersOf('pine'), spread: 3, rise: -0.45, flutter: 0.9, wind: 0.8,
-    });
     const petals = new Drift(this.#scene, {
-      count: 50, color: COLORS.petal, size: 0.13, lifetime: 7,
-      emitters: emittersOf('cherry'), spread: 3.5, rise: -0.35, flutter: 1.1, wind: 0.9,
+      count: 90, color: COLORS.petal, size: 0.13, lifetime: 7,
+      emitters: TREES.map(({ x, z }) => ({ x, y: 4, z })), spread: 3.5, rise: -0.35, flutter: 1.1, wind: 0.9,
     });
     const embers = new Drift(this.#scene, {
       count: 40, color: COLORS.ember, size: 0.1, lifetime: 3.2,
@@ -103,25 +139,21 @@ export class Village {
         ...HALL.pillarXs.map((x) => ({ x, y: 1.4, z: HALL.centerZ + HALL.depth / 2 + HALL.porchDepth }))],
       spread: 0.5, rise: 0.55, flutter: 0.35, wind: 0.25,
     });
-    const mapleLeaves = new Drift(this.#scene, {
-      count: 40, color: COLORS.mapleLeaf, size: 0.15, lifetime: 6,
-      emitters: emittersOf('maple'), spread: 2.5, rise: -0.4, flutter: 1.0, wind: 0.85,
-    });
-    return [leaves, petals, embers, mapleLeaves];
+    return [petals, embers];
   }
 
   // Lights shine on every layer, so figures drawn in their own passes are lit like the world.
   #addLight(light) {
     light.layers.enableAll();
     this.#scene.add(light);
-    this.#lights.push({ light, intensity: light.intensity });
+    this.#lights.push({ light, intensity: light.intensity, color: light.color.clone(), groundColor: light.groundColor?.clone() });
     return light;
   }
 
   #addLights(shadows) {
-    this.#addLight(new THREE.HemisphereLight(0x6a70a0, 0x1a1828, 2.1));
+    this.#addLight(new THREE.HemisphereLight(0x8a90b0, 0x2a2018, 2.1));
 
-    const moon = new THREE.DirectionalLight(0x9aa4d8, 2.2);
+    const moon = new THREE.DirectionalLight(0xb8bcd8, 2.2);
     moon.position.set(-18, 32, 20);
     if (shadows) {
       moon.castShadow = true;

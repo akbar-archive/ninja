@@ -1,4 +1,4 @@
-// The cell size is the figures' fine glyph; world glyphs are WORLD_CELL_FACTOR times larger.
+// The cell size is the figures' fine glyph; world glyphs are larger, by a factor that depends on the surface (glyphStyles.js).
 // Every screen shows about this many fine rows on its short side, whatever its size, density or zoom.
 const TARGET_ROWS = 270;
 // Below this a glyph is no longer a letter, just a dot.

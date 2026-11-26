@@ -63,13 +63,14 @@ export class Enemy {
     this.#slammedStrikeId = this.#brain.strikeId;
     this.#heldFor = 0;
     this.#life++;
-    this.#model.setShade(false);
+    this.#model.setShade(0);
     this.#model.setVisible(true);
   }
 
   /** Dims the figure while scenery stands between it and the camera. */
-  setHidden(hidden) {
-    this.#model.setShade(hidden);
+  /** @param {number} amount 0..1 how far behind scenery */
+  setHidden(amount) {
+    this.#model.setShade(amount);
   }
 
   /** Freezes the enemy where it stands (caught by a draw-cut). */

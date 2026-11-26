@@ -3,7 +3,8 @@ import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { BladeGlow } from './BladeGlow.js';
 import { BonePoser, findBones } from './BonePoser.js';
-import { FigureShade } from './FigureShade.js';
+import { drawCutFinishPose } from '../rules/drawCutFinish.js';
+import { FigureShade, HIDDEN_LEVEL } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
 import { greyscaleTexture } from './greyscaleTexture.js';
 import { SlashTrail } from './SlashTrail.js';
@@ -12,7 +13,9 @@ import { SlashTrail } from './SlashTrail.js';
 const TARGET_HEIGHT = 2.1;
 // Ground speeds (after scaling) at which the model's walk and run clips play at their natural rate.
 const GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
-const BONES = Object.freeze({ spine: 'Spine01', arm: 'RightArm', forearm: 'RightForeArm', hand: 'RightHand' });
+const BONES = Object.freeze({
+  spine: 'Spine01', arm: 'RightArm', forearm: 'RightForeArm', hand: 'RightHand', otherArm: 'LeftArm',
+});
 // The source artwork is dark cloth; a strong self-glow keeps the ninja the brightest thing on screen, as in the demo.
 const GLOW = 0.9;
 const COLOR = 0xffffff;
@@ -33,8 +36,14 @@ const SLASH = Object.freeze({
   yawTo: 1.7,
   spineTwist: 0.5,
 });
-// The iai stance: sunk low and leaning in, the torso coiled and the sword arm drawn back to the right hip.
-const STANCE = Object.freeze({ drop: 0.2, lean: 0.3, spineTwist: -0.45, armYaw: -1.3 });
+// The iai stance (iai-goshi): sunk deep and leaning in, torso coiled away, the sword arm drawn back low to the
+// hip and the off hand across the body on the scabbard. Once armed he trembles faintly, like a held breath.
+const STANCE = Object.freeze({
+  drop: 0.34, lean: 0.42, spineTwist: -0.7, armYaw: -1.7, armPitch: 0.35, otherArmYaw: 1.1, otherArmPitch: -0.5,
+  tremble: 0.012, tremblePerSecond: 34,
+});
+// The finish (zanshin): low, torso turned through, the blade held out level at the end of its sweep.
+const FINISH = Object.freeze({ drop: 0.38, lean: 0.2, spineTwist: 0.65, armPitch: -Math.PI / 2 + 0.05, otherArmYaw: -0.9 });
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -84,12 +93,12 @@ export class GltfNinjaModel {
     this.#fitHeight(rig);
     this.#body.add(rig);
     this.#bones = findBones(rig, BONES, 'Ninja');
-    this.#poser = new BonePoser(this.#body, [this.#bones.spine, this.#bones.arm]);
+    this.#poser = new BonePoser(this.#body, [this.#bones.spine, this.#bones.arm, this.#bones.otherArm]);
     this.#gait = new GaitMixer(rig, asset.animations, GAIT);
     this.#sword = katana ?? this.#buildSword(geometry, materials);
     this.#body.add(this.#sword);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
-    this.#shade = new FigureShade(this.#root);
+    this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.player);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
 
@@ -107,15 +116,16 @@ export class GltfNinjaModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
-  setShade(hidden) {
-    this.#shade.setHidden(hidden);
+  /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
+  setShade(amount) {
+    this.#shade.setHidden(amount);
   }
 
   setBladeReady(ready) {
     this.#bladeGlow.setReady(ready);
   }
 
-  /** @param {'none'|'slash'|'stance'|'fall'} action  @param {number} progress 0..1 within the action */
+  /** @param {'none'|'slash'|'stance'|'finish'|'fall'} action  @param {number} progress 0..1 within the action */
   animate(dt, moveSpeed, action, progress) {
     this.#clock += dt;
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
@@ -126,7 +136,7 @@ export class GltfNinjaModel {
     this.#animatePose(dt, action === 'fall' ? 0 : moveSpeed);
     this.#body.rotation.set(0, 0, 0);
     this.#body.position.y = 0;
-    this.#trail.show(action === 'slash' ? progress : null, dt);
+    this.#trail.show(this.#trailProgress(action, progress), dt);
     this.#bladeGlow.update(dt);
 
     this.#breathe(moveSpeed);
@@ -134,15 +144,38 @@ export class GltfNinjaModel {
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt, motion);
     if (action === 'stance') this.#poseStance(progress);
-    this.#holdSword(action === 'slash');
+    if (action === 'finish') this.#poseFinish(progress);
+    this.#holdSword(action === 'slash' || action === 'finish');
   }
 
   #poseStance(progress) {
     const eased = easeOutCubic(progress);
+    const armed = progress >= 1 ? 1 : 0;
     this.#body.position.y = -STANCE.drop * eased;
     this.#body.rotation.x += STANCE.lean * eased;
+    this.#body.rotation.z += Math.sin(this.#clock * STANCE.tremblePerSecond) * STANCE.tremble * armed;
     this.#poser.turn(this.#bones.spine, Y_AXIS, STANCE.spineTwist * eased);
-    this.#poser.turn(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased);
+    this.#poser.turn(this.#bones.arm, Y_AXIS, STANCE.armYaw * eased, X_AXIS, STANCE.armPitch * eased);
+    this.#poser.turn(this.#bones.otherArm, Y_AXIS, STANCE.otherArmYaw * eased, X_AXIS, STANCE.otherArmPitch * eased);
+  }
+
+  /** The blade sweeps through as in a slash (so the trail matches), then he holds it out, low, and rises. */
+  #poseFinish(progress) {
+    const { sweep, low } = drawCutFinishPose(progress);
+    this.#body.position.y = -FINISH.drop * low;
+    this.#body.rotation.x += FINISH.lean * low;
+    this.#poser.turn(this.#bones.spine, Y_AXIS, THREE.MathUtils.lerp(STANCE.spineTwist, FINISH.spineTwist, sweep) * low);
+    const yaw = THREE.MathUtils.lerp(SLASH.yawFrom, SLASH.yawTo, sweep);
+    this.#poser.turn(this.#bones.arm, Y_AXIS, yaw * low, X_AXIS, FINISH.armPitch * low);
+    this.#poser.turn(this.#bones.otherArm, Y_AXIS, FINISH.otherArmYaw * low);
+  }
+
+  /** The slash trail follows a slash, and the sweep at the start of the finish. */
+  #trailProgress(action, progress) {
+    if (action === 'slash') return progress;
+    if (action !== 'finish') return null;
+    const { sweep } = drawCutFinishPose(progress);
+    return sweep < 1 ? sweep : null;
   }
 
 

@@ -18,13 +18,14 @@ import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
 import { ChargeAura } from './render/ChargeAura.js';
 import { DrawCutLine } from './render/DrawCutLine.js';
+import { Dust } from './render/Dust.js';
 import { Gibs } from './render/Gibs.js';
 import { ImpactRings } from './render/ImpactRings.js';
 import { ModelFactory } from './render/ModelFactory.js';
 import { SeeThrough } from './render/SeeThrough.js';
 import { Sparks } from './render/Sparks.js';
 import { Stains } from './render/Stains.js';
-import { FixedTimestep } from './rules/FixedTimestep.js';
+import { SubSteps } from './rules/SubSteps.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
 import { ENEMY_KINDS } from './rules/tuning.js';
@@ -32,9 +33,11 @@ import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { Hud } from './ui/Hud.js';
 import { MiniMap } from './ui/MiniMap.js';
+import { LoadingScreen } from './ui/LoadingScreen.js';
 import { Screens } from './ui/Screens.js';
 import { BOUNDS, OBSTACLES } from './world/layout.js';
 import { miniMapCellOf, miniMapTerrain } from './world/miniMapTerrain.js';
+import { SAKURA_MODELS } from './world/sakura.js';
 import { Village } from './world/Village.js';
 
 const CAMERA_FOV = 35;
@@ -45,9 +48,26 @@ const MODEL_URLS = Object.freeze({
   troll: './assets/characters/troll.glb',
   // A light copy of the ninja's body for the dash afterimages.
   ninjaGhost: './assets/characters/ninja-ghost.glb',
+  bamboo: './assets/trees/bamboo.glb',
+  ...Object.fromEntries(SAKURA_MODELS.map(({ name, url }) => [name, url])),
 });
+// Rough download sizes in bytes, so each file fills its fair share of the loading ensō even when the
+// server does not say how big it is (compressed responses often do not).
+const MODEL_BYTES = Object.freeze({
+  ninja: 1.93e6, katana: 0.55e6, goblin: 1.07e6, troll: 1.43e6, ninjaGhost: 0.22e6,
+  sakuraGrand: 0.62e6, sakuraSmallA: 0.28e6, sakuraSmallB: 0.32e6, bamboo: 0.1e6,
+});
+// The ensō's share for each step: scripts are in once this file runs; the models fill most of it.
+const LOADING_SHARE = Object.freeze({ scripts: 0.08, models: 0.86, village: 0.93, built: 0.97 });
 const MAX_FRAME_SECONDS = 0.25;
+// The longest single simulation step: frames run at their real length, cut into steps no longer than this.
+const SIMULATION_STEP_LIMIT = 1 / 60;
 const byId = (id) => document.getElementById(id);
+
+const loading = new LoadingScreen(byId('loader'), performance, (step) => requestAnimationFrame(step));
+loading.progress(LOADING_SHARE.scripts);
+window.addEventListener('error', () => loading.fail());
+window.addEventListener('unhandledrejection', () => loading.fail());
 
 const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
@@ -59,10 +79,23 @@ scene.background = new THREE.Color(0x000000);
 scene.fog = new THREE.Fog(0x05060c, 30, 70);
 const camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, 0.5, 150);
 
-const village = new Village(scene, { shadows: !isTouch });
 const ascii = new AsciiRenderer(renderer);
-const assets = Object.fromEntries(await Promise.all(
-  Object.entries(MODEL_URLS).map(async ([name, url]) => [name, await loadAsset(url)])));
+const downloaded = Object.fromEntries(Object.keys(MODEL_URLS).map((name) => [name, 0]));
+const totalBytes = Object.values(MODEL_BYTES).reduce((sum, bytes) => sum + bytes, 0);
+const showDownload = () => {
+  const share = Object.entries(downloaded).reduce((sum, [name, done]) => sum + done * MODEL_BYTES[name], 0) / totalBytes;
+  loading.progress(LOADING_SHARE.scripts + (LOADING_SHARE.models - LOADING_SHARE.scripts) * share);
+};
+const assets = Object.fromEntries(await Promise.all(Object.entries(MODEL_URLS).map(async ([name, url]) => {
+  const asset = await loadAsset(url, (done) => { downloaded[name] = done; showDownload(); });
+  downloaded[name] = 1;
+  showDownload();
+  return [name, asset];
+})));
+// The village waits for its trees (a tree that failed to load leaves its spots empty; loadAsset logs why).
+const sakura = Object.fromEntries(SAKURA_MODELS.map(({ name }) => [name, assets[name]?.scene ?? null]));
+const village = new Village(scene, { shadows: !isTouch, sakura, bamboo: assets.bamboo?.scene ?? null });
+loading.progress(LOADING_SHARE.village);
 const factory = new ModelFactory((root) => ascii.addDetail(root), assets);
 const ninja = factory.createNinja();
 scene.add(ninja.root);
@@ -75,7 +108,9 @@ const navigators = Object.fromEntries(Object.entries(ENEMY_KINDS).map(([kind, { 
   [kind, new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance: radius })]));
 const pool = new EnemyPool({ scene, factory, navigators });
 const sparks = new Sparks(scene);
-const gibs = new Gibs(scene);
+const dust = new Dust(scene);
+ascii.addDetail(dust.root);
+const gibs = new Gibs(scene, dust);
 ascii.addDetail(gibs.root);
 const drawCutLine = new DrawCutLine(scene);
 ascii.addDetail(drawCutLine.root);
@@ -91,6 +126,10 @@ touch.show(isTouch);
 const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 const random = createRandom((Math.random() * 2 ** 32) >>> 0);
 
+// SeeThrough gives each occluder its own materials, so fine scenery is registered after it, with those copies.
+const seeThrough = new SeeThrough(camera, village.occluders);
+for (const root of village.fineScenery) ascii.addFineScenery(root);
+
 const game = new Game({
   ascii,
   scene,
@@ -101,9 +140,10 @@ const game = new Game({
   pool,
   sparks,
   gibs,
+  dust,
   rings: new ImpactRings(scene),
   stains: new Stains(scene),
-  seeThrough: new SeeThrough(camera, village.occluders),
+  seeThrough,
   drawCutLine,
   chargeAura,
   afterimages,
@@ -117,7 +157,7 @@ const game = new Game({
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
   screens: new Screens(byId('screens'), { isTouch }),
   arrows: new EdgeArrows(byId('arrows'), camera),
-  timestep: new FixedTimestep(),
+  subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, events }),
 });
@@ -127,18 +167,33 @@ const resize = () => game.resize({
 });
 resize();
 window.addEventListener('resize', resize);
+// On phones the pause button sits just left of the mini map, whose width depends on the font the phone has.
+const miniMapElement = byId('minimap');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--minimap-width', `${miniMapElement.offsetWidth}px`);
+}).observe(miniMapElement);
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
+// Clicking another window or app keeps the tab visible, so only losing focus catches it.
+window.addEventListener('blur', () => game.pause());
 
+loading.progress(LOADING_SHARE.built);
 let lastTime = performance.now();
+let framesDrawn = 0;
+// The loader leaves once the village has been drawn twice (the first frame compiles the shaders and can stall).
+const FRAMES_BEFORE_REVEAL = 2;
 renderer.setAnimationLoop((now) => {
   game.frame(Math.min((now - lastTime) / 1000, MAX_FRAME_SECONDS));
   lastTime = now;
+  if (++framesDrawn === FRAMES_BEFORE_REVEAL) loading.finish();
 });
 
-/** Models are downloads that can fail: returns null instead of throwing, and logs why. */
-async function loadAsset(url) {
+/**
+ * Models are downloads that can fail: returns null instead of throwing, and logs why.
+ * @param {(share: number) => void} onProgress 0..1 of this file downloaded, when the server tells its size
+ */
+async function loadAsset(url, onProgress) {
   try {
-    return await new GLTFLoader().loadAsync(url);
+    return await new GLTFLoader().loadAsync(url, ({ loaded, total }) => { if (total > 0) onProgress(loaded / total); });
   } catch (error) {
     // The ninja and katana have procedural stand-ins and the afterimages fall back to the full ninja;
     // ModelFactory refuses to start without the enemies.

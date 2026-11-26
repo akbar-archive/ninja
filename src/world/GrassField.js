@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import { GROUND_COVER_LAYER } from '../render/AsciiRenderer.js';
+import { GLYPH_STYLE, markGlyphStyle } from '../render/glyphStyles.js';
+import { createRandom } from '../rules/random.js';
+import { bendWithBodies } from './BendingCover.js';
+import { grassSpots } from './grassSpots.js';
+import { COLORS } from './materials.js';
+
+const TUFTS = 7000;
+const SEED = 1187;
+const TUFT = Object.freeze({ blades: 4, height: 0.75, bladeWidth: 0.09, spread: 0.16, outwardLean: 0.12 });
+// How the grass gives way (world/BendingCover.js): wind and a passing body lean the tips by these shares of a tuft's
+// height, and a body flattens it a little.
+const GIVE = Object.freeze({ height: TUFT.height, sway: 0.45, pushLean: 0.8, flatten: 0.45, reach: 1 });
+
+/**
+ * Grass tufts over every open patch of the village and the field: one instanced draw call.
+ * They sway in the wind and part around the ninja and the enemies, bending on the GPU.
+ * @param {import('./BendingCover.js').BodyField} field where the wind and the bodies are
+ */
+export function plantGrass(scene, field) {
+  const spots = grassSpots(TUFTS, createRandom(SEED));
+  const material = bendWithBodies(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), field, GIVE);
+  const mesh = new THREE.InstancedMesh(createTuftGeometry(createRandom(SEED + 1)), markGlyphStyle(material, GLYPH_STYLE.grass), spots.length);
+  const matrix = new THREE.Matrix4();
+  const rotation = new THREE.Quaternion();
+  const position = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  spots.forEach((spot, i) => {
+    rotation.setFromAxisAngle(up, spot.yaw);
+    scale.setScalar(spot.scale);
+    mesh.setMatrixAt(i, matrix.compose(position.set(spot.x, 0, spot.z), rotation, scale));
+  });
+  mesh.receiveShadow = true;
+  // The shader moves the tips, so the CPU-side bounds are not trusted for culling.
+  mesh.frustumCulled = false;
+  mesh.layers.set(GROUND_COVER_LAYER);
+  scene.add(mesh);
+}
+
+/** A few thin blades leaning out from one root, dark at the base and lighter at the tip. */
+function createTuftGeometry(random) {
+  const positions = [];
+  const colors = [];
+  const root = new THREE.Color(COLORS.grassRoot);
+  const tip = new THREE.Color(COLORS.grassTip);
+  for (let blade = 0; blade < TUFT.blades; blade++) {
+    const angle = (blade / TUFT.blades) * Math.PI * 2 + random();
+    const along = { x: Math.cos(angle), z: Math.sin(angle) };
+    const across = { x: -along.z, z: along.x };
+    const baseX = along.x * TUFT.spread * random();
+    const baseZ = along.z * TUFT.spread * random();
+    const height = TUFT.height * (0.6 + 0.4 * random());
+    const halfWidth = TUFT.bladeWidth / 2;
+    positions.push(
+      baseX - across.x * halfWidth, 0, baseZ - across.z * halfWidth,
+      baseX + across.x * halfWidth, 0, baseZ + across.z * halfWidth,
+      baseX + along.x * TUFT.outwardLean, height, baseZ + along.z * TUFT.outwardLean,
+    );
+    colors.push(...root.toArray(), ...root.toArray(), ...tip.toArray());
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  // Lit like the ground beneath, whichever way a blade faces.
+  const up = new Float32Array(positions.length);
+  for (let i = 1; i < up.length; i += 3) up[i] = 1;
+  geometry.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+  return geometry;
+}

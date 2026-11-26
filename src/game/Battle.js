@@ -1,5 +1,6 @@
 import { constrainCircle, pushApart } from '../rules/collision.js';
 import { Combo } from '../rules/Combo.js';
+import { comboEarnsHeart, drawCutEarnsHeart } from '../rules/heartRewards.js';
 import { distanceToSegment } from '../rules/geometry.js';
 import { pickSpawnPoint } from '../rules/spawn.js';
 import { COMBO_WINDOW_SECONDS, PLAYER, SPAWN } from '../rules/tuning.js';
@@ -41,7 +42,7 @@ export class Battle {
 
   /**
    * @param {{onWaveStart(wave:number), onSlash(), onDash(), onDrawCut(cut:{from, to}),
-   *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number),
+   *          onDrawCutSplit(count:number), onEnemyHit(enemy, killed:boolean), onCombo(count:number), onHeartEarned(),
    *          onPlayerHit(position), onEnemySlam(at), onPlayerDefeated(stats:{wave:number, defeated:number})}} events
    */
   constructor({ player, pool, input, cameraRig, random, events }) {
@@ -55,7 +56,8 @@ export class Battle {
       random,
       events: {
         onWaveStart: (wave) => events.onWaveStart(wave),
-        onWaveCleared: () => player.heal(1),
+        // Clearing a wave no longer heals: hearts are earned (heartRewards.js).
+        onWaveCleared: () => {},
         onSpawn: (kind, difficulty) => this.#spawn(kind, difficulty),
       },
     });
@@ -121,6 +123,7 @@ export class Battle {
     }
     this.#doomed.length = 0;
     this.#events.onDrawCutSplit(fallen);
+    if (drawCutEarnsHeart(fallen)) this.#earnHeart();
   }
 
   #spawn(kind, difficulty) {
@@ -162,7 +165,16 @@ export class Battle {
   #reportKill(enemy) {
     this.#events.onEnemyHit(enemy, true);
     this.#defeated++;
-    this.#events.onCombo(this.#combo.registerKill());
+    const chain = this.#combo.registerKill();
+    this.#events.onCombo(chain);
+    if (comboEarnsHeart(chain)) this.#earnHeart();
+  }
+
+  #earnHeart() {
+    const health = this.#player.health;
+    if (health.isDead || health.current === health.max) return;
+    this.#player.heal(1);
+    this.#events.onHeartEarned();
   }
 
   /** Nudges overlapping enemies apart so crowds spread instead of stacking, and keeps the ninja out of their bodies. */

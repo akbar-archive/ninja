@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepGlyphStyleBeneath } from './keepGlyphStyleBeneath.js';
 
 const POOL_SIZE = 24;
 const LIFETIME = 10;
@@ -21,7 +22,7 @@ export class Stains {
   constructor(scene) {
     const shapes = Array.from({ length: SHAPES }, createSplatGeometry);
     for (let i = 0; i < POOL_SIZE; i++) {
-      const material = new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, depthWrite: false });
+      const material = keepGlyphStyleBeneath(new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, depthWrite: false }));
       const mesh = new THREE.Mesh(shapes[i % SHAPES], material);
       mesh.visible = false;
       scene.add(mesh);

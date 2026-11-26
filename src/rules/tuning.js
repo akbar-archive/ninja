@@ -13,7 +13,8 @@ export const PLAYER = Object.freeze({
   reach: 2.6,
   halfAngle: 1.75,
   radius: 0.45,
-  maxHealth: 5,
+  // Three hearts, as in most games; they come back only when earned (HEART_REWARDS), never for free.
+  maxHealth: 3,
   invulnerableSeconds: 1.0,
   // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
   dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55 }),
@@ -21,8 +22,13 @@ export const PLAYER = Object.freeze({
   // which fall apart together a moment later. The world slows while charging.
   drawCut: Object.freeze({
     chargeSeconds: 0.35, cooldownSeconds: 4, distance: 7, halfWidth: 1.1, splitDelaySeconds: 0.35, step: 0.25,
+    // How long he holds the finishing pose (zanshin) after the blink, rising as the line falls.
+    finishSeconds: 0.65,
   }),
 });
+
+// Playing well wins a heart back: every 10th kill of a chain, or a draw-cut that fells 3 or more at once.
+export const HEART_REWARDS = Object.freeze({ comboEvery: 10, drawCutKills: 3 });
 
 // Kills chained within this many seconds of each other count as one combo.
 export const COMBO_WINDOW_SECONDS = 2;

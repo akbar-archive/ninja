@@ -1,6 +1,26 @@
 // How far the stick must be pushed (0..1) to run instead of walk.
 const RUN_TILT = 0.95;
 
+// Bold, filled icons, so a thumb knows each button at a glance without reading.
+const icon = (paths) => `<svg class="touch-icon" viewBox="0 0 48 48" aria-hidden="true">${paths}</svg>`;
+const ICONS = Object.freeze({
+  // A katana cutting up to the right through a fiery arc, with a glint at its point.
+  slash: icon(`
+    <path d="M5 33 C7 14 21 4 41 5 C26 9 14 18 9 36 Z" fill="#ffb35c" opacity="0.9"/>
+    <path d="M8 31 C11 17 22 9 35 8 C24 12 15 19 11 33 Z" fill="#fff3d6" opacity="0.7"/>
+    <path d="M17 32 L40 7 L44 4 L42 9 L19 34 Z" fill="currentColor"/>
+    <circle cx="17" cy="33.5" r="3.4" fill="#1e1410" stroke="currentColor" stroke-width="1.4"/>
+    <path d="M14.5 36 L7 43.5" stroke="#3a2a22" stroke-width="5" stroke-linecap="round"/>
+    <path d="M13 37.5 L11 39.5 M10.5 40 L8.5 42" stroke="#c9a46a" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M42 1 L43.2 4.8 L47 6 L43.2 7.2 L42 11 L40.8 7.2 L37 6 L40.8 4.8 Z" fill="#ffffff"/>`),
+  // Charging chevrons with wind streaks tearing off behind them.
+  dash: icon(`
+    <path d="M2 15 L19 18 L2 20 Z M0 23 L17 24 L0 26 Z M3 30 L18 30.5 L3 33 Z" fill="currentColor" opacity="0.55"/>
+    <path d="M16 10 L28 24 L16 38 L20 24 Z" fill="currentColor" opacity="0.6"/>
+    <path d="M26 8 L42 24 L26 40 L31 24 Z" fill="currentColor"/>`),
+  pause: icon('<rect x="13" y="10" width="7" height="28" rx="1.5" fill="currentColor"/><rect x="28" y="10" width="7" height="28" rx="1.5" fill="currentColor"/>'),
+});
+
 /**
  * On-screen touch controls behind the input source interface (see CombinedInput):
  * a floating joystick wherever the left thumb lands, big slash and dash buttons and a pause button.
@@ -18,9 +38,9 @@ export class TouchControls {
     this.#stick = stick;
     this.#base = this.#element('div', 'stick-base');
     this.#knob = this.#element('div', 'stick-knob', this.#base);
-    this.#button('touch-slash', 'SLASH', 'slash');
-    this.#button('touch-dash', 'DASH', 'dash');
-    this.#button('touch-pause', 'II', 'pause');
+    this.#button('touch-slash', 'slash');
+    this.#button('touch-dash', 'dash');
+    this.#button('touch-pause', 'pause');
 
     root.addEventListener('pointerdown', (event) => this.#onStickDown(event));
     root.addEventListener('pointermove', (event) => this.#onStickMove(event));
@@ -76,10 +96,10 @@ export class TouchControls {
     this.#base.classList.add('active');
   }
 
-  #button(className, label, action) {
+  #button(className, action) {
     const button = this.#element('button', className);
     button.type = 'button';
-    button.textContent = label;
+    button.innerHTML = ICONS[action];
     button.setAttribute('aria-label', action);
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();

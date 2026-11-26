@@ -24,6 +24,10 @@ const ROOF_STYLES = Object.freeze({
   // Straw thatch: steep, straight and thick, with a timber ridge held down by crossed logs.
   thatch: Object.freeze({ overhang: 0.7, height: 3.1, sag: 1.05, upturn: 0, hip: 1.15, thickness: 0.55 }),
 });
+const HOUSE_DOOR_WIDTH = 1.4;
+const BRIDGE_POST_SPACING = 1.1;
+// Lower walls are clad in boards (koshi-ita) up to this height above the footing.
+const WAINSCOT_HEIGHT = 0.8;
 const PAGODA_ROOF = Object.freeze({ height: 0.9, sag: 1.6, upturn: 0.55, hip: 1, thickness: 0.3 });
 
 /** The temple hall: a stone platform, red pillars, glowing screens, a deep porch and a great sweeping roof. */
@@ -72,6 +76,13 @@ function addPorch(hall, materials, frontZ) {
   const post = new THREE.CylinderGeometry(0.2, 0.22, wallHeight, 8);
   for (const x of HALL.pillarXs) place(hall, post, materials.torii, [x, plinth + wallHeight / 2, postZ]);
   place(hall, new THREE.BoxGeometry(width + 0.6, 0.4, 0.35), materials.timber, [0, plinth + wallHeight - 0.2, postZ]);
+  // A paper lantern hangs between each pair of porch posts.
+  for (let i = 0; i + 1 < HALL.pillarXs.length; i++) {
+    const between = (HALL.pillarXs[i] + HALL.pillarXs[i + 1]) / 2;
+    if (Math.abs(between) > 1) addHangingLantern(hall, materials, [between, plinth + wallHeight - 0.75, postZ]);
+  }
+  addShimenawa(hall, materials, [0, plinth + wallHeight - 0.65, postZ + 0.05], 3.6);
+  addOfferingBox(hall, materials, [0, plinth, frontZ + 0.55]);
   const rise = plinth / (steps + 1);
   for (let i = 0; i < steps; i++) {
     place(hall, new THREE.BoxGeometry(5, rise * (steps - i), 0.45), materials.stoneBase,
@@ -98,14 +109,22 @@ export function buildHouse(scene, materials, { x, z, width, depth, facing, roof 
   }
 
   const front = depth / 2;
-  addSlidingDoor(house, materials, [0, base + 1.05, front], 1.4, 2.1);
+  addSlidingDoor(house, materials, [0, base + 1.05, front], HOUSE_DOOR_WIDTH, 2.1);
   for (const side of [-1, 1]) addScreen(house, materials, [side * width * 0.33, base + 1.45, front], 1.1, 0.95);
   place(house, new THREE.BoxGeometry(width, 0.12, 0.8), materials.porch, [0, base + 0.06, front + 0.45], { receiveShadow: true });
+  // Details reuse the house's own materials (veranda boards, door cloth), so they add no draw calls.
+  const boards = materials.porch;
+  addWainscot(house, boards, width, depth, base, HOUSE_DOOR_WIDTH);
+  addNoren(house, materials.door, [0, base + 2.1, front + 0.08], HOUSE_DOOR_WIDTH);
+  addHangingLantern(house, materials, [HOUSE_DOOR_WIDTH / 2 + 0.35, base + 2.0, front + 0.35]);
+  addRainBarrel(house, { wood: boards, timber: materials.timber }, [width / 2 - 0.35, 0, front + 0.5]);
+  addFirewood(house, boards, [width / 2 + 0.2, 0, 0], depth * 0.5);
 
   const shape = { halfWidth: width / 2 + style.overhang, halfDepth: depth / 2 + style.overhang, ...style };
   addRoof(house, roof === 'thatch' ? materials.thatch : materials.roof, shape, wallHeight + 0.15,
     roof === 'thatch' ? materials.timber : materials.roof);
   if (roof === 'thatch') addRidgeLogs(house, materials.timber, shape, wallHeight + 0.15);
+  else addRidgeEnds(house, materials.roof, shape, wallHeight + 0.15);
   scene.add(house);
   return mergeByMaterial(house);
 }
@@ -145,7 +164,7 @@ function addSpire(group, bronze, bottom, height) {
   place(group, new THREE.SphereGeometry(0.22, 8, 6), bronze, [0, bottom + height + 0.1, 0]);
 }
 
-/** The plaza well: a stone ring, two posts, a little curved roof and the bucket's pulley. */
+/** The plaza well: a stone ring, two posts, a little curved roof and the bucket's pulley. Returns it (it can hide figures). */
 export function buildWell(scene, materials) {
   const { x, z, radius } = WELL;
   const well = new THREE.Group();
@@ -160,8 +179,18 @@ export function buildWell(scene, materials) {
   pulley.rotation.x = Math.PI / 2;
   addRoof(well, materials.roof, { halfWidth: radius + 0.6, halfDepth: 0.85, height: 0.6, sag: 1.3, upturn: 0.25, hip: 1.3 },
     2.2, materials.roof, 0.12);
+  const rim = place(well, new THREE.TorusGeometry(radius, 0.1, 6, 20), materials.stone, [0, 0.8, 0]);
+  rim.rotation.x = Math.PI / 2;
+  // A bucket hangs from the pulley on its rope; another waits on the paving.
+  const rope = 0.55;
+  place(well, new THREE.CylinderGeometry(0.02, 0.02, rope, 4), materials.timber, [0.1, 1.72 - rope / 2, 0]);
+  addBucket(well, materials, [0.1, 1.72 - rope - 0.15, 0]);
+  addBucket(well, materials, [radius + 0.55, 0.15, 0.5]);
+  const paving = place(well, new THREE.RingGeometry(radius + 0.05, radius + 0.9, 20), materials.stoneBase, [0, 0.02, 0], FLAT);
+  paving.rotation.x = -Math.PI / 2;
   scene.add(well);
   mergeByMaterial(well);
+  return well;
 }
 
 /** The torii at the south entrance: red pillars, a tie beam, a centre strut and a top beam curving up at both ends. */
@@ -188,31 +217,45 @@ export function buildTorii(scene, { torii, roof }) {
   return mergeByMaterial(gate);
 }
 
-/** Wooden bridges over the stream, with posts along both rails capped by bronze onion knobs (giboshi). */
-export function buildBridges(scene, { timber, fence, bronze, wood }) {
+/**
+ * Wooden bridges over the stream: a plank deck on edge beams, two rails on posts capped by bronze onion knobs
+ * (giboshi), and stone footings on both banks. The main bridge, on the temple's axis, is red-lacquered.
+ */
+export function buildBridges(scene, { timber, fence, bronze, wood, torii, stoneBase }) {
   const span = STREAM.halfWidth * 2 + 1.6;
   const bridges = new THREE.Group();
-  const post = new THREE.BoxGeometry(0.16, 0.9, 0.16);
+  const post = new THREE.BoxGeometry(0.16, 0.95, 0.16);
   const knob = new THREE.SphereGeometry(0.12, 8, 6);
+  const posts = Math.round(span / BRIDGE_POST_SPACING);
   for (const { x, halfWidth } of BRIDGES) {
+    const lacquer = x === TORII.x ? torii : fence;
     place(bridges, new THREE.BoxGeometry(halfWidth * 2, 0.2, span), wood, [x, 0.12, STREAM.z], { receiveShadow: true });
+    const beam = new THREE.BoxGeometry(0.18, 0.3, span + 0.2);
     const rail = new THREE.BoxGeometry(0.1, 0.08, span);
     for (const side of [-1, 1]) {
       const railX = x + side * halfWidth;
-      place(bridges, rail, fence, [railX, 0.85, STREAM.z]);
-      for (const offset of [-span / 2, 0, span / 2]) {
-        place(bridges, post, timber, [railX, 0.45, STREAM.z + offset]);
-        place(bridges, knob, bronze, [railX, 0.98, STREAM.z + offset]);
+      place(bridges, beam, timber, [railX, 0.05, STREAM.z]);
+      for (const height of [0.85, 0.5]) place(bridges, rail, lacquer, [railX, height, STREAM.z]);
+      for (let i = 0; i <= posts; i++) {
+        const postZ = STREAM.z - span / 2 + (span * i) / posts;
+        place(bridges, post, lacquer, [railX, 0.47, postZ]);
+        place(bridges, knob, bronze, [railX, 1.02, postZ]);
       }
+    }
+    for (const bank of [-1, 1]) {
+      place(bridges, new THREE.BoxGeometry(halfWidth * 2 + 0.7, 0.3, 0.7), stoneBase,
+        [x, 0.15, STREAM.z + bank * (span / 2 + 0.2)], { receiveShadow: true });
     }
   }
   scene.add(bridges);
   mergeByMaterial(bridges);
 }
 
-/** Every stone lantern (toro) in one merged group: footing, post, a glowing fire box and a wide cap with a knob. */
+/**
+ * Stone lanterns (toro): footing, post, a glowing fire box and a wide cap with a knob.
+ * Each is merged on its own and returned, so the one in front of a figure fades see-through alone.
+ */
 export function buildStoneLanterns(scene, { stone, lanternGlow }, lanterns) {
-  const group = new THREE.Group();
   const parts = Object.freeze({
     foot: new THREE.CylinderGeometry(0.4, 0.46, 0.25, 6),
     post: new THREE.CylinderGeometry(0.13, 0.16, 0.75, 8),
@@ -222,7 +265,8 @@ export function buildStoneLanterns(scene, { stone, lanternGlow }, lanterns) {
     brim: new THREE.CylinderGeometry(0.68, 0.68, 0.06, 6),
     knob: new THREE.SphereGeometry(0.11, 8, 6),
   });
-  for (const { x, z } of lanterns) {
+  return lanterns.map(({ x, z }) => {
+    const group = new THREE.Group();
     place(group, parts.foot, stone, [x, 0.125, z]);
     place(group, parts.post, stone, [x, 0.62, z]);
     place(group, parts.shelf, stone, [x, 1.06, z]);
@@ -230,9 +274,89 @@ export function buildStoneLanterns(scene, { stone, lanternGlow }, lanterns) {
     place(group, parts.brim, stone, [x, 1.54, z]);
     place(group, parts.cap, stone, [x, 1.74, z]);
     place(group, parts.knob, stone, [x, 1.98, z]);
+    scene.add(group);
+    mergeByMaterial(group);
+    return group;
+  });
+}
+
+/** A paper lantern (chochin) on a cord: a glowing drum between dark wooden caps. */
+function addHangingLantern(group, { glass, timber }, [x, y, z]) {
+  place(group, new THREE.CylinderGeometry(0.2, 0.2, 0.42, 10), glass, [x, y, z], FLAT);
+  for (const end of [-1, 1]) place(group, new THREE.CylinderGeometry(0.13, 0.13, 0.06, 10), timber, [x, y + end * 0.23, z]);
+  place(group, new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), timber, [x, y + 0.4, z]);
+}
+
+/** A split shop curtain (noren) over a doorway: three cloth panels hanging from a rod. */
+function addNoren(group, cloth, [x, y, z], width) {
+  const PANELS = 3;
+  const gap = 0.04;
+  const panel = new THREE.BoxGeometry(width / PANELS - gap, 0.62, 0.02);
+  for (let i = 0; i < PANELS; i++) place(group, panel, cloth, [x - width / 2 + (width * (i + 0.5)) / PANELS, y - 0.31, z]);
+}
+
+/** Board cladding (koshi-ita) round the lower walls, leaving the front doorway open. */
+function addWainscot(group, wood, width, depth, base, doorWidth) {
+  const y = base + WAINSCOT_HEIGHT / 2;
+  const proud = 0.05;
+  const side = (width - doorWidth) / 2;
+  for (const sign of [-1, 1]) {
+    place(group, new THREE.BoxGeometry(side, WAINSCOT_HEIGHT, 0.04), wood, [sign * (doorWidth / 2 + side / 2), y, depth / 2 + proud]);
+    place(group, new THREE.BoxGeometry(0.04, WAINSCOT_HEIGHT, depth), wood, [sign * (width / 2 + proud), y, 0]);
   }
-  scene.add(group);
-  mergeByMaterial(group);
+  place(group, new THREE.BoxGeometry(width, WAINSCOT_HEIGHT, 0.04), wood, [0, y, -depth / 2 - proud]);
+}
+
+/** Ridge-end tiles (onigawara) standing up at both ends of a tiled roof's ridge. */
+function addRidgeEnds(group, roof, shape, y) {
+  const halfLength = shape.halfWidth - shape.halfDepth / shape.hip;
+  for (const end of [-1, 1]) {
+    place(group, new THREE.BoxGeometry(0.22, 0.55, 0.5), roof, [end * halfLength, y + shape.height + 0.2, 0]);
+  }
+}
+
+/** A wooden rain barrel bound by two dark hoops. */
+function addRainBarrel(group, { wood, timber }, [x, y, z]) {
+  place(group, new THREE.CylinderGeometry(0.3, 0.27, 0.7, 10), wood, [x, y + 0.35, z]);
+  for (const height of [0.15, 0.55]) place(group, new THREE.CylinderGeometry(0.31, 0.31, 0.05, 10), timber, [x, y + height, z]);
+}
+
+/** Split logs stacked against a side wall, starting at x and piling outward, each row one log shorter. */
+function addFirewood(group, wood, [x, y, z], length) {
+  const ROWS = 3;
+  const LOGS = 4;
+  const log = new THREE.CylinderGeometry(0.1, 0.1, length, 6);
+  for (let row = 0; row < ROWS; row++) {
+    for (let i = 0; i < LOGS - row; i++) {
+      const mesh = place(group, log, wood, [x + (i + row * 0.5) * 0.2, y + 0.1 + row * 0.17, z]);
+      mesh.rotation.x = Math.PI / 2;
+    }
+  }
+}
+
+/** The sacred rope (shimenawa) sagging between the porch posts, with zigzag paper streamers (shide). */
+function addShimenawa(group, { thatch, plaster }, [x, y, z], halfLength) {
+  const SAG = 0.45;
+  const curve = new THREE.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((t) =>
+    new THREE.Vector3(x + t * halfLength, y - SAG * (1 - t * t), z)));
+  place(group, new THREE.TubeGeometry(curve, 24, 0.16, 8, false), thatch, [0, 0, 0]);
+  const streamer = new THREE.BoxGeometry(0.14, 0.42, 0.02);
+  for (const t of [-0.6, -0.2, 0.2, 0.6]) {
+    place(group, streamer, plaster, [x + t * halfLength, y - SAG * (1 - t * t) - 0.35, z + 0.1]);
+  }
+}
+
+/** The offering box (saisen-bako) before the hall's doors: a wooden chest with a slatted top. */
+function addOfferingBox(group, { wood, timber }, [x, y, z]) {
+  place(group, new THREE.BoxGeometry(1.6, 0.7, 0.7), wood, [x, y + 0.35, z]);
+  const slat = new THREE.BoxGeometry(1.6, 0.05, 0.06);
+  for (let i = 0; i < 5; i++) place(group, slat, timber, [x, y + 0.73, z - 0.28 + i * 0.14]);
+}
+
+/** A wooden bucket with a hoop and a rope handle. */
+function addBucket(group, { wood, timber }, [x, y, z]) {
+  place(group, new THREE.CylinderGeometry(0.2, 0.16, 0.3, 10), wood, [x, y, z]);
+  place(group, new THREE.CylinderGeometry(0.205, 0.205, 0.04, 10), timber, [x, y + 0.1, z]);
 }
 
 /** Dark beams wrapped round a footprint at height `y` (centre of the band). */

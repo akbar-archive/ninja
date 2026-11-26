@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const COUNT = 70;
-// Pale steel, not gold: the stance gathers cold light into the blade.
-const COLOR = 0xd8e4ff;
+// Crimson embers: the stance draws a storm of red sparks into the blade.
+const COLOR = 0xff3a28;
 const SIZE = 0.09;
 const SHELL = Object.freeze({ inner: 1.6, outer: 3.2 });
 const CENTER_HEIGHT = 1.0;

@@ -1,0 +1,8 @@
+These trees are slimmed copies (scripts/slim-tree-glb.mjs: textures baked into vertex colours, fewer triangles,
+the three trees of "Cherry Blossom Trees" split into their own files) of the following model.
+It is licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/): the author must be credited.
+The game credits it on its title screen.
+
+sakura-small-a.glb, sakura-grand.glb, sakura-small-b.glb:
+This work is based on "Cherry Blossom Trees" (https://sketchfab.com/3d-models/cherry-blossom-trees-f69be55d2e4f4f73b568ebb185bd8496) by Jagobo (https://sketchfab.com/Jagobo) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+

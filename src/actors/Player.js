@@ -35,6 +35,7 @@ export class Player {
   #drawCutCooldown;
   #facing = 0;
   #slashTime = null;
+  #finishTime = null;
   // The swing after a draw-cut is only a follow-through: the cut itself already decided who falls.
   #slashHits = true;
   #drawCut = null;
@@ -51,11 +52,14 @@ export class Player {
   }
 
   get position() { return this.#model.root.position; }
+  get radius() { return this.#tuning.radius; }
   get health() { return this.#health; }
   /** Yaw the ninja faces; 0 is +z (toward the camera, south). */
   get facing() { return this.#facing; }
   get isAlive() { return !this.#health.isDead; }
   get isSlashing() { return this.#slashTime !== null; }
+  /** Holding the finishing pose after a draw-cut: he does not move or act until he rises. */
+  get isFinishing() { return this.#finishTime !== null; }
   get isDashing() { return this.#dash.isActive; }
   get isCharging() { return this.#charge.isCharging; }
   /** 0..1 through the draw-cut charge. */
@@ -66,6 +70,7 @@ export class Player {
     this.position.set(x, 0, z);
     this.#facing = 0;
     this.#slashTime = null;
+    this.#finishTime = null;
     this.#drawCut = null;
     this.#fallTime = 0;
     this.#health.reset();
@@ -77,8 +82,9 @@ export class Player {
   }
 
   /** Dims the figure while scenery stands between it and the camera. */
-  setHidden(hidden) {
-    this.#model.setShade(hidden);
+  /** @param {number} amount 0..1 how far behind scenery */
+  setHidden(amount) {
+    this.#model.setShade(amount);
   }
 
   /**
@@ -136,13 +142,14 @@ export class Player {
 
   #act(dt, intent, constrain) {
     if (intent.dash) this.#startDash(intent);
-    if (intent.slash && !this.isCharging) this.#startSlash(true, intent.aim);
+    if (intent.slash && !this.isCharging && !this.isFinishing) this.#startSlash(true, intent.aim);
 
-    const canCharge = !this.isSlashing && !this.isDashing && this.#drawCutCooldown.isReady;
+    const canCharge = !this.isSlashing && !this.isDashing && !this.isFinishing && this.#drawCutCooldown.isReady;
     if (this.#charge.update(dt, intent.slashHeld, canCharge)) this.#releaseDrawCut(constrain);
   }
 
   #travel(dt, intent, constrain) {
+    if (this.isFinishing) return 0;
     if (this.isDashing) return this.#dashMove(dt, constrain);
     const attacking = this.isSlashing || this.isCharging;
     const speed = this.#move(dt, intent, constrain);
@@ -190,12 +197,12 @@ export class Player {
       if (Math.hypot(this.position.x - beforeX, this.position.z - beforeZ) < step * BLOCKED_STEP_SHARE) break;
     }
     this.#drawCut = { from, to: { x: this.position.x, z: this.position.z } };
-    this.#startSlash(false);
+    this.#finishTime = 0;
   }
 
   /** Dashes the way the stick points, or straight ahead when it is centred. Not mid-swing. */
   #startDash({ moveX, moveZ }) {
-    if (this.isSlashing || !this.#dash.tryStart()) return;
+    if (this.isSlashing || this.isFinishing || !this.#dash.tryStart()) return;
     this.#charge.cancel();
     const moving = moveX !== 0 || moveZ !== 0;
     this.#dashX = moving ? moveX : Math.sin(this.#facing);
@@ -232,6 +239,15 @@ export class Player {
   }
 
   #animate(dt, speed) {
+    if (this.#finishTime !== null) {
+      this.#finishTime += dt;
+      const progress = this.#finishTime / this.#tuning.drawCut.finishSeconds;
+      if (progress < 1) {
+        this.#model.animate(dt, 0, 'finish', progress);
+        return;
+      }
+      this.#finishTime = null;
+    }
     if (this.isCharging) {
       this.#model.animate(dt, 0, 'stance', this.#charge.progress);
       return;

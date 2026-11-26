@@ -2,11 +2,11 @@
 // and navigation (how enemies get around), so they can never drift apart.
 // North is -z (away from the camera). Rough plan:
 //
-//              pine                         pine
+//            sakura                       sakura
 //   PAGODA  bamboo   [====== TEMPLE ======]   bamboo   house
-//   maple            lantern  path  lantern            house   (east street)
+//   sakura           lantern  path  lantern            house   (east street)
 //   thatch    house  house    ( PLAZA )    house  house  house
-//   thatch    maple          (  well  )          maple
+//   thatch    sakura         (  well  )          sakura
 //   ~~ =bridge= ~~~~~ stream ~~~~ =bridge= ~~~~~ =bridge= ~~~~~
 //                               torii
 
@@ -61,17 +61,19 @@ export const BRIDGES = Object.freeze([
 
 export const TORII = Object.freeze({ x: 0, z: 21, halfSpan: 2.6, height: 4.2 });
 
+// Every tree is a sakura (world/sakura.js): grand ones mark the plaza, the temple and the south field;
+// small ones fill the precincts and streets.
 export const TREES = Object.freeze([
-  { x: -9, z: -6, kind: 'cherry' }, { x: 9, z: -2, kind: 'cherry' },
-  { x: -27, z: 10, kind: 'pine' }, { x: 27, z: 9, kind: 'pine' },
-  { x: -14, z: 20, kind: 'cherry' }, { x: 15, z: 21, kind: 'pine' },
-  { x: -15, z: -18, kind: 'pine' }, { x: 15, z: -18, kind: 'pine' },
+  { x: -9, z: -6, kind: 'grand' }, { x: 9, z: -2, kind: 'grand' },
+  { x: -27, z: 10, kind: 'small' }, { x: 27, z: 9, kind: 'small' },
+  { x: -14, z: 20, kind: 'grand' }, { x: 15, z: 21, kind: 'small' },
+  { x: -15, z: -18, kind: 'small' }, { x: 15, z: -18, kind: 'small' },
   // Behind the temple.
-  { x: -17, z: -32, kind: 'pine' }, { x: 17, z: -32, kind: 'pine' },
-  // Red maples round the pagoda precinct and the east street.
-  { x: -45, z: -14, kind: 'maple' }, { x: -33, z: -32, kind: 'maple' }, { x: -46, z: 2, kind: 'maple' },
-  { x: 46, z: -12, kind: 'maple' }, { x: 31.5, z: -33, kind: 'maple' }, { x: 32, z: 22, kind: 'maple' },
-  { x: -30, z: 22, kind: 'cherry' }, { x: 45, z: 4, kind: 'cherry' },
+  { x: -17, z: -32, kind: 'grand' }, { x: 17, z: -32, kind: 'grand' },
+  // Round the pagoda precinct and the east street.
+  { x: -45, z: -14, kind: 'small' }, { x: -33, z: -32, kind: 'small' }, { x: -46, z: 2, kind: 'small' },
+  { x: 46, z: -12, kind: 'small' }, { x: 31.5, z: -33, kind: 'small' }, { x: 32, z: 22, kind: 'small' },
+  { x: -30, z: 22, kind: 'small' }, { x: 45, z: 4, kind: 'small' },
 ].map(Object.freeze));
 
 // Bamboo fills the two north corners: [centerX, centerZ, halfX, halfZ].
@@ -115,8 +117,24 @@ export const OBSTACLES = Object.freeze([
   box(PAGODA.x, PAGODA.z, PAGODA.platform / 2, PAGODA.platform / 2),
   ...HOUSES.map(houseBox),
   ...streamBoxes(),
-  ...BAMBOO_GROVES.map(([x, z, halfX, halfZ]) => box(x, z, halfX, halfZ)),
   ...[-1, 1].map((side) => box(TORII.x + side * TORII.halfSpan, TORII.z, 0.3, 0.3)),
   ...TREES.map(({ x, z }) => box(x, z, 0.4, 0.4)),
   ...STONE_LANTERNS.map(({ x, z }) => box(x, z, 0.3, 0.3)),
+]);
+
+const PATH_WIDTH = 3;
+const LANE_WIDTH = PATH_WIDTH * 0.8;
+const path = (x, fromZ, toZ, width) => box(x, (fromZ + toZ) / 2, width / 2, (toZ - fromZ) / 2);
+const BRIDGE_LANDING_Z = STREAM.z - STREAM.halfWidth;
+
+/** Walkable earth paths, drawn on the ground and kept clear of grass. */
+export const PATHS = Object.freeze([
+  // The main way: temple, plaza, torii.
+  path(0, HALL.centerZ + HALL.depth / 2 + HALL.porchDepth, PLAZA.z - PLAZA.radius, PATH_WIDTH),
+  path(0, PLAZA.z + PLAZA.radius, TORII.z + 2, PATH_WIDTH),
+  // Side lanes: to the east and west bridges, up to the pagoda, and along the east street.
+  path(BRIDGES[1].x, BRIDGE_LANDING_Z - 12, BRIDGE_LANDING_Z, LANE_WIDTH),
+  path(BRIDGES[2].x, BRIDGE_LANDING_Z - 10, BRIDGE_LANDING_Z, LANE_WIDTH),
+  path(PAGODA.x, PAGODA.z + PAGODA.platform / 2, PAGODA.z + PAGODA.platform / 2 + 9, PATH_WIDTH),
+  path(34.5, BOUNDS.minZ + 3, 2, LANE_WIDTH),
 ]);

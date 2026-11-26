@@ -16,10 +16,17 @@ const ZOOM_STEP = 2.5;
 const FOLLOW_RATE = 6;
 const ZOOM_RATE = 1.6;
 const SHAKE_DECAY = 3;
+// Shake is a smooth wobble, not a new random spot every frame: per-frame jitter strobed and tired players' eyes.
+const SHAKE_SWAY = 0.35;
+const SHAKE_RATE_X = 2 * Math.PI * 9;
+const SHAKE_RATE_Y = 2 * Math.PI * 7;
 // A kill snaps the camera in by a share of its distance, then it eases back out.
 const PUNCH_RECOVER_RATE = 7;
 const MAX_PUNCH = 0.2;
 const FOCUS_HEIGHT = 1;
+// Paused, the camera eases back a little to show more of the village, and returns on resume.
+const PAUSE_PULL_BACK = 1.3;
+const PAUSE_EASE_RATE = 2.5;
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /** Follows the ninja from a fixed angle, with an intro glide, wheel zoom and hit shake. */
@@ -31,10 +38,13 @@ export class CameraRig {
   #distance = INTRO_DISTANCE;
   #targetDistance = 0;
   #shake = 0;
+  #shakeClock = 0;
   #raycaster = new THREE.Raycaster();
   #screenPoint = new THREE.Vector2();
   #groundHit = new THREE.Vector3();
   #punch = 0;
+  #pullBack = 1;
+  #pausedTarget = 1;
   #basis = {
     forward: new THREE.Vector3(-VIEW_DIRECTION.x, 0, -VIEW_DIRECTION.z).normalize(),
     right: new THREE.Vector3(),
@@ -86,6 +96,11 @@ export class CameraRig {
     this.#shake = Math.max(this.#shake, amount);
   }
 
+  /** Eases the camera back while paused and in again on resume. */
+  setPaused(paused) {
+    this.#pausedTarget = paused ? PAUSE_PULL_BACK : 1;
+  }
+
   /** @param {number} amount share of the camera distance to jump in by (0.1 = 10% closer) */
   punch(amount) {
     this.#punch = Math.min(MAX_PUNCH, Math.max(this.#punch, amount));
@@ -96,12 +111,14 @@ export class CameraRig {
     this.#focus.lerp(this.#desiredFocus, 1 - Math.exp(-FOLLOW_RATE * dt));
     this.#distance += (this.#targetDistance - this.#distance) * (1 - Math.exp(-ZOOM_RATE * dt));
     this.#shake = Math.max(0, this.#shake - SHAKE_DECAY * dt);
+    this.#shakeClock += dt;
     this.#punch *= Math.exp(-PUNCH_RECOVER_RATE * dt);
+    this.#pullBack += (this.#pausedTarget - this.#pullBack) * (1 - Math.exp(-PAUSE_EASE_RATE * dt));
 
-    const distance = this.#distance * (1 - this.#punch);
+    const distance = this.#distance * (1 - this.#punch) * this.#pullBack;
     const position = this.#camera.position.copy(this.#focus).addScaledVector(VIEW_DIRECTION, distance);
-    position.x += (Math.random() - 0.5) * this.#shake;
-    position.y += (Math.random() - 0.5) * this.#shake;
+    position.x += Math.sin(this.#shakeClock * SHAKE_RATE_X) * SHAKE_SWAY * this.#shake;
+    position.y += Math.cos(this.#shakeClock * SHAKE_RATE_Y) * SHAKE_SWAY * this.#shake;
     this.#camera.lookAt(this.#focus);
   }
 

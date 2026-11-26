@@ -3,7 +3,7 @@ import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { BonePoser, findBones } from './BonePoser.js';
 import { cloneRig } from './cloneRig.js';
-import { FigureShade } from './FigureShade.js';
+import { FigureShade, HIDDEN_LEVEL } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
 
 // The ninja is 2.1 tall; his walk and run clips play at their natural rate at these ground speeds.
@@ -65,7 +65,7 @@ export class GltfCreatureModel {
     this.#gait = new GaitMixer(rig, asset.animations, {
       walkSpeed: NINJA_GAIT.walkSpeed * stride, runSpeed: NINJA_GAIT.runSpeed * stride,
     });
-    this.#shade = new FigureShade(this.#root);
+    this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.enemy);
   }
 
   get root() { return this.#root; }
@@ -82,8 +82,9 @@ export class GltfCreatureModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
-  setShade(hidden) {
-    this.#shade.setHidden(hidden);
+  /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
+  setShade(amount) {
+    this.#shade.setHidden(amount);
   }
 
   /** @param {'none'|'windup'|'strike'} action  @param {number} progress 0..1 within the action */

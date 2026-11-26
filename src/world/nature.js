@@ -1,13 +1,23 @@
 import * as THREE from 'three';
-import { BAMBOO_GROVES, BOUNDS, BRIDGES, HALL, PAGODA, PLAZA, STREAM, TORII } from './layout.js';
-import { placeFlat } from './place.js';
+import { BAMBOO_GROVES, BOUNDS, PATHS, PLAZA, STREAM, TREES } from './layout.js';
+import { mergeByMaterial, place, placeFlat } from './place.js';
+import { createRandom } from '../rules/random.js';
+import { bendWithBodies } from './BendingCover.js';
 
 // Builders for the ground and growing things. Like buildings.js, they place what layout.js describes.
 
 const GROUND_SIZE = 160;
 const PATH_WIDTH = 3;
-const GRASS = Object.freeze({ blades: 3000, fallenLeaves: 90, depth: 16 });
-const BAMBOO = Object.freeze({ stalksPerGrove: 70, radius: 0.09, minHeight: 6, maxHeight: 9.5 });
+const GRASS = Object.freeze({ fallenLeaves: 90, depth: 16 });
+// Groves: leafy model clumps (scaled evenly) plus thin bare culms (only their height scales) rising between them.
+const BAMBOO = Object.freeze({
+  seed: 9001, radius: 0.09, clumpTint: 0.9, clumpsPerGrove: 8, culmsBetweenClumps: 24, culmsAlone: 70,
+  clump: Object.freeze({ minHeight: 5.5, maxHeight: 7.5, widen: true }),
+  culm: Object.freeze({ minHeight: 6.5, maxHeight: 9.5, widen: false }),
+  // How bamboo gives way (world/BendingCover.js): it sways gently, and a body walking through leans the stems
+  // aside from well beyond its own size (a clump is wide), springing back as it passes.
+  give: Object.freeze({ height: 1, sway: 0.05, pushLean: 0.3, flatten: 0.05, reach: 2.4 }),
+});
 const FENCE = Object.freeze({ postSpacing: 2.2, postHeight: 1.1, railHeights: Object.freeze([0.4, 0.9]) });
 
 /** The village floor, the lighter stone plaza and the paths linking temple, plaza, bridge and torii. */
@@ -15,36 +25,21 @@ export function buildGround(scene, materials) {
   placeFlat(scene, new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), materials.ground, [0, 0, 0]);
   placeFlat(scene, new THREE.CircleGeometry(PLAZA.radius, 40), materials.plaza, [PLAZA.x, 0.015, PLAZA.z]);
 
-  const templeFront = HALL.centerZ + HALL.depth / 2 + HALL.porchDepth;
-  const segments = [
-    [templeFront, PLAZA.z - PLAZA.radius],
-    [PLAZA.z + PLAZA.radius, TORII.z + 2],
-  ];
-  for (const [fromZ, toZ] of segments) {
-    placeFlat(scene, new THREE.PlaneGeometry(PATH_WIDTH, toZ - fromZ), materials.path, [0, 0.01, (fromZ + toZ) / 2]);
+  for (const { minX, maxX, minZ, maxZ } of PATHS) {
+    placeFlat(scene, new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), materials.path, [(minX + maxX) / 2, 0.01, (minZ + maxZ) / 2]);
   }
-  // Side lanes: to the east and west bridges, up to the pagoda, and along the east street.
-  const lane = (x, fromZ, toZ, width = PATH_WIDTH * 0.8) =>
-    placeFlat(scene, new THREE.PlaneGeometry(width, toZ - fromZ), materials.path, [x, 0.01, (fromZ + toZ) / 2]);
-  const bridgeLandingZ = STREAM.z - STREAM.halfWidth;
-  lane(BRIDGES[1].x, bridgeLandingZ - 12, bridgeLandingZ);
-  lane(BRIDGES[2].x, bridgeLandingZ - 10, bridgeLandingZ);
-  lane(PAGODA.x, PAGODA.z + PAGODA.platform / 2, PAGODA.z + PAGODA.platform / 2 + 9, PATH_WIDTH);
-  lane(34.5, BOUNDS.minZ + 3, 2);
 }
 
-/** The stream: dark water along its whole length (bridges sit on top) with a speckle that can scroll. */
+/** The stream: flowing water along its whole length (bridges sit on top). */
 export function buildStream(scene, materials) {
   const length = GROUND_SIZE;
   return placeFlat(scene, new THREE.PlaneGeometry(length, STREAM.halfWidth * 2), materials.water, [0, 0.03, STREAM.z]);
 }
 
-/** South of the stream: a field of short grass and fallen leaves, instanced into two draw calls. */
+/** South of the stream: a green field strewn with fallen leaves (the swaying tufts are GrassField). */
 export function buildGrassField(scene, materials) {
   const startZ = STREAM.z + STREAM.halfWidth + 0.2;
   placeFlat(scene, new THREE.PlaneGeometry(GROUND_SIZE, GRASS.depth * 2), materials.grass, [0, 0.012, startZ + GRASS.depth]);
-  const bladeGeometry = new THREE.ConeGeometry(0.05, 0.35, 3).translate(0, 0.17, 0);
-  scatter(scene, bladeGeometry, materials.blade, GRASS.blades, startZ, 0.6);
   const leafGeometry = new THREE.PlaneGeometry(0.28, 0.16).rotateX(-Math.PI / 2).translate(0, 0.03, 0);
   scatter(scene, leafGeometry, materials.fallenLeaf, GRASS.fallenLeaves, startZ, 1);
 }
@@ -70,32 +65,56 @@ function scatter(scene, geometry, material, count, startZ, heightJitter) {
 }
 
 /**
- * Dense bamboo in the north corners: tall thin stalks, one instanced draw call per grove
- * (separate, so each grove can turn see-through on its own). Returns the groves.
+ * Bamboo in the north corners, one grove per corner (separate, so each can turn see-through on its own).
+ * A grove is leafy clumps of the downloaded bamboo (assets/trees/bamboo.glb) staggered across it, with tall bare
+ * culms rising between and above them: two instanced draw calls. Without the model it is culms only.
+ * There is no wall: the ninja and the enemies walk through, and the stems bend aside (BendingCover.js).
+ * @param {THREE.Object3D|null} clumpModel the loaded bamboo scene
+ * @returns {THREE.Group[]} the groves
  */
-export function buildBamboo(scene, materials) {
-  const stalk = new THREE.CylinderGeometry(BAMBOO.radius, BAMBOO.radius * 1.2, 1, 6).translate(0, 0.5, 0);
-  return BAMBOO_GROVES.map((grove) => buildGrove(scene, stalk, materials.bamboo, grove));
+export function buildBamboo(scene, materials, clumpModel, field) {
+  const random = createRandom(BAMBOO.seed);
+  const culm = new THREE.CylinderGeometry(BAMBOO.radius, BAMBOO.radius * 1.2, 1, 6).translate(0, 0.5, 0);
+  const clumpGeometry = clumpModel ? geometryOf(clumpModel) : null;
+  const clumpMaterial = bendWithBodies(new THREE.MeshLambertMaterial({
+    vertexColors: true, flatShading: true, side: THREE.DoubleSide, color: new THREE.Color().setScalar(BAMBOO.clumpTint),
+  }), field, BAMBOO.give);
+  const culmMaterial = bendWithBodies(materials.bamboo, field, BAMBOO.give);
+  return BAMBOO_GROVES.map((grove) => {
+    const group = new THREE.Group();
+    const culms = clumpGeometry ? BAMBOO.culmsBetweenClumps : BAMBOO.culmsAlone;
+    group.add(scatterGrove(random, culm, culmMaterial, grove, culms, BAMBOO.culm));
+    if (clumpGeometry) group.add(scatterGrove(random, clumpGeometry, clumpMaterial, grove, BAMBOO.clumpsPerGrove, BAMBOO.clump));
+    scene.add(group);
+    return group;
+  });
 }
 
-function buildGrove(scene, geometry, material, [x, z, halfX, halfZ]) {
-  const stalks = new THREE.InstancedMesh(geometry, material, BAMBOO.stalksPerGrove);
+/** The first mesh's geometry in a loaded model (the slimmed bamboo is one mesh, its foot at the origin, height 1). */
+function geometryOf(model) {
+  let geometry = null;
+  model.traverse((object) => { if (!geometry && object.isMesh) geometry = object.geometry; });
+  return geometry;
+}
+
+/** Copies of a unit-high geometry strewn over a grove, each leaning a little, turned and sized its own way. */
+function scatterGrove(random, geometry, material, [x, z, halfX, halfZ], count, { minHeight, maxHeight, widen }) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   const matrix = new THREE.Matrix4();
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const position = new THREE.Vector3();
   const lean = new THREE.Euler();
-  for (let i = 0; i < BAMBOO.stalksPerGrove; i++) {
-    position.set(x + (Math.random() * 2 - 1) * halfX, 0, z + (Math.random() * 2 - 1) * halfZ);
-    // Stalks lean a little, never all the same way.
-    rotation.setFromEuler(lean.set((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12));
-    const height = BAMBOO.minHeight + Math.random() * (BAMBOO.maxHeight - BAMBOO.minHeight);
-    scale.set(1, height, 1);
-    stalks.setMatrixAt(i, matrix.compose(position, rotation, scale));
+  for (let i = 0; i < count; i++) {
+    position.set(x + (random() * 2 - 1) * halfX, 0, z + (random() * 2 - 1) * halfZ);
+    // Never all leaning the same way.
+    rotation.setFromEuler(lean.set((random() - 0.5) * 0.12, random() * Math.PI * 2, (random() - 0.5) * 0.12));
+    const height = minHeight + random() * (maxHeight - minHeight);
+    scale.set(widen ? height : 1, height, widen ? height : 1);
+    mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
   }
-  stalks.castShadow = true;
-  scene.add(stalks);
-  return stalks;
+  mesh.castShadow = true;
+  return mesh;
 }
 
 /** A low wooden fence on the east, west and north edges marks where the village ends. */
@@ -124,4 +143,25 @@ export function buildBoundaryFence(scene, materials) {
   const matrix = new THREE.Matrix4();
   posts.forEach(([x, z], i) => postMesh.setMatrixAt(i, matrix.makeTranslation(x, FENCE.postHeight / 2, z)));
   scene.add(postMesh);
+}
+
+const GARDEN_STONES = Object.freeze({ perTree: 3, seed: 401, minReach: 0.75, reachRange: 0.5, minSize: 0.16, sizeRange: 0.18 });
+
+/** A few mossy garden stones at the foot of every tree, as in a Japanese garden: one merged mesh. */
+export function buildGardenStones(scene, materials) {
+  const random = createRandom(GARDEN_STONES.seed);
+  const group = new THREE.Group();
+  const rock = new THREE.DodecahedronGeometry(1, 0);
+  for (const { x, z } of TREES) {
+    for (let i = 0; i < GARDEN_STONES.perTree; i++) {
+      const angle = random() * Math.PI * 2;
+      const reach = GARDEN_STONES.minReach + random() * GARDEN_STONES.reachRange;
+      const size = GARDEN_STONES.minSize + random() * GARDEN_STONES.sizeRange;
+      const stone = place(group, rock, materials.stone, [x + Math.cos(angle) * reach, size * 0.4, z + Math.sin(angle) * reach],
+        { receiveShadow: true, rotationY: random() * Math.PI });
+      stone.scale.set(size * 1.3, size * 0.7, size);
+    }
+  }
+  scene.add(group);
+  mergeByMaterial(group);
 }

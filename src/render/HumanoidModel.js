@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { drawCutFinishPose } from '../rules/drawCutFinish.js';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { BladeGlow } from './BladeGlow.js';
 import { Coat } from './Coat.js';
-import { FigureShade, ownMaterials } from './FigureShade.js';
+import { FigureShade, HIDDEN_LEVEL, ownMaterials } from './FigureShade.js';
 import { SlashTrail } from './SlashTrail.js';
 
 const STRIDE_PER_UNIT = 2;
@@ -132,7 +133,7 @@ export class HumanoidModel {
     this.#freeArm = this.#buildArm(SHOULDER.x, geometry, materials.trim);
     this.#sword = this.#buildSword(geometry, materials);
     this.#trail = new SlashTrail(this.#root, geometry.trail, materials.trailColor);
-    this.#shade = new FigureShade(this.#root);
+    this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.player);
     this.#bladeGlow = new BladeGlow(this.#sword);
   }
 
@@ -150,8 +151,9 @@ export class HumanoidModel {
     this.#flashLeft = FLASH_SECONDS;
   }
 
-  setShade(hidden) {
-    this.#shade.setHidden(hidden);
+  /** @param {number} amount 0..1 how far behind scenery (FigureShade) */
+  setShade(amount) {
+    this.#shade.setHidden(amount);
   }
 
   setBladeReady(ready) {
@@ -174,6 +176,8 @@ export class HumanoidModel {
 
     if (action === 'slash') this.#poseSlash(progress);
     else if (action === 'stance') this.#poseStance(progress);
+    // The stand-in has no finishing pose: it shows the finish as the blade's sweep.
+    else if (action === 'finish') this.#poseSlash(drawCutFinishPose(progress).sweep);
 
     if (action === 'fall') this.#poseFall(progress);
     else this.#sway(dt);
