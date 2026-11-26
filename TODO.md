@@ -15,7 +15,7 @@ Stages: ✅ done · 🚧 in progress · ⏳ not started.
 - [x] Auto quality: a run averaging under 45 fps for 3 s steps down one level (quality.js QUALITY_LEVELS: fewer
       rows, then no shadows, then half and a quarter of the grass). It never steps back up.
 
-## 🚧 2. Powers (upgrade cards)
+## ✅ 2. Powers (upgrade cards)
 Every run starts with no powers. After each wave, the game pauses and shows 3 random cards from the pool; the player
 picks 1 (keys 1-3, click or tap). Picking a power you have levels it up. Each power has a base (no card) and levels
 I-III; Iron Will is the exception with I-II (hearts 3, max 5). Design: docs/superpowers/specs/2026-11-26-power-cards-design.md.
@@ -37,13 +37,13 @@ The pool (the user wants all of them). Batch A (number changes, build first):
 - Execution (weaker trolls) was removed: trolls stay 3 cuts, goblins 1.
 
 Batch B (new effects):
-- [ ] Twin Fang: a second, weaker echo slash follows each slash; stronger each level.
-- [ ] Phantom Dash: dashing through an enemy cuts it.
-- [ ] Ghost Trail: dash afterimages burst in a small cutting ring as they fade.
-- [ ] Crimson Wave: after a draw-cut, a red wave carries on along the line and cuts enemies further out.
+- [x] Twin Fang: a second, weaker echo slash follows each slash; stronger each level.
+- [x] Phantom Dash: dashing through an enemy cuts it.
+- [x] Ghost Trail: dash afterimages burst in a small cutting ring as they fade.
+- [x] Crimson Wave: after a draw-cut, a red wave carries on along the line and cuts enemies further out.
 
 Also:
-- [ ] Run summary on death: kills, best combo, biggest draw-cut, time, and the powers taken with their levels.
+- [x] Run summary on death: kills, best combo, biggest draw-cut, time, and the powers taken with their levels.
 
 ## ⏳ 3. Archer enemy
 - [ ] Keeps its distance, draws a bow with a visible wind-up, fires a slow, glowing arrow that the ninja can dash
