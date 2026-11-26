@@ -68,6 +68,7 @@ export class Powers {
       ...base,
       reach: this.#value('longReach', 'reach', base.reach),
       maxHealth: this.#value('ironWill', 'maxHealth', base.maxHealth),
+      echoReachShare: this.#value('twinFang', 'echoReachShare', base.echoReachShare),
       dash: {
         ...base.dash,
         cooldownSeconds: this.#value('shadowStep', 'dashCooldownSeconds', base.dash.cooldownSeconds),
@@ -97,6 +98,21 @@ export class Powers {
   }
 
   get comboSlowSeconds() { return this.#value('focus', 'comboSlowSeconds', 0); }
+
+  /** Phantom Dash: whether dashing through an enemy of this kind cuts it. */
+  dashCuts(kind) {
+    if (this.level('phantomDash') === NO_LEVEL) return false;
+    return kind !== 'troll' || this.#value('phantomDash', 'dashCutsTrolls', false);
+  }
+
+  /** Phantom Dash III: a dash kill gives the dash back. */
+  get dashKillRefunds() { return this.#value('phantomDash', 'dashKillRefunds', false); }
+
+  /** Ghost Trail: how far each ghost's ring cuts (0: no ghosts). */
+  get ghostRadius() { return this.#value('ghostTrail', 'ghostRadius', 0); }
+
+  /** Crimson Wave: how far past a draw-cut's end the wave runs (0: no wave). */
+  get waveLength() { return this.#value('crimsonWave', 'waveLength', 0); }
 
   /** The current level's `key`, or `fallback` at base. */
   #value(id, key, fallback) {

@@ -153,3 +153,45 @@ test('Shadow Step III gives two dash charges', () => {
 });
 
 test('there is no Execution power', () => assert.equal('execution' in POWERS, false));
+
+test('Twin Fang sets how far the echo reaches, as a share of the slash', () => {
+  const powers = new Powers(POWERS);
+  const share = () => powers.playerTuning(PLAYER).echoReachShare;
+  assert.equal(share(), 0);
+  for (const expected of [0.7, 0.85, 1]) {
+    powers.raise('twinFang');
+    assert.equal(share(), expected);
+  }
+});
+
+test('Phantom Dash cuts goblins, then trolls too, then refunds the dash on a kill', () => {
+  const powers = new Powers(POWERS);
+  assert.equal(powers.dashCuts('goblin'), false);
+  powers.raise('phantomDash');
+  assert.equal(powers.dashCuts('goblin'), true);
+  assert.equal(powers.dashCuts('troll'), false);
+  assert.equal(powers.dashKillRefunds, false);
+  powers.raise('phantomDash');
+  assert.equal(powers.dashCuts('troll'), true);
+  assert.equal(powers.dashKillRefunds, false);
+  powers.raise('phantomDash');
+  assert.equal(powers.dashKillRefunds, true);
+});
+
+test('Ghost Trail widens its cutting rings', () => {
+  const powers = new Powers(POWERS);
+  assert.equal(powers.ghostRadius, 0);
+  for (const expected of [1, 1.4, 1.8]) {
+    powers.raise('ghostTrail');
+    assert.equal(powers.ghostRadius, expected);
+  }
+});
+
+test('Crimson Wave runs further each level', () => {
+  const powers = new Powers(POWERS);
+  assert.equal(powers.waveLength, 0);
+  for (const expected of [3, 5, 7]) {
+    powers.raise('crimsonWave');
+    assert.equal(powers.waveLength, expected);
+  }
+});

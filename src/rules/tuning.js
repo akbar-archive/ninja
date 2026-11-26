@@ -16,6 +16,8 @@ export const PLAYER = Object.freeze({
   // Three hearts, as in most games; they come back only when earned (HEART_REWARDS), never for free.
   maxHealth: 3,
   invulnerableSeconds: 1.0,
+  // The Twin Fang power's echo slash reaches this share of the slash (0: no echo at base).
+  echoReachShare: 0,
   // A dash is a quick, untouchable burst: long enough to slip past a strike, too short to flee a wave.
   dash: Object.freeze({ speed: 17, seconds: 0.18, cooldownSeconds: 0.55, charges: 1 }),
   // Iai draw-cut: hold slash to crouch into the stance, release to blink forward through a line of enemies,
@@ -113,6 +115,41 @@ export const POWERS = Object.freeze({
       { slowMotionSeconds: 0.9, comboSlowEvery: 0, comboSlowSeconds: 0.35, line: 'Slow motion lasts longer.' },
       { slowMotionSeconds: 1.1, comboSlowEvery: 10, comboSlowSeconds: 0.35, line: 'Every 10th kill in a chain slows time.' },
       { slowMotionSeconds: 1.3, comboSlowEvery: 5, comboSlowSeconds: 0.35, line: 'Every 5th kill in a chain slows time.' },
+    ]),
+  }),
+  // Batch B: new kinds of cut. Each of their cuts is one ordinary hit (a goblin falls, a troll loses one of its 3).
+  twinFang: Object.freeze({
+    name: 'Twin Fang',
+    levels: Object.freeze([
+      { echoReachShare: 0.7, line: 'A red echo follows every slash.' },
+      { echoReachShare: 0.85, line: 'Your echo reaches further.' },
+      { echoReachShare: 1, line: 'Your echo cuts as far as your slash.' },
+    ]),
+  }),
+  phantomDash: Object.freeze({
+    name: 'Phantom Dash',
+    levels: Object.freeze([
+      { dashCutsTrolls: false, dashKillRefunds: false, line: 'Dash through goblins to cut them.' },
+      { dashCutsTrolls: true, dashKillRefunds: false, line: 'Dash through trolls too.' },
+      { dashCutsTrolls: true, dashKillRefunds: true, line: 'A dash kill gives the dash back.' },
+    ]),
+  }),
+  // ghostRadius: how far each ghost's ring cuts.
+  ghostTrail: Object.freeze({
+    name: 'Ghost Trail',
+    levels: Object.freeze([
+      { ghostRadius: 1, line: 'Your dash leaves cutting ghosts.' },
+      { ghostRadius: 1.4, line: 'Wider ghost cuts.' },
+      { ghostRadius: 1.8, line: 'Even wider ghost cuts.' },
+    ]),
+  }),
+  // waveLength: how far past the draw-cut's end the wave runs.
+  crimsonWave: Object.freeze({
+    name: 'Crimson Wave',
+    levels: Object.freeze([
+      { waveLength: 3, line: 'A red wave runs on after your draw-cut.' },
+      { waveLength: 5, line: 'The wave runs further.' },
+      { waveLength: 7, line: 'The wave runs very far.' },
     ]),
   }),
 });

@@ -61,3 +61,19 @@ test('cannot start a dash while one is active', () => {
   dash.tryStart();
   assert.equal(dash.tryStart(), false);
 });
+
+test('a refund lets the next dash start at once', () => {
+  const dash = new Dash(TUNING);
+  dash.tryStart();
+  run(dash, 0.2);
+  dash.refund();
+  assert.equal(dash.tryStart(), true);
+});
+
+test('a refund at full charges does nothing', () => {
+  const dash = new Dash(TUNING);
+  dash.refund();
+  dash.tryStart();
+  run(dash, 0.2);
+  assert.equal(dash.tryStart(), false);
+});

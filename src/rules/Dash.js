@@ -30,6 +30,11 @@ export class Dash {
     return true;
   }
 
+  /** One spent charge back (Phantom Dash III); never more than the dash holds. */
+  refund() {
+    this.#ready = Math.min(this.#charges, this.#ready + 1);
+  }
+
   update(dt) {
     this.#sinceStart += dt;
     if (this.#ready === this.#charges) return;
