@@ -33,6 +33,10 @@ export class Village {
   #occluders;
   #fineScenery;
   #lights = [];
+  #moon;
+  #shadowsBuilt;
+  #grass;
+  #grassTufts;
   #gloom = 0;
   #targetGloom = 0;
   #time = 0;
@@ -51,7 +55,8 @@ export class Village {
     buildGround(scene, materials);
     buildStream(scene, materials);
     buildGrassField(scene, materials);
-    plantGrass(scene, this.#bodies);
+    this.#grass = plantGrass(scene, this.#bodies);
+    this.#grassTufts = this.#grass.count;
     const groves = buildBamboo(scene, materials, bamboo, this.#bodies);
     buildBoundaryFence(scene, materials);
     const hall = buildHall(scene, materials);
@@ -74,6 +79,16 @@ export class Village {
 
   /** Everything tall enough to hide a figure, so it can turn see-through (render/SeeThrough.js). */
   get occluders() { return this.#occluders; }
+
+  /**
+   * Render detail chosen by quality (render/quality.js): turning the moon's shadows off and on recompiles the
+   * shaders, so it is only done when the level changes.
+   * @param {{shadows: boolean, grassShare: number}} detail grassShare: 0..1 of the tufts drawn
+   */
+  setDetail({ shadows, grassShare }) {
+    this.#moon.castShadow = shadows && this.#shadowsBuilt;
+    this.#grass.count = Math.round(this.#grassTufts * grassShare);
+  }
 
   /** @param {number} amount 0 (normal night) to 1 (the world holds its breath for the draw-cut) */
   setGloom(amount) {
@@ -154,6 +169,8 @@ export class Village {
     this.#addLight(new THREE.HemisphereLight(0x8a90b0, 0x2a2018, 2.1));
 
     const moon = new THREE.DirectionalLight(0xb8bcd8, 2.2);
+    this.#moon = moon;
+    this.#shadowsBuilt = shadows;
     moon.position.set(-18, 32, 20);
     if (shadows) {
       moon.castShadow = true;

@@ -65,6 +65,8 @@ export class Game {
   #subSteps;
   #createBattle;
   #isTouch;
+  #autoQuality;
+  #screenSize = null;
   #state = State.TITLE;
   #battle = null;
   #hitstop = 0;
@@ -103,6 +105,7 @@ export class Game {
     this.#subSteps = deps.subSteps;
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
+    this.#autoQuality = deps.autoQuality;
 
     this.#player.place(START.x, START.z);
     this.#cameraRig.startIntro();
@@ -110,9 +113,17 @@ export class Game {
   }
 
   resize({ width, height, devicePixelRatio }) {
-    this.#ascii.configure(chooseQuality({ isTouch: this.#isTouch, width, height, devicePixelRatio }), width, height);
+    this.#screenSize = { width, height, devicePixelRatio };
+    this.#applyQuality();
     this.#cameraRig.setAspect(width / height);
     this.#screens.setRotateHint(this.#isTouch && height > width);
+  }
+
+  #applyQuality() {
+    const { width, height } = this.#screenSize;
+    const quality = chooseQuality({ ...this.#screenSize, isTouch: this.#isTouch, level: this.#autoQuality.level });
+    this.#ascii.configure(quality, width, height);
+    this.#scenery.setDetail(quality);
   }
 
   pause() {
@@ -165,6 +176,8 @@ export class Game {
       this.pause();
       return;
     }
+    // Judged only mid-run: the title and pause screens are calmer than a fight.
+    if (this.#autoQuality.observe(dt)) this.#applyQuality();
     this.#simulate(dt);
     this.#arrows.update(this.#pool.all);
     this.#miniMap.update(dt, this.#player, this.#pool.all);

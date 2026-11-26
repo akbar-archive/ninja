@@ -35,7 +35,8 @@ The look began from a reference clip (`ninja-game.mp4`), since deleted at the us
     - The pool holds 14 `cloneRig` copies of his whole root (sword included, slash trail left out), unlit, fading by colour, with no shadows.
     - For speed, the copies use `assets/characters/ninja-ghost.glb` (6k triangles, no texture: they borrow the ninja's). If it fails to load they use the full mesh.
   - Also: CameraRig, Sparks, Drift (leaves and embers), quality.
-  - quality sizes cells in device pixels (about 270 fine rows on the short side), so the look is the same at any browser zoom, DPI or device. Lower `TARGET_ROWS` if a device lags.
+  - quality sizes cells in device pixels (about 270 fine rows on the short side at full quality), so the look is the same at any browser zoom, DPI or device. `QUALITY_LEVELS` (quality.js) are lighter steps: fewer rows, no shadows, less grass (`Village.setDetail`). `rules/AutoQuality.js` drops one level when a run averages under 45 fps for 3 s (main.js AUTO_QUALITY), never back up; Game applies it.
+  - Debug meter (`ui/FpsMeter.js`, `rules/FrameStats.js`): F toggles it, `?fps` in the URL shows it on phones. renderer.info.autoReset is off and reset once per frame, so draw calls count every pass.
 - `world/`: an old-Japan village, 96×66 units (x ±48, z -38..28).
   - North (-z) has the temple hall, bamboo, and pines behind it. The centre is a plaza with a well and lanterns, with houses round it.
   - The west has a five-storey pagoda precinct with sakura and thatched farmhouses. The east has a street of tiled townhouses.
@@ -116,4 +117,4 @@ The look began from a reference clip (`ninja-game.mp4`), since deleted at the us
   - The texture is converted to greyscale at load (`greyscaleTexture.js`). Brightness is set by `GLOW` and `COLOR`.
 - Only one ninja can be made per load (ModelFactory clears the asset).
 - `MotionSensor` (rules/) is shared by both bodies, for lean, coat and sleeves.
-- Not yet checked: frame rate on phones. If it lags, lower `TARGET_ROWS` (quality.js) before cutting more triangles.
+- Not yet checked: frame rate on phones (open with `?fps`). Auto quality lowers rows first; cut triangles only if that is not enough.

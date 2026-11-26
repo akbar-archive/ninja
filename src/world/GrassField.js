@@ -17,6 +17,7 @@ const GIVE = Object.freeze({ height: TUFT.height, sway: 0.45, pushLean: 0.8, fla
  * Grass tufts over every open patch of the village and the field: one instanced draw call.
  * They sway in the wind and part around the ninja and the enemies, bending on the GPU.
  * @param {import('./BendingCover.js').BodyField} field where the wind and the bodies are
+ * @returns {THREE.InstancedMesh} the tufts, in random order: drawing only the first ones thins the grass evenly
  */
 export function plantGrass(scene, field) {
   const spots = grassSpots(TUFTS, createRandom(SEED));
@@ -37,6 +38,7 @@ export function plantGrass(scene, field) {
   mesh.frustumCulled = false;
   mesh.layers.set(GROUND_COVER_LAYER);
   scene.add(mesh);
+  return mesh;
 }
 
 /** A few thin blades leaning out from one root, dark at the base and lighter at the tip. */

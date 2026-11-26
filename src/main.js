@@ -25,12 +25,16 @@ import { ModelFactory } from './render/ModelFactory.js';
 import { SeeThrough } from './render/SeeThrough.js';
 import { Sparks } from './render/Sparks.js';
 import { Stains } from './render/Stains.js';
+import { QUALITY_LEVEL_COUNT } from './render/quality.js';
 import { SubSteps } from './rules/SubSteps.js';
+import { AutoQuality } from './rules/AutoQuality.js';
+import { FrameStats } from './rules/FrameStats.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
 import { ENEMY_KINDS } from './rules/tuning.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
+import { FpsMeter } from './ui/FpsMeter.js';
 import { Hud } from './ui/Hud.js';
 import { MiniMap } from './ui/MiniMap.js';
 import { LoadingScreen } from './ui/LoadingScreen.js';
@@ -62,6 +66,12 @@ const LOADING_SHARE = Object.freeze({ scripts: 0.08, models: 0.86, village: 0.93
 const MAX_FRAME_SECONDS = 0.25;
 // The longest single simulation step: frames run at their real length, cut into steps no longer than this.
 const SIMULATION_STEP_LIMIT = 1 / 60;
+// Quality steps down when a run averages fewer than 45 frames a second over 3 s (after a change, 2 s are not judged).
+const AUTO_QUALITY = Object.freeze({ slowFrameSeconds: 1 / 45, windowSeconds: 3, settleSeconds: 2 });
+const FPS_METER_REPORT_SECONDS = 0.5;
+// The debug meter: F toggles it; phones, which have no F key, open the page with ?fps.
+const FPS_METER_KEY = 'KeyF';
+const FPS_METER_QUERY = 'fps';
 const byId = (id) => document.getElementById(id);
 
 const loading = new LoadingScreen(byId('loader'), performance, (step) => requestAnimationFrame(step));
@@ -72,6 +82,8 @@ window.addEventListener('unhandledrejection', () => loading.fail());
 const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+// The ASCII look takes several passes a frame; the counts are reset once per frame so the meter sees them all.
+renderer.info.autoReset = false;
 byId('stage').append(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -125,6 +137,7 @@ const touch = new TouchControls(byId('touch'), new StickTracker());
 touch.show(isTouch);
 const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
 const random = createRandom((Math.random() * 2 ** 32) >>> 0);
+const autoQuality = new AutoQuality({ levelCount: QUALITY_LEVEL_COUNT, ...AUTO_QUALITY });
 
 // SeeThrough gives each occluder its own materials, so fine scenery is registered after it, with those copies.
 const seeThrough = new SeeThrough(camera, village.occluders, village.fineScenery);
@@ -159,6 +172,7 @@ const game = new Game({
   arrows: new EdgeArrows(byId('arrows'), camera),
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
+  autoQuality,
   createBattle: (events) => new Battle({ player, pool, input, cameraRig, random, events }),
 });
 
@@ -179,10 +193,23 @@ window.addEventListener('blur', () => game.pause());
 loading.progress(LOADING_SHARE.built);
 let lastTime = performance.now();
 let framesDrawn = 0;
+const fpsMeter = new FpsMeter(byId('fps'), { shown: new URLSearchParams(window.location.search).has(FPS_METER_QUERY) });
+const frameStats = new FrameStats({ reportEverySeconds: FPS_METER_REPORT_SECONDS });
+window.addEventListener('keydown', (event) => { if (event.code === FPS_METER_KEY) fpsMeter.toggle(); });
+const showFrame = (frameSeconds, cpuSeconds) => {
+  const timing = frameStats.add(frameSeconds, cpuSeconds);
+  if (!timing || !fpsMeter.visible) return;
+  const { calls, triangles } = renderer.info.render;
+  fpsMeter.show(timing, { draws: calls, triangles, level: autoQuality.level, levelCount: QUALITY_LEVEL_COUNT });
+};
 // The loader leaves once the village has been drawn twice (the first frame compiles the shaders and can stall).
 const FRAMES_BEFORE_REVEAL = 2;
 renderer.setAnimationLoop((now) => {
-  game.frame(Math.min((now - lastTime) / 1000, MAX_FRAME_SECONDS));
+  const workStarted = performance.now();
+  renderer.info.reset();
+  const frameSeconds = (now - lastTime) / 1000;
+  game.frame(Math.min(frameSeconds, MAX_FRAME_SECONDS));
+  showFrame(frameSeconds, (performance.now() - workStarted) / 1000);
   lastTime = now;
   if (++framesDrawn === FRAMES_BEFORE_REVEAL) loading.finish();
 });

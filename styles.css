@@ -43,6 +43,18 @@ html, body {
 }
 #hud-hearts { display: flex; gap: 6px; }
 
+/* Debug frame meter (F, or ?fps on phones): plain small text, out of the way at the bottom. */
+#fps {
+  position: fixed;
+  bottom: calc(6px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: var(--ash);
+  font: 12px ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+
 /* The mini map: letters spaced into square cells, so the village keeps its shape. */
 #minimap {
   position: fixed;

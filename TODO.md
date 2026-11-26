@@ -3,11 +3,13 @@
 Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed locally (not pushed) after each step.
 
 ## 1. Performance first
-- [ ] Debug FPS counter (hidden; toggle with a key, e.g. F), showing frame time too.
+- [x] Debug FPS counter: F toggles it, `?fps` in the URL shows it on phones. Shows fps, frame time, worst frame,
+      CPU time (frame far above CPU = the graphics chip is the bottleneck), draw calls, triangles and quality level.
 - [ ] Measure on a phone (the user opens http://<PC's LAN IP>:5173). Phone frame rate has never been checked.
 - [ ] Find what lags behind trees and bamboo, if it still does (SeeThrough + OccluderShape per-frame test, the
       two-step faded fine pass in AsciiRenderer), by measuring, not guessing.
-- [ ] Auto quality: if the frame rate stays low, lower TARGET_ROWS (quality.js), the grass count, and shadows.
+- [x] Auto quality: a run averaging under 45 fps for 3 s steps down one level (quality.js QUALITY_LEVELS: fewer
+      rows, then no shadows, then half and a quarter of the grass). It never steps back up.
 
 ## 2. Powers (upgrade cards)
 Every run starts with no powers. After each wave, the game pauses and shows 3 random cards from the pool; the player
