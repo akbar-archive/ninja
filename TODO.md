@@ -11,7 +11,7 @@ Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed
 
 ## 2. Upgrade cards between levels
 - [ ] After each level (every 2 waves), pause and offer 3 random upgrades; pick 1 (keys 1-3, click or tap).
-- [ ] Ideas: longer draw-cut, shorter draw-cut cooldown, faster dash, a second dash charge, wider slash, heal on kill
+- [ ] Upgrades (the user wants all of them): longer draw-cut, shorter draw-cut cooldown, faster dash, a second dash charge, wider slash, heal on kill
       streak, faster move. Numbers in tuning.js, choice logic pure in rules/ with tests.
 - [ ] UI stays SIMPLE (big plain words, no decoration; see Visual rules in CLAUDE.md).
 - [ ] Run summary on death: kills, best combo, biggest draw-cut, time.
@@ -19,10 +19,10 @@ Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed
 ## 3. Archer enemy
 - [ ] Keeps its distance, draws a bow with a visible wind-up, fires a slow, glowing arrow that the ninja can dash
       through or slash out of the air.
-- [ ] Needs a model (see "What the user provides").
+- [ ] Reuse goblin.glb: a bow built in code, its own tint, a draw-and-shoot pose (BonePoser).
 
 ## 4. Boss every 5 waves
-- [ ] An oni with 2-3 telegraphed attack patterns and a health bar (ASCII, like the hearts).
+- [ ] Reuse troll.glb: much bigger, deep red, 2-3 telegraphed attack patterns, a health bar (ASCII, like the hearts).
 
 ## Later
 - [ ] Every enemy attack gets a clear warning glow (trolls have one, goblins don't).
@@ -33,7 +33,6 @@ Next features for ASCII Ninja, in order. Read CLAUDE.md first. Work is committed
 - [ ] Pause menu with volume and quality settings.
 
 ## What the user provides
-- Rigged .glb models for new enemies (archer, oni boss), ideally with the same 24-bone rig and `walk`/`run` clips as
-  the goblin and troll (same source site helps), plus their source links for the README credits.
 - Phone test results: which phone, and the FPS number once the counter exists.
-- Which upgrade ideas to keep or drop.
+- No new models needed: the archer and the boss reuse goblin.glb and troll.glb.
+- The user wants every item on this list built.
