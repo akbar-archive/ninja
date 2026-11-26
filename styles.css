@@ -234,19 +234,28 @@ html, body {
   .power-card-line { font-size: 15px; }
 }
 
+/* The combo counter. --heat (0 at x2, 1 at x15, ComboDisplay) makes each kill of a chain look bigger than the last:
+   larger, from bone to blood red, a wider glow, a harder slam-in and a shake. Only the counter moves, never the game. */
 .combo {
+  --heat: 0;
   position: absolute;
   top: 38%;
   right: calc(8% + var(--safe-right));
-  color: var(--bone);
-  font: 600 clamp(40px, 7vw, 80px) var(--serif);
-  text-shadow: 0 0 22px rgba(255, 255, 255, 0.35);
+  color: color-mix(in srgb, #ff3b2a calc(var(--heat) * 100%), var(--bone));
+  font: 600 calc(clamp(40px, 7vw, 80px) * (1 + 0.9 * var(--heat))) var(--serif);
+  text-shadow:
+    0 0 calc(22px + 36px * var(--heat)) color-mix(in srgb, rgba(255, 50, 30, 0.9) calc(var(--heat) * 100%), rgba(255, 255, 255, 0.35)),
+    0 0 calc(4px * var(--heat)) rgba(255, 220, 200, var(--heat));
+  transform-origin: 70% 50%;
   opacity: 0;
 }
 .combo.pop { animation: combo-pop 2s ease-out forwards; }
 @keyframes combo-pop {
-  0% { opacity: 1; transform: scale(1.6); }
-  12% { opacity: 1; transform: scale(1); }
+  0% { opacity: 1; transform: scale(calc(1.6 + 1.4 * var(--heat))) rotate(calc(-10deg * var(--heat))); }
+  4% { opacity: 1; transform: translate(calc(8px * var(--heat)), calc(-5px * var(--heat))) scale(1.15); }
+  7% { transform: translate(calc(-7px * var(--heat)), calc(5px * var(--heat))) scale(1.05) rotate(calc(3deg * var(--heat))); }
+  10% { transform: translate(calc(4px * var(--heat)), calc(-2px * var(--heat))) scale(1.02); }
+  13% { opacity: 1; transform: scale(1); }
   70% { opacity: 0.9; }
   100% { opacity: 0; transform: scale(0.95); }
 }

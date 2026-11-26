@@ -5,8 +5,9 @@ import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
 
 const State = Object.freeze({ TITLE: 'title', PLAYING: 'playing', PICKING: 'picking', PAUSED: 'paused', OVER: 'over' });
-// Kills freeze the action briefly, longer as a combo builds; taking a hit freezes it too.
-const HITSTOP = Object.freeze({ kill: 0.06, perCombo: 0.012, maxCombo: 6, playerHit: 0.1 });
+// Taking a hit freezes the action a moment. Kills do not: the freeze on every chained kill (longer as the combo
+// grew) disturbed the user; the combo counter grows more dramatic instead (ComboDisplay).
+const HITSTOP = Object.freeze({ playerHit: 0.1 });
 // Slow motion is saved for the big moment: a draw-cut's line falling apart.
 const SLOW_MOTION = Object.freeze({ scale: 0.3, seconds: 0.6 });
 const GAME_OVER_DELAY_SECONDS = 1.2;
@@ -500,7 +501,6 @@ export class Game {
   }
 
   #onCombo(count) {
-    this.#hitstop = HITSTOP.kill + HITSTOP.perCombo * Math.min(count - 1, HITSTOP.maxCombo);
     this.#combo.show(count);
     // Focus: big chains slow time too, briefly.
     if (this.#powers.slowsOnCombo(count)) this.#slowMotionLeft = Math.max(this.#slowMotionLeft, this.#powers.comboSlowSeconds);
