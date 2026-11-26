@@ -184,29 +184,9 @@ html, body {
 .menu-row:focus-visible { outline: none; }
 .menu-row.selected {
   color: var(--bone);
+  border-left-color: var(--bone);
   background: linear-gradient(90deg, rgba(233, 229, 220, 0.16), rgba(233, 229, 220, 0.03) 75%, transparent);
   padding-left: 24px;
-}
-/* The selected row's bar grows from its middle: a pseudo-element, so the row itself never moves
-   (a transform on the row fought the slide-in). */
-.menu-row { position: relative; }
-.menu-row.selected::before {
-  content: '';
-  position: absolute;
-  left: -4px;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--bone);
-  pointer-events: none;
-  animation: menu-bar-in 180ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-@keyframes menu-bar-in {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .menu-row.selected::before { animation: none; }
 }
 .menu-label { flex: 1; }
 .menu-step {
