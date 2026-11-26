@@ -130,9 +130,11 @@ export class Menus {
     if (row === 'volume') this.#settings.stepVolume(delta);
     else if (row === 'quality') this.#settings.stepQuality(delta);
     else return;
-    this.#sound.move();
     this.#render();
     this.#onSettingChanged(row);
+    // After the change, so the volume's chime sounds at its new level.
+    if (row === 'volume') this.#sound.volume();
+    else this.#sound.move();
   }
 
   #show(motion) {

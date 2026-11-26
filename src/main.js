@@ -199,7 +199,7 @@ const game = new Game({
   settings,
   // The title, pause, game over and settings menus; Game hands them what to do when a setting changes.
   createMenus: (onSettingChanged) => new Menus({
-    settings, input, view: screens, sound: { move: () => audio.menuMove(), select: () => audio.menuSelect() }, onSettingChanged,
+    settings, input, view: screens, sound: { move: () => audio.menuMove(), select: () => audio.menuSelect(), volume: () => audio.volumeSample() }, onSettingChanged,
   }),
   powers,
   // The pick after each wave; Game hands it how the moment looks and sounds.
@@ -222,6 +222,11 @@ new ResizeObserver(() => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
 // Clicking another window or app keeps the tab visible, so only losing focus catches it.
 window.addEventListener('blur', () => game.pause());
+// The page makes no sound in the background (another tab or window), on any screen, the title too.
+const showPageActivity = () => audio.setPageActive(!document.hidden && document.hasFocus());
+document.addEventListener('visibilitychange', showPageActivity);
+for (const type of ['blur', 'focus']) window.addEventListener(type, showPageActivity);
+showPageActivity();
 
 loading.progress(LOADING_SHARE.built);
 let lastTime = performance.now();

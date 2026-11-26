@@ -30,7 +30,7 @@ function setup() {
   const settings = new Settings(memoryStorage());
   const menus = new Menus({
     settings, input, view,
-    sound: { move: () => sounds.push('move'), select: () => sounds.push('select') },
+    sound: { move: () => sounds.push('move'), select: () => sounds.push('select'), volume: () => sounds.push('volume') },
     onSettingChanged: (row) => changes.push(row),
   });
   /** Presses, then lets the menus read them. */
@@ -74,6 +74,19 @@ test('Settings slides in as its own page, and Esc or Back slides back to where i
   assert.equal(view.shown.selected, 'back', 'the rows wrap round');
   press({ confirm: true });
   assert.equal(view.shown.page, 'pause');
+});
+
+test('a volume step sounds at its new level (after the change), instead of the tick', () => {
+  const { menus, sounds, changes, press } = setup();
+  menus.open('title', { best: null });
+  press({ rows: 2 });
+  press({ confirm: true });
+  sounds.length = 0;
+  const order = [];
+  changes.push = (row) => order.push(`changed ${row}`);
+  sounds.push = (sound) => order.push(sound);
+  press({ values: -1 });
+  assert.deepEqual(order, ['changed volume', 'volume']);
 });
 
 test('left and right change the volume and quality, saved and reported at once', () => {

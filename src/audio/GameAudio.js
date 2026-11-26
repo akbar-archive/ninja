@@ -9,6 +9,7 @@ export class GameAudio {
   #synth;
   #muted = false;
   #paused = false;
+  #pageActive = true;
   #volume = 1;
   #ambienceStarted = false;
 
@@ -36,14 +37,24 @@ export class GameAudio {
     this.#applyMute();
   }
 
-  /** A paused game is silent, the wind too; resuming brings back whatever M left on. */
+  /**
+   * A paused game is silent, the wind too, but the menu's ticks and clicks still sound (at the set volume), so the
+   * volume can be heard as it changes; resuming brings back whatever M left on.
+   */
   setPaused(paused) {
     this.#paused = paused;
     this.#applyMute();
   }
 
+  /** A page in the background (another tab or window) is silent on every screen. */
+  setPageActive(active) {
+    this.#pageActive = active;
+    this.#applyMute();
+  }
+
   #applyMute() {
-    this.#synth.setLevel(this.#muted || this.#paused ? 0 : this.#volume);
+    this.#synth.setLevel(this.#muted || !this.#pageActive ? 0 : this.#volume);
+    this.#synth.setGameLevel(this.#paused ? 0 : 1);
   }
 
   /** One step of the ninja's: soft, under everything else, and different on each ground. */
@@ -68,13 +79,19 @@ export class GameAudio {
 
   /** The menu selection moves: a soft wooden tick. */
   menuMove() {
-    this.#synth.tone({ type: 'triangle', from: 1400, to: 1100, gain: 0.05, duration: 0.05 });
+    this.#synth.tone({ type: 'triangle', from: 1400, to: 1100, gain: 0.05, duration: 0.05, menu: true });
   }
 
   /** A menu row is chosen: a deeper, rounder click. */
   menuSelect() {
-    this.#synth.tone({ type: 'sine', from: 520, to: 330, gain: 0.14, duration: 0.14 });
-    this.#synth.noise({ filter: 'bandpass', from: 2400, to: 900, q: 1.2, gain: 0.06, duration: 0.05 });
+    this.#synth.tone({ type: 'sine', from: 520, to: 330, gain: 0.14, duration: 0.14, menu: true });
+    this.#synth.noise({ filter: 'bandpass', from: 2400, to: 900, q: 1.2, gain: 0.06, duration: 0.05, menu: true });
+  }
+
+  /** The volume stepped: a clear chime about as loud as the game's blows, so the new level can be judged. */
+  volumeSample() {
+    this.#synth.tone({ type: 'sine', from: 880, to: 860, gain: 0.25, attack: 0.005, duration: 0.3, menu: true });
+    this.#synth.tone({ type: 'triangle', from: 1760, gain: 0.06, duration: 0.18, menu: true });
   }
 
   slash() {
