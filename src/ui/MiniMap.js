@@ -3,6 +3,7 @@ const REDRAW_SECONDS = 0.1;
 const MARKER = Object.freeze({
   goblin: { glyph: 'g', className: 'mm-goblin' },
   troll: { glyph: 'T', className: 'mm-troll' },
+  archer: { glyph: 'a', className: 'mm-archer' },
 });
 // Each kind of ground has its own colour, so the stream, bridges and buildings read at a glance.
 const TERRAIN_CLASS = Object.freeze({
@@ -14,7 +15,7 @@ const ARROW = Object.freeze({ up: '^', down: 'v', left: '&lt;', right: '&gt;' })
 
 /**
  * A small north-up map of the village in letters (top right): you are the white arrow,
- * goblins are red g's and trolls orange T's.
+ * goblins are red g's, trolls orange T's and archers cyan a's.
  */
 export class MiniMap {
   #root;

@@ -91,6 +91,18 @@ export class GameAudio {
     this.#synth.tone({ type: 'sine', from: 3520, gain: 0.04, duration: 1.2 });
   }
 
+  /** An archer looses: a low twang of the string and the hiss of the arrow leaving. */
+  arrowLoosed() {
+    this.#synth.tone({ type: 'triangle', from: 190, to: 120, gain: 0.22, duration: 0.18 });
+    this.#synth.noise({ filter: 'bandpass', from: 1800, to: 900, q: 2, gain: 0.12, duration: 0.25 });
+  }
+
+  /** An arrow cut out of the air: a small, high tink. */
+  arrowCut() {
+    this.#synth.tone({ type: 'triangle', from: 3200, to: 2600, gain: 0.14, duration: 0.15 });
+    this.#synth.noise({ filter: 'highpass', from: 6000, to: 3000, gain: 0.15, attack: 0.003, duration: 0.05 });
+  }
+
   waveStart() {
     this.#drum();
     this.#synth.tone({ type: 'sine', from: 70, to: 40, gain: 0.6, duration: 0.9 });

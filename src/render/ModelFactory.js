@@ -12,6 +12,8 @@ const ENEMY_LOOKS = Object.freeze({
   goblin: Object.freeze({ name: 'Goblin', height: 1.35, glow: 0.6 }),
   // Trolls smash with both fists overhead.
   troll: Object.freeze({ name: 'Troll', height: 3.2, glow: 0.3, twoHanded: true }),
+  // The goblin model, a head taller, tinted cold blue-grey and holding a bow built in code.
+  archer: Object.freeze({ name: 'Archer', height: 1.45, glow: 0.45, tint: 0x9fb8d6, bow: true }),
 });
 const NINJA_HEIGHT = 2.1;
 // Chunks of a cut body: its average texture colour, plus a darker shade of it.
@@ -30,17 +32,18 @@ export class ModelFactory {
   /**
    * @param {(root: THREE.Object3D) => void} register called with every new figure (e.g. to draw it in fine glyphs)
    * @param {{ninja: object|null, katana: object|null, goblin: object, troll: object}} assets loaded glTFs.
-   *   Without a ninja or katana the procedural body or sword stands in; the enemies are required.
+   *   Without a ninja or katana the procedural body or sword stands in; the enemies are required (the archer is a
+   *   goblin).
    */
   constructor(register, { ninja, katana, goblin, troll }) {
     this.#register = register;
     this.#ninjaAsset = ninja;
     this.#katanaAsset = katana;
-    this.#enemyAssets = { goblin, troll };
+    this.#enemyAssets = { goblin, troll, archer: goblin };
     this.#bodies = {};
     for (const [kind, asset] of Object.entries(this.#enemyAssets)) {
       if (!asset) throw new Error(`The ${kind} model is required`);
-      const main = averageColorOf(asset.scene);
+      const main = tinted(averageColorOf(asset.scene), ENEMY_LOOKS[kind].tint);
       this.#bodies[kind] = Object.freeze({
         colors: Object.freeze([main, darker(main, CHUNK_SHADE)]),
         scale: ENEMY_LOOKS[kind].height / NINJA_HEIGHT,
@@ -59,7 +62,7 @@ export class ModelFactory {
     return this.#registered(model);
   }
 
-  /** @param {'goblin'|'troll'} kind */
+  /** @param {'goblin'|'troll'|'archer'} kind */
   createEnemy(kind) {
     const asset = this.#enemyAssets[kind];
     if (!asset) throw new Error(`Unknown enemy kind: ${kind}`);
@@ -96,6 +99,10 @@ function averageColorOf(scene) {
   for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
   const pixels = data.length / 4;
   return new THREE.Color().setRGB(...sum.map((total) => total / pixels / 255), THREE.SRGBColorSpace).getHex();
+}
+
+function tinted(hex, tint = 0xffffff) {
+  return new THREE.Color(hex).multiply(new THREE.Color(tint)).getHex();
 }
 
 function darker(hex, share) {

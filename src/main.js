@@ -15,6 +15,7 @@ import { KeyboardMouseInput } from './input/KeyboardMouseInput.js';
 import { StickTracker } from './input/StickTracker.js';
 import { TouchControls } from './input/TouchControls.js';
 import { Afterimages } from './render/Afterimages.js';
+import { ArrowMeshes } from './render/ArrowMeshes.js';
 import { AsciiRenderer } from './render/AsciiRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
 import { ChargeAura } from './render/ChargeAura.js';
@@ -33,7 +34,7 @@ import { Powers } from './rules/Powers.js';
 import { FrameStats } from './rules/FrameStats.js';
 import { Navigator } from './rules/Navigator.js';
 import { createRandom } from './rules/random.js';
-import { ENEMY_KINDS, POWERS } from './rules/tuning.js';
+import { ARROW, ENEMY_KINDS, POWERS } from './rules/tuning.js';
 import { ComboDisplay } from './ui/ComboDisplay.js';
 import { EdgeArrows } from './ui/EdgeArrows.js';
 import { FpsMeter } from './ui/FpsMeter.js';
@@ -175,6 +176,7 @@ const game = new Game({
   hud: new Hud({ root: byId('hud'), hearts: byId('hud-hearts'), wave: byId('hud-wave') }),
   screens: new Screens(byId('screens'), { isTouch }),
   arrows: new EdgeArrows(byId('arrows'), camera),
+  arrowMeshes: new ArrowMeshes(scene, ARROW.capacity, (root) => ascii.addDetail(root)),
   subSteps: new SubSteps({ maxStepSeconds: SIMULATION_STEP_LIMIT }),
   isTouch,
   autoQuality,

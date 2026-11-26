@@ -1,3 +1,4 @@
+import { ARROW_FLIGHT_HEIGHT } from '../render/ArrowMeshes.js';
 import { chooseQuality } from '../render/quality.js';
 import { PLAYER } from '../rules/tuning.js';
 import { START } from '../world/layout.js';
@@ -67,6 +68,7 @@ export class Game {
   #hud;
   #screens;
   #arrows;
+  #arrowMeshes;
   #subSteps;
   #createBattle;
   #isTouch;
@@ -111,6 +113,7 @@ export class Game {
     this.#hud = deps.hud;
     this.#screens = deps.screens;
     this.#arrows = deps.arrows;
+    this.#arrowMeshes = deps.arrowMeshes;
     this.#subSteps = deps.subSteps;
     this.#createBattle = deps.createBattle;
     this.#isTouch = deps.isTouch;
@@ -160,6 +163,7 @@ export class Game {
     else if (this.#state === State.PICKING) this.#updatePicking(dt);
     else if (this.#state === State.PAUSED) this.#updatePaused();
     else this.#updateOver(dt);
+    if (this.#battle) this.#arrowMeshes.show(this.#battle.arrows.all);
 
     this.#updateStance(dt);
     // A dash leaves fading copies of the ninja along its path.
@@ -325,6 +329,13 @@ export class Game {
         this.#hitstop = HITSTOP.playerHit;
         this.#audio.playerHit();
       },
+      onArrowLoosed: () => this.#audio.arrowLoosed(),
+      // A cut arrow bursts into sparks with a high tink; one breaking on a wall only sparks.
+      onArrowCut: (arrow) => {
+        this.#sparks.burst(this.#arrowPoint(arrow));
+        this.#audio.arrowCut();
+      },
+      onArrowBroke: (arrow) => this.#sparks.burst(this.#arrowPoint(arrow)),
       onEnemySlam: (at) => {
         this.#rings.burst(at, SLAM.ringStrength, SLAM.ringRadius);
         this.#cameraRig.shake(SLAM.shake);
@@ -340,6 +351,13 @@ export class Game {
       },
     };
   }
+  #arrowPoint({ x, z }) {
+    this.#sparkAt.x = x;
+    this.#sparkAt.y = ARROW_FLIGHT_HEIGHT;
+    this.#sparkAt.z = z;
+    return this.#sparkAt;
+  }
+
   #onEnemyHit(enemy, killed) {
     const { position } = enemy;
     const cut = this.#cutDirection(position);

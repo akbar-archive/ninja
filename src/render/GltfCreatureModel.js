@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MotionSensor } from '../rules/MotionSensor.js';
 import { Spring } from '../rules/Spring.js';
 import { BonePoser, findBones } from './BonePoser.js';
+import { Bow } from './Bow.js';
 import { cloneRig } from './cloneRig.js';
 import { FigureShade, HIDDEN_LEVEL } from './FigureShade.js';
 import { GaitMixer } from './GaitMixer.js';
@@ -12,6 +13,7 @@ const NINJA_HEIGHT = 2.1;
 const NINJA_GAIT = Object.freeze({ walkSpeed: 1.8, runSpeed: 5 });
 const BONES = Object.freeze({ spine: 'Spine01', arm: 'RightArm' });
 const TWO_HANDED_BONES = Object.freeze({ ...BONES, otherArm: 'LeftArm' });
+const ARCHER_BONES = Object.freeze({ ...TWO_HANDED_BONES, bowHand: 'LeftHand' });
 const FLASH_SECONDS = 0.12;
 // Emissive colour scale during a hit flash (FigureShade owns the intensity).
 const FLASH_LEVEL = 4;
@@ -21,12 +23,18 @@ const LEAN_SPRING = Object.freeze({ stiffness: 40, damping: 7 });
 // then chops down as the body follows. Pitching about the body's x axis mirrors itself, so both arms share it.
 const ATTACK = Object.freeze({ raisedArmPitch: -2.7, chopArmPitch: -0.5, windupLean: -0.18, strikeLean: 0.3 });
 
+// An archer's draw: the bow arm (left) rises straight at the target, the string arm (right) comes up beside it, and
+// the torso turns side-on. The loose holds the pose while the string snaps back.
+const DRAW = Object.freeze({ bowArmPitch: -1.5, stringArmPitch: -1.3, spineTurn: 0.35 });
+
 const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
  * An enemy as a rigged, animated mesh (goblin, troll): walk and run blended by speed, leaning and banking,
- * and a two-beat overhead attack (wind-up, chop) posed on the arm (or both arms) and spine. Faces +z at rotation 0.
+ * and a two-beat overhead attack (wind-up, chop) posed on the arm (or both arms) and spine; an archer instead draws
+ * and looses a code-built bow held in its left hand. Faces +z at rotation 0.
  * Many can share one loaded asset: each gets its own copy of the bones and its own material.
  */
 export class GltfCreatureModel {
@@ -41,30 +49,38 @@ export class GltfCreatureModel {
   #flashLeft = 0;
   #sensor = new MotionSensor();
   #lean = new Spring(LEAN_SPRING);
+  #bow = null;
+  #bowAt = new THREE.Vector3();
 
   /**
    * @param {{scene: THREE.Object3D, animations: THREE.AnimationClip[]}} asset a loaded glTF (left untouched)
-   * @param {{name: string, height: number, glow: number, twoHanded?: boolean}} look how tall it stands,
-   *   how much it glows in the dark, and whether it attacks with both arms
+   * @param {{name: string, height: number, glow: number, twoHanded?: boolean, tint?: number, bow?: boolean}} look how
+   *   tall it stands, how much it glows in the dark, whether it attacks with both arms, the colour its texture is
+   *   tinted by, and whether it shoots a bow
    */
-  constructor(asset, { name, height, glow, twoHanded = false }) {
+  constructor(asset, { name, height, glow, twoHanded = false, tint = 0xffffff, bow = false }) {
     this.#root.rotation.order = 'YXZ';
     this.#body.rotation.order = 'YXZ';
     this.#root.add(this.#body);
 
     const rig = cloneRig(asset.scene);
-    this.#material = dress(rig, glow, name);
+    this.#material = dress(rig, glow, name, tint);
     // Measured on the loaded original: a fresh copy's skeleton has not been posed yet, so its skinned bounds
     // would collapse to a point and the scale would explode.
     rig.scale.multiplyScalar(height / heightOf(asset.scene));
     this.#body.add(rig);
-    this.#bones = findBones(rig, twoHanded ? TWO_HANDED_BONES : BONES, name);
+    this.#bones = findBones(rig, bow ? ARCHER_BONES : twoHanded ? TWO_HANDED_BONES : BONES, name);
     this.#arms = twoHanded ? [this.#bones.arm, this.#bones.otherArm] : [this.#bones.arm];
     this.#poser = new BonePoser(this.#body, Object.values(this.#bones));
     const stride = height / NINJA_HEIGHT;
     this.#gait = new GaitMixer(rig, asset.animations, {
       walkSpeed: NINJA_GAIT.walkSpeed * stride, runSpeed: NINJA_GAIT.runSpeed * stride,
     });
+    if (bow) {
+      this.#bow = new Bow();
+      this.#body.add(this.#bow.root);
+    }
+    // Last, so it dims the bow too.
     this.#shade = new FigureShade(this.#root, HIDDEN_LEVEL.enemy);
   }
 
@@ -97,8 +113,23 @@ export class GltfCreatureModel {
     this.#gait.update(dt, moveSpeed);
     this.#poser.afterAnimation();
     this.#sway(dt, motion);
-    if (action === 'windup') this.#poseWindup(progress);
+    if (this.#bow) this.#poseArcher(action, progress);
+    else if (action === 'windup') this.#poseWindup(progress);
     else if (action === 'strike') this.#poseStrike(progress);
+  }
+
+  /** Draw (wind-up) and loose (strike), then the bow held in the hand, upright and facing forward. */
+  #poseArcher(action, progress) {
+    const aiming = action === 'windup' ? easeOutCubic(progress) : action === 'strike' ? 1 : 0;
+    if (aiming > 0) {
+      this.#poser.turn(this.#bones.otherArm, X_AXIS, DRAW.bowArmPitch * aiming);
+      this.#poser.turn(this.#bones.arm, X_AXIS, DRAW.stringArmPitch * aiming);
+      this.#poser.turn(this.#bones.spine, Y_AXIS, DRAW.spineTurn * aiming);
+    }
+    const hand = this.#bones.bowHand;
+    hand.updateWorldMatrix(true, false);
+    this.#bow.root.position.copy(this.#body.worldToLocal(hand.getWorldPosition(this.#bowAt)));
+    this.#bow.setDraw(action === 'windup' ? aiming : 0);
   }
 
   #poseWindup(progress) {
@@ -122,12 +153,13 @@ export class GltfCreatureModel {
 }
 
 /** One lit material of its own (so a hit flash or a dim behind a wall touches only this figure), keeping the texture. */
-function dress(rig, glow, name) {
+function dress(rig, glow, name, tint) {
   let material = null;
   rig.traverse((object) => {
     if (!object.isMesh) return;
     material ??= new THREE.MeshLambertMaterial({
       map: object.material.map,
+      color: tint,
       // A faint self-glow of its own colours keeps it readable at night, without outshining the ninja.
       emissive: 0xffffff,
       emissiveMap: object.material.map,

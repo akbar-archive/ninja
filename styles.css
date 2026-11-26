@@ -82,6 +82,7 @@ html, body {
 .mm-player { color: #fff; font-weight: 700; text-shadow: 0 0 4px #fff; }
 .mm-goblin { color: #d0383e; font-weight: 700; }
 .mm-troll { color: #e08a3c; font-weight: 700; }
+.mm-archer { color: #7fe8ff; font-weight: 700; }
 /* Phones: smaller, in the top-right corner, with the pause button beside it. */
 @media (pointer: coarse) {
   #minimap { top: calc(12px + var(--safe-top)); right: calc(12px + var(--safe-right)); font-size: 4.5px; }
