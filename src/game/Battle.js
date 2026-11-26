@@ -39,7 +39,8 @@ export class Battle {
   #defeatReported = false;
   #alive = [];
   #slamPoint = { x: 0, y: 0, z: 0 };
-  #shot = { x: 0, z: 0, dirX: 0, dirZ: 0 };
+  // Filled by each enemy's takeMoment.
+  #moment = { x: 0, z: 0, toX: 0, toZ: 0, dirX: 0, dirZ: 0, count: 0 };
   #arrows = new FlyingArrows(ARROW);
   #combo = new Combo(COMBO_WINDOW_SECONDS);
   #runStats = new RunStats();
@@ -101,8 +102,8 @@ export class Battle {
 
     for (const enemy of this.#pool.all) {
       if (enemy.update(dt, this.#player, constrainToCourtyard)) this.#events.onPlayerHit(this.#player.position);
-      if (enemy.takeSlam(this.#slamPoint)) this.#events.onEnemySlam(this.#slamPoint);
-      if (enemy.takeShot(this.#shot)) this.#loose(this.#shot);
+      const moment = this.#moment;
+      for (let name = enemy.takeMoment(moment); name; name = enemy.takeMoment(moment)) this.#onMoment(name, moment);
     }
     this.#resolveArrows(dt);
     this.#separateBodies();
@@ -184,6 +185,18 @@ export class Battle {
       }
       this.#events.onGhostBurst(burst, radius);
     }
+  }
+
+  /** Something an enemy did that the battle or the presentation must answer. */
+  #onMoment(name, moment) {
+    if (name === 'shot') this.#loose(moment);
+    else if (name === 'slam') this.#events.onEnemySlam(this.#groundPoint(moment));
+  }
+
+  #groundPoint({ x, z }) {
+    this.#slamPoint.x = x;
+    this.#slamPoint.z = z;
+    return this.#slamPoint;
   }
 
   #loose(shot) {

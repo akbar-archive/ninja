@@ -26,7 +26,7 @@ function shotsOver(archer, ninja, seconds) {
   for (let t = 0; t < seconds; t += STEP) {
     archer.update(STEP, ninja, FREE);
     const shot = { x: 0, z: 0, dirX: 0, dirZ: 0 };
-    if (archer.takeShot(shot)) shots.push(shot);
+    if (archer.takeMoment(shot) === 'shot') shots.push(shot);
   }
   return shots;
 }

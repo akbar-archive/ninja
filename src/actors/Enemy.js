@@ -28,8 +28,8 @@ export class Enemy {
   #facing = 0;
   #speedScale = 1;
   #landedStrikeId = 0;
-  #slammedStrikeId = 0;
-  #shotStrikeId = 0;
+  // The last strike reported as a moment (a smash or a shot), so each is reported once.
+  #reportedStrikeId = 0;
   // Where an archer walks when it backs away: the point straight behind it, away from the ninja.
   #awayPoint = { x: 0, z: 0 };
   #heldFor = 0;
@@ -64,8 +64,7 @@ export class Enemy {
     this.#health.reset();
     this.#state = State.ALIVE;
     this.#landedStrikeId = this.#brain.strikeId;
-    this.#slammedStrikeId = this.#brain.strikeId;
-    this.#shotStrikeId = this.#brain.strikeId;
+    this.#reportedStrikeId = this.#brain.strikeId;
     this.#heldFor = 0;
     this.#life++;
     this.#model.setShade(0);
@@ -108,32 +107,21 @@ export class Enemy {
   }
 
   /**
-   * True once as each smash of a slamming kind (the troll) comes down; `out` gets where it hits the ground,
-   * a little short of its reach in front of it.
+   * What just happened that others must hear of, once each (the Boss speaks the same way):
+   * 'slam' as a troll's smash comes down (`out` x/z: where it hits the ground, a little short of its reach), or
+   * 'shot' as an archer looses (`out` x/z where the arrow leaves the bow, dirX/dirZ the way it flies). Else null.
    */
-  takeSlam(out) {
+  takeMoment(out) {
     const brain = this.#brain;
-    if (!this.#tuning.slams || !this.isAlive || !brain.isStriking || brain.strikeId === this.#slammedStrikeId) return false;
-    this.#slammedStrikeId = brain.strikeId;
-    const ahead = this.#tuning.reach * SLAM_REACH_SHARE;
-    out.x = this.position.x + Math.sin(this.#facing) * ahead;
-    out.z = this.position.z + Math.cos(this.#facing) * ahead;
-    return true;
-  }
-
-  /**
-   * True once as each arrow of a shooting kind (the archer) is loosed; `out` gets where it leaves the bow, a little in
-   * front of the archer, and the way it flies (where the archer faces).
-   */
-  takeShot(out) {
-    const brain = this.#brain;
-    if (!this.#tuning.shoots || !this.isAlive || !brain.isStriking || brain.strikeId === this.#shotStrikeId) return false;
-    this.#shotStrikeId = brain.strikeId;
+    const { slams, shoots } = this.#tuning;
+    if (!(slams || shoots) || !this.isAlive || !brain.isStriking || brain.strikeId === this.#reportedStrikeId) return null;
+    this.#reportedStrikeId = brain.strikeId;
     out.dirX = Math.sin(this.#facing);
     out.dirZ = Math.cos(this.#facing);
-    out.x = this.position.x + out.dirX * ARROW.muzzle;
-    out.z = this.position.z + out.dirZ * ARROW.muzzle;
-    return true;
+    const ahead = shoots ? ARROW.muzzle : this.#tuning.reach * SLAM_REACH_SHARE;
+    out.x = this.position.x + out.dirX * ahead;
+    out.z = this.position.z + out.dirZ * ahead;
+    return shoots ? 'shot' : 'slam';
   }
 
   /** Advances one step. Returns true when this enemy's strike landed on the player. */

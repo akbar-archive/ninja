@@ -30,7 +30,7 @@ const flatCamera = { groundBasis: () => ({ forward: { x: 0, z: -1 }, right: { x:
 function standingGoblin(x, z) {
   return {
     kind: 'goblin', position: { x, z }, radius: 0.35, isAlive: true, life: 1, hits: 0,
-    update: () => false, takeSlam: () => false, takeShot: () => false, hold() {}, cutDown: () => 'ignored',
+    update: () => false, takeMoment: () => null, hold() {}, cutDown: () => 'ignored',
     takeHit() { if (!this.isAlive) return 'ignored'; this.hits++; this.isAlive = false; return 'killed'; },
   };
 }

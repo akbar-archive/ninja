@@ -122,7 +122,8 @@ const player = new Player({ model: ninja });
 // One route planner per enemy kind, sized for its body: trolls must not plan through gaps only a goblin fits.
 const navigators = Object.fromEntries(Object.entries(ENEMY_KINDS).map(([kind, { radius }]) =>
   [kind, new Navigator({ obstacles: OBSTACLES, bounds: BOUNDS, clearance: radius })]));
-const pool = new EnemyPool({ scene, factory, navigators });
+const random = createRandom((Math.random() * 2 ** 32) >>> 0);
+const pool = new EnemyPool({ scene, factory, navigators, random });
 const sparks = new Sparks(scene);
 const dust = new Dust(scene);
 ascii.addDetail(dust.root);
@@ -140,7 +141,6 @@ const cameraRig = new CameraRig(camera);
 const touch = new TouchControls(byId('touch'), new StickTracker());
 touch.show(isTouch);
 const input = new CombinedInput([new KeyboardMouseInput(window), touch]);
-const random = createRandom((Math.random() * 2 ** 32) >>> 0);
 // The run's powers, picked from cards after each wave; Game resets them at the start of every run.
 const powers = new Powers(POWERS);
 const autoQuality = new AutoQuality({ levelCount: QUALITY_LEVEL_COUNT, ...AUTO_QUALITY });
