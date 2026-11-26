@@ -145,6 +145,7 @@ export class Game {
     this.#menus = deps.createMenus((row) => this.#onSettingChanged(row));
     this.#showcase = new Showcase({
       createModel: (kind) => this.#factory.createEnemy(kind), basis: () => this.#cameraRig.groundBasis(),
+      scene: this.#scene,
     });
     this.#powers = deps.powers;
     this.#powerPick = deps.createPowerPick({

@@ -13,7 +13,8 @@ function setup() {
     return model;
   };
   const basis = () => ({ forward: { x: 0, z: -1 }, right: { x: 1, z: 0 } });
-  return { made, showcase: new Showcase({ createModel, basis }) };
+  const scene = { added: [], add(object) { this.added.push(object); } };
+  return { made, scene, showcase: new Showcase({ createModel, basis, scene }) };
 }
 const AT = { x: 0, z: 0 };
 
@@ -27,6 +28,14 @@ test('it shows only the chosen enemy, made once, to the right of the ninja on sc
   assert.equal(troll.visible, true);
   assert.equal(goblin.visible, false);
   assert.ok(troll.root.position.x > 1, `at ${troll.root.position.x}`);
+});
+
+test('each model is put in the scene once, so it is drawn', () => {
+  const { made, scene, showcase } = setup();
+  showcase.update(0.1, 'goblin', AT);
+  showcase.update(0.1, null, AT);
+  showcase.update(0.1, 'goblin', AT);
+  assert.deepEqual(scene.added, [made[0].root]);
 });
 
 test('nothing chosen hides them all', () => {

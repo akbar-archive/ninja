@@ -17,14 +17,19 @@ const POSES = Object.freeze({
 export class Showcase {
   #createModel;
   #basis;
+  #scene;
   #models = new Map();
   #shown = null;
   #seconds = 0;
 
-  /** @param {{createModel(kind: string), basis(): {forward:{x,z}, right:{x,z}}}} deps basis: the camera's ground axes */
-  constructor({ createModel, basis }) {
+  /**
+   * @param {{createModel(kind: string), basis(): {forward:{x,z}, right:{x,z}}, scene: {add(object)}}} deps
+   *   basis: the camera's ground axes; scene: where each model is put when first made
+   */
+  constructor({ createModel, basis, scene }) {
     this.#createModel = createModel;
     this.#basis = basis;
+    this.#scene = scene;
   }
 
   /** @param {string|null} kind the enemy to show, or null for none  @param {{x:number, z:number}} anchor the ninja */
@@ -47,8 +52,14 @@ export class Showcase {
     this.#shown = kind;
     this.#seconds = 0;
     if (!kind) return;
-    if (!this.#models.has(kind)) this.#models.set(kind, this.#createModel(kind));
+    if (!this.#models.has(kind)) this.#models.set(kind, this.#made(kind));
     this.#models.get(kind).setVisible(true);
+  }
+
+  #made(kind) {
+    const model = this.#createModel(kind);
+    this.#scene.add(model.root);
+    return model;
   }
 
   #phase(kind) {
