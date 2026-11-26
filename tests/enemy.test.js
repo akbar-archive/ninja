@@ -9,7 +9,8 @@ const FREE = () => {};
 
 function fakeModel() {
   const position = { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
-  return { root: { position }, setVisible() {}, setShade() {}, setFacing() {}, animate() {}, flash() {} };
+  return { root: { position }, setVisible() {}, setShade() {}, setFacing() {}, animate() {}, flash() {},
+    warning: 0, setWarning(amount) { this.warning = amount; } };
 }
 /** Walks straight at the target; `sees` decides whether a wall is in the way. */
 const openNavigator = (sees = true) => ({ nextStep: (from, to, out) => Object.assign(out, to), canSee: () => sees });
@@ -55,4 +56,32 @@ test('an archer never lands a melee strike, even point blank', () => {
   const { archer, ninja } = archerFacing(5);
   shotsOver(archer, ninja, 6);
   assert.equal(ninja.hits, 0);
+});
+
+test('every enemy glows its warning through the wind-up, rising toward the blow', () => {
+  for (const kind of ['goblin', 'troll', 'archer']) {
+    const model = fakeModel();
+    const enemy = new Enemy({ kind, tuning: ENEMY_KINDS[kind], model, navigator: openNavigator() });
+    enemy.spawn({ x: 0, z: 0 }, PACE);
+    const ninja = { position: { x: 0, z: kind === 'archer' ? 8 : 30 }, isAlive: true, receiveHit: () => true };
+    enemy.update(STEP, ninja, FREE);
+    if (kind !== 'archer') assert.equal(model.warning, 0, `${kind} walking: no warning`);
+    ninja.position.z = kind === 'archer' ? 8 : ENEMY_KINDS[kind].attackRange * 0.5;
+    const { windupSeconds } = ENEMY_KINDS[kind];
+    for (let t = 0; t < windupSeconds * 0.3; t += STEP) enemy.update(STEP, ninja, FREE);
+    const early = model.warning;
+    for (let t = 0; t < windupSeconds * 0.5; t += STEP) enemy.update(STEP, ninja, FREE);
+    assert.ok(early > 0 && model.warning > early, `${kind}: ${early} then ${model.warning}`);
+  }
+});
+
+test('a frozen enemy loses its warning', () => {
+  const model = fakeModel();
+  const goblin = new Enemy({ kind: 'goblin', tuning: ENEMY_KINDS.goblin, model, navigator: openNavigator() });
+  goblin.spawn({ x: 0, z: 0 }, PACE);
+  const ninja = { position: { x: 0, z: ENEMY_KINDS.goblin.attackRange * 0.5 }, isAlive: true, receiveHit: () => true };
+  for (let t = 0; t < ENEMY_KINDS.goblin.windupSeconds * 0.5; t += STEP) goblin.update(STEP, ninja, FREE);
+  goblin.hold(1);
+  goblin.update(STEP, ninja, FREE);
+  assert.equal(model.warning, 0);
 });

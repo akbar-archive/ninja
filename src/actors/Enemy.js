@@ -68,6 +68,7 @@ export class Enemy {
     this.#heldFor = 0;
     this.#life++;
     this.#model.setShade(0);
+    this.#model.setWarning(0);
     this.#model.setVisible(true);
   }
 
@@ -130,6 +131,7 @@ export class Enemy {
     if (this.#heldFor > 0) {
       this.#heldFor -= dt;
       constrain(this.position, this.#tuning.radius);
+      this.#model.setWarning(0);
       this.#model.animate(dt, 0, 'none', 0);
       return false;
     }
@@ -144,6 +146,8 @@ export class Enemy {
 
     const speed = this.#move(dt, player.isAlive);
     constrain(this.position, this.#tuning.radius);
+    // Every attack is telegraphed alike: the glow turns red through the wind-up (goblins had none).
+    this.#model.setWarning(this.#brain.state === 'windup' ? this.#brain.progress : 0);
     this.#model.animate(dt, speed, BRAIN_ACTIONS[this.#brain.state], this.#brain.progress);
     return this.#tryLandStrike(player);
   }
