@@ -17,10 +17,10 @@ export class Health {
   get isDead() { return this.#current === 0; }
   get isInvulnerable() { return this.#invulnerableFor > 0; }
 
-  /** Applies one point of damage. Returns false when the hit was ignored. */
-  hit() {
+  /** Applies `amount` points of damage (a boss takes a draw-cut's many at once). Returns false when ignored. */
+  hit(amount = 1) {
     if (this.isDead || this.isInvulnerable) return false;
-    this.#current--;
+    this.#current = Math.max(0, this.#current - amount);
     this.#invulnerableFor = this.#invulnerableSeconds;
     return true;
   }

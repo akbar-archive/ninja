@@ -64,3 +64,12 @@ test('lowering the max keeps current within it', () => {
 test('rejects a max below one', () => {
   assert.throws(() => new Health(3, 0).setMax(0), /max health/);
 });
+
+test('a heavy blow takes several points at once, never below zero', () => {
+  const health = new Health(10, 0);
+  assert.equal(health.hit(8), true);
+  assert.equal(health.current, 2);
+  health.hit(8);
+  assert.equal(health.current, 0);
+  assert.equal(health.isDead, true);
+});

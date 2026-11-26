@@ -1,5 +1,7 @@
 const NO_LEVEL = 0;
 const LEVEL_NUMERALS = Object.freeze(['I', 'II', 'III']);
+// Phantom Dash cuts these big bodies only from level II.
+const BIG_KINDS = new Set(['troll', 'boss']);
 
 /** How a level reads on a card and on the death screen: I, II, III. */
 export function levelNumeral(level) {
@@ -102,7 +104,7 @@ export class Powers {
   /** Phantom Dash: whether dashing through an enemy of this kind cuts it. */
   dashCuts(kind) {
     if (this.level('phantomDash') === NO_LEVEL) return false;
-    return kind !== 'troll' || this.#value('phantomDash', 'dashCutsTrolls', false);
+    return !BIG_KINDS.has(kind) || this.#value('phantomDash', 'dashCutsTrolls', false);
   }
 
   /** Phantom Dash III: a dash kill gives the dash back. */

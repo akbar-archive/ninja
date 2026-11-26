@@ -199,3 +199,11 @@ test('Crimson Wave runs further each level', () => {
 test('Phantom Dash II promises a cut, not passing through: a troll’s body still stops the dash', () => {
   assert.equal(POWERS.phantomDash.levels[1].line, 'Your dash cuts trolls too.');
 });
+
+test('Phantom Dash treats the boss like a troll', () => {
+  const powers = new Powers(POWERS);
+  powers.raise('phantomDash');
+  assert.equal(powers.dashCuts('boss'), false);
+  powers.raise('phantomDash');
+  assert.equal(powers.dashCuts('boss'), true);
+});

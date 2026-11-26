@@ -1,0 +1,111 @@
+const State = Object.freeze({ WALK: 'walk', WINDUP: 'windup', ATTACK: 'attack', RECOVER: 'recover' });
+const NEXT_STATE = Object.freeze({ windup: State.ATTACK, attack: State.RECOVER, recover: State.WALK });
+const PHASE_SECONDS = Object.freeze({ windup: 'windupSeconds', attack: 'activeSeconds', recover: 'recoverSeconds' });
+// Wind-ups and recoveries speed up with the tempo and the enrage; an attack's own length is fixed (the charge's rush
+// covers its distance at its speed).
+const TEMPO_PHASES = new Set([State.WINDUP, State.RECOVER]);
+
+/**
+ * When the boss walks and which attack it makes: from the ones whose range holds the ninja and whose cooldown is
+ * over, a seeded roll picks one; then wind-up (telegraphed), the attack, and a recovery. Every cooldown starts full,
+ * so it arrives walking.
+ */
+export class BossBrain {
+  #attacks;
+  #enragedTempo;
+  #random;
+  #names;
+  #cooldowns = {};
+  #ready = [];
+  #tempo = 1;
+  #enraged = false;
+  #state = State.WALK;
+  #attack = null;
+  #elapsed = 0;
+  #attackId = 0;
+
+  /**
+   * @param {{attacks: {[name:string]: {minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds,
+   *          cooldownSeconds}}, enragedTempo:number}} tuning
+   * @param {() => number} random 0..1
+   */
+  constructor({ attacks, enragedTempo }, random) {
+    this.#attacks = attacks;
+    this.#enragedTempo = enragedTempo;
+    this.#random = random;
+    this.#names = Object.keys(attacks);
+    this.#fillCooldowns();
+  }
+
+  get state() { return this.#state; }
+  /** @returns {'swipe'|'smash'|'charge'|'summon'|null} the attack being made (null while walking) */
+  get attack() { return this.#attack; }
+  get attackId() { return this.#attackId; }
+  get wantsToWalk() { return this.#state === State.WALK; }
+
+  get progress() {
+    if (this.#state === State.WALK) return 0;
+    return Math.min(1, this.#elapsed / this.#phaseSeconds());
+  }
+
+  /** Harder waves: every wind-up and recovery is the base times `scale`. */
+  setTempo(scale) {
+    if (!(scale > 0)) throw new RangeError(`tempo scale must be positive, got ${scale}`);
+    this.#tempo = scale;
+  }
+
+  setEnraged(enraged) {
+    this.#enraged = enraged;
+  }
+
+  /** Ends the running attack now (a charge stopped by a wall); it recovers from here. */
+  finishAttack() {
+    if (this.#state === State.ATTACK) this.#enter(State.RECOVER);
+  }
+
+  update(dt, distance) {
+    for (const name of this.#names) this.#cooldowns[name] = Math.max(0, this.#cooldowns[name] - dt);
+    if (this.#state === State.WALK) {
+      this.#tryStartAttack(distance);
+      return;
+    }
+    this.#elapsed += dt;
+    if (this.#elapsed >= this.#phaseSeconds()) this.#enter(NEXT_STATE[this.#state]);
+  }
+
+  reset() {
+    this.#enter(State.WALK);
+    this.#enraged = false;
+    this.#fillCooldowns();
+  }
+
+  #fillCooldowns() {
+    for (const name of this.#names) this.#cooldowns[name] = this.#attacks[name].cooldownSeconds;
+  }
+
+  #tryStartAttack(distance) {
+    this.#ready.length = 0;
+    for (const name of this.#names) {
+      const { minRange, maxRange } = this.#attacks[name];
+      if (this.#cooldowns[name] === 0 && distance >= minRange && distance <= maxRange) this.#ready.push(name);
+    }
+    if (this.#ready.length === 0) return;
+    const roll = Math.floor(this.#random() * this.#ready.length);
+    this.#attack = this.#ready[Math.min(this.#ready.length - 1, roll)];
+    this.#cooldowns[this.#attack] = this.#attacks[this.#attack].cooldownSeconds;
+    this.#enter(State.WINDUP);
+  }
+
+  #enter(state) {
+    this.#state = state;
+    this.#elapsed = 0;
+    if (state === State.ATTACK) this.#attackId++;
+    if (state === State.WALK) this.#attack = null;
+  }
+
+  #phaseSeconds() {
+    const seconds = this.#attacks[this.#attack][PHASE_SECONDS[this.#state]];
+    if (!TEMPO_PHASES.has(this.#state)) return seconds;
+    return seconds * this.#tempo * (this.#enraged ? this.#enragedTempo : 1);
+  }
+}

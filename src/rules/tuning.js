@@ -39,6 +39,30 @@ export const HEART_REWARDS = Object.freeze({ comboEvery: 10, drawCutKills: 3 });
 // Kills chained within this many seconds of each other count as one combo.
 export const COMBO_WINDOW_SECONDS = 2;
 
+// The boss (every 5th wave): huge and slow, 40 hits (a draw-cut takes 8), four telegraphed attacks chosen by distance
+// and cooldown (rules/BossBrain.js). Below half health it is enraged: quicker wind-ups and recoveries, faster steps.
+const bossAttack = (minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds) =>
+  Object.freeze({ minRange, maxRange, windupSeconds, activeSeconds, recoverSeconds, cooldownSeconds });
+export const BOSS = Object.freeze({
+  hits: 40, speed: 2.4, enragedSpeed: 3.0, radius: 1.4, drawCutDamage: 8, enragedBelow: 0.5, enragedTempo: 0.75,
+  // A heavy step thuds every stride.
+  strideLength: 2.2,
+  attacks: Object.freeze({
+    // Its basic blow: a wide club sweep in front.
+    swipe: bossAttack(0, 4.2, 0.7, 0.25, 0.8, 0),
+    // The club overhead, then a ring of force races out from the impact: dash through it.
+    smash: bossAttack(0, 5.5, 1.2, 0.3, 1.2, 5),
+    // Aimed when the wind-up starts (a red line shows it), then a rush; dazed after it.
+    charge: bossAttack(7, 18, 1.0, 0.8, 1.6, 7),
+    // A roar that raises goblins from the ground round it.
+    summon: bossAttack(0, Infinity, 1.2, 0.3, 0.8, 16),
+  }),
+  swipe: Object.freeze({ reach: 4.8, halfAngle: 1.3 }),
+  smash: Object.freeze({ ahead: 2.5, waveSpeed: 14, waveRadius: 9, waveBand: 0.8 }),
+  charge: Object.freeze({ speed: 20, length: 16, contactMargin: 0.4, blockedShare: 0.5 }),
+  summon: Object.freeze({ count: 3, radius: 3 }),
+});
+
 export const ENEMY_KINDS = Object.freeze({
   // Small, quick and many: one cut kills, but they close fast and hop in with a short swipe.
   goblin: Object.freeze({
@@ -60,6 +84,7 @@ export const ENEMY_KINDS = Object.freeze({
     windupSeconds: 1.0, strikeSeconds: 0.15, recoverSeconds: 1.4, lungeSpeed: 0,
     shoots: true,
   }),
+  boss: BOSS,
 });
 
 // The archer's arrow: slow enough to see and answer (he walks 5.5, runs 8.5), flat, breaking on walls. A slash cuts

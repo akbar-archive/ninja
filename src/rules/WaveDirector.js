@@ -70,12 +70,14 @@ export class WaveDirector {
     this.#events.onWaveCleared(this.#wave);
   }
 
-  #shuffledQueue({ goblins, trolls, archers = 0 }) {
+  /** The escort shuffled, then the bosses on top: the queue pops from the end, so they come first. */
+  #shuffledQueue({ goblins, trolls, archers = 0, bosses = 0 }) {
     const queue = [...Array(goblins).fill('goblin'), ...Array(trolls).fill('troll'), ...Array(archers).fill('archer')];
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(this.#random() * (i + 1));
       [queue[i], queue[j]] = [queue[j], queue[i]];
     }
+    queue.push(...Array(bosses).fill('boss'));
     return queue;
   }
 }
